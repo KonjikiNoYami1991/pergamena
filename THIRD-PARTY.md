@@ -16,3 +16,4 @@
 
 Tesseract, Ghostscript, LibreOffice, speech-dispatcher ed espeak-ng, se presenti, sono programmi separati del sistema.
 MuPDF è AGPL: chi distribuisce Pergamena o una versione modificata deve offrire anche i sorgenti.
+Le licenze dei componenti Android sono in [android/README.md](android/README.md).

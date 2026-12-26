@@ -83,6 +83,12 @@ Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergame
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
 `sudo rpm -i --nosignature pergamena-0.3.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
+### Android (telefoni e tablet, da Android 8)
+
+Prima versione, nella cartella [android/](android/README.md): lettura, annotazioni, moduli, organizzazione delle pagine,
+oscuramento, password, lettura ad alta voce e verifica delle firme, senza alcun permesso. Provata solo con Android
+simulato, non ancora su un dispositivo vero. Non fa parte delle release.
+
 ### Programmi facoltativi
 
 Alcune funzioni usano programmi del sistema. Se mancano, Pergamena dice come installarli.
