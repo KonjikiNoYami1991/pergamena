@@ -1,0 +1,256 @@
+"""Strumenti che creano documenti nuovi."""
+import io
+import shutil
+from pathlib import Path
+
+import pymupdf
+import pytest
+
+from pergamena import edit_ops, export, tools
+from pergamena.engine import PdfDoc, PdfError
+from tests.conftest import build_pdf
+
+A4 = pymupdf.paper_rect("a4")
+
+
+def pages(n=5, rotation=0, words=None):
+    doc = pymupdf.open()
+    for i in range(n):
+        p = doc.new_page(width=420, height=595)
+        p.insert_text((50, 80), f"PAG{i + 1}", fontsize=30)
+        for k, line in enumerate(words or ()):
+            p.insert_text((50, 120 + 16 * k), line, fontsize=11)
+        p.set_rotation(rotation)
+    return doc
+
+
+def found(page):
+    return [w[4] for w in sorted(page.get_text("words"), key=lambda w: (round(w[1] / 40), w[0]))]
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_per_sheet(rotation):
+    out = tools.per_sheet(pages(5, rotation), 4, "a4", True)
+    assert len(out) == 2
+    if not rotation:
+        assert found(out[0]) == ["PAG1", "PAG2", "PAG3", "PAG4"]
+    assert "PAG5" in out[1].get_text()
+    assert all(w[0] > 0 and w[2] < out[0].rect.width for w in out[0].get_text("words"))
+    assert out[0].search_for("PAG1")[0].width > 20
+
+
+def test_booklet():
+    assert tools.booklet_order(8) == [(7, 0), (1, 6), (5, 2), (3, 4)]
+    out = tools.booklet(pages(6), "a4")
+    assert len(out) == 4
+    assert found(out[0]) == ["PAG1"]            # accanto alla copertina c'è una bianca
+    assert out[0].search_for("PAG1")[0].x0 > out[0].rect.width / 2
+    assert found(out[3]) == ["PAG4", "PAG5"]
+
+
+def test_poster_covers_the_page():
+    doc = pymupdf.open()
+    p = doc.new_page(width=595, height=842)
+    for x, y, t in ((20, 40, "AltoSx"), (500, 40, "AltoDx"), (20, 820, "BassoSx"), (500, 820, "BassoDx")):
+        p.insert_text((x, y), t, fontsize=14)
+    out = tools.poster(doc, 2, "a4")
+    assert len(out) == 4
+    for page, t in zip(out, ("AltoSx", "AltoDx", "BassoSx", "BassoDx"), strict=True):
+        hit = page.search_for(t)[0]
+        assert hit in page.rect and hit.height > 25, t      # quasi il doppio
+
+
+def test_halves_and_resize():
+    doc = pymupdf.open()
+    p = doc.new_page(width=842, height=595)
+    p.insert_text((100, 100), "SINISTRA")
+    p.insert_text((600, 100), "DESTRA")
+    out = tools.halves(doc)
+    assert [p.rect.width for p in out] == [421, 421]
+    pix = [p.get_pixmap(clip=(0, 80, 421, 110), colorspace=pymupdf.csGRAY) for p in out]
+    assert all(min(x.samples) < 60 for x in pix)
+    with pytest.raises(PdfError):
+        tools.halves(pages(2))
+    out = tools.resize(doc, "a3")
+    assert abs(out[0].rect.width - 1191) < 2 and "DESTRA" in out[0].get_text()
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+@pytest.mark.parametrize("under", [True, False])
+def test_overlay_upright(tmp_path, rotation, under):
+    path = build_pdf(tmp_path / "a.pdf", 2, rotation)
+    pdf = PdfDoc.open(path)
+    r = pdf.page(0).rect
+    head = pymupdf.open()
+    head.new_page(width=r.width, height=r.height).draw_rect((10, 10, 60, 30), fill=(0, 0, 1))
+    head.save(tmp_path / "carta.pdf")
+    pdf.overlay(str(tmp_path / "carta.pdf"), [0, 1], under=under, repeat=True)
+    for i in (0, 1):
+        assert pdf.page(i).rotation == rotation
+        assert pdf.page(i).get_pixmap().pixel(30, 20)[2] > 200 > 60 > pdf.page(i).get_pixmap().pixel(30, 20)[0]
+    pdf.undo()
+    assert pdf.page(0).get_pixmap().pixel(30, 20) == (255, 255, 255)
+
+
+def test_headers(sample):
+    pdf = PdfDoc.open(sample)
+    pdf.stamp_pages([1, 2], "Foglio {n}/{tot}", watermark=False, size=10, color=(0, 0, 0), place="tr", first=1)
+    hit = pdf.page(1).search_for("Foglio 1/2")[0]
+    assert hit.y1 < 40 and pdf.page(1).rect.width - hit.x1 < 40
+    assert "Foglio 2/2" in pdf.page(2).get_text() and "Foglio" not in pdf.page(0).get_text()
+
+
+def test_gray_keeps_text(sample):
+    out = tools.gray(pymupdf.open(sample))
+    s = out[0].get_pixmap().samples
+    assert all(max(s[k:k + 3]) - min(s[k:k + 3]) <= 2 for k in range(0, len(s), 3))
+    assert "SEGRETO123" in out[0].get_text()
+
+
+def test_raster_has_no_text(sample):
+    out = tools.raster(pymupdf.open(sample), 100)
+    assert len(out) == 3 and not out[0].get_text().strip()
+    assert min(out[0].get_pixmap().samples) < 60
+
+
+@pytest.mark.parametrize("angle", [-4, 2, 7])
+def test_deskew(angle):
+    src = pages(1, words=["Questa riga serve a misurare l'inclinazione della pagina"] * 24)
+    pix = src[0].get_pixmap(matrix=pymupdf.Matrix(2.5, 2.5).prerotate(angle), colorspace=pymupdf.csGRAY)
+    doc = pymupdf.open()
+    doc.new_page(width=pix.width / 2.5, height=pix.height / 2.5).insert_image(
+        (0, 0, pix.width / 2.5, pix.height / 2.5), pixmap=pix)
+    doc.insert_pdf(src)
+    out, fixed = tools.deskew(doc)
+    assert fixed == 1 and "PAG1" in out[1].get_text()
+    assert tools.deskew(out)[1] == 0            # già dritta: non si ricomprime
+    pix = out[0].get_pixmap(dpi=72, colorspace=pymupdf.csGRAY)
+    middle = [min(pix.samples[y * pix.stride + 60:y * pix.stride + 300]) for y in range(150, 400)]
+    assert sum(v > 200 for v in middle) > 60    # tra una riga e l'altra c'è bianco da lato a lato
+
+
+def test_save_images(sample, tmp_path):
+    assert tools.save_images(pymupdf.open(sample), tmp_path, "foto") >= 1
+    first = next(tmp_path.glob("foto_*"))
+    assert pymupdf.Pixmap(str(first)).width == 60
+
+
+def test_qr_is_readable(sample):
+    pdf = PdfDoc.open(sample)
+    edit_ops.insert_qr(pdf, 0, (200, 300, 380, 420), "https://example.org/perché")
+    m = pymupdf.mupdf
+    assert m.fz_decode_barcode_from_pixmap2(pdf.page(0).get_pixmap(dpi=150).this, 0)[0] == "https://example.org/perché"
+    with pytest.raises(PdfError):
+        tools.qr_png("x" * 9000)
+
+
+# ------------------------------------------------------------ confronto
+def test_compare_finds_only_real_changes():
+    base = ["Il contratto dura dodici mesi", "Il canone è di 500 euro", "Firma delle parti"]
+    old, new = pages(3, words=base), pages(3, words=[base[0], "Il canone è di 650 euro", base[2]])
+    out, n = tools.compare(old, new, ("vecchio.pdf", "nuovo.pdf"))
+    assert n == 3 and len(out) == 4
+    text = " ".join(out[0].get_text().split())
+    assert "«500» diventa «650»" in text and "3 differenze" in text and "nuovo.pdf" in text
+    assert "Prima, pagina 2" in out[2].get_text() and "Dopo, pagina 2" in out[2].get_text()
+    assert tools.compare(old, old, ("a", "b"))[1] == 0
+
+
+def test_compare_after_our_own_editing(sample):
+    """Il testo riscritto va in fondo al file: il confronto deve comunque accoppiarlo."""
+    pdf = PdfDoc.open(sample)
+    for old, new in (("Seconda riga", "Seconda riga cambiata"), ("Terza riga", "Terza riga: certo")):
+        edit_ops.replace_text(pdf, next(t for t in edit_ops.text_targets(pdf, 0, "line") if old in t.text), new)
+    out, _ = tools.compare(pymupdf.open(sample), pdf.doc, ("a", "b"))
+    text = " ".join(out[0].get_text().split())
+    assert "«perché no?» diventa «certo»" in text
+
+
+def test_compare_with_added_page_and_graphics():
+    old = pages(4, words=["testo comune a tutte"])
+    new = pages(4, words=["testo comune a tutte"])
+    new.new_page(1, width=420, height=595).insert_text((50, 80), "Capitolo inserito dopo, tutto diverso")
+    new[4].draw_rect((100, 300, 200, 400), fill=(1, 0, 0))
+    assert tools.pair_pages(old, new) == [(0, 0), (None, 1), (1, 2), (2, 3), (3, 4)]
+    out, _ = tools.compare(old, new, ("a", "b"))
+    text = " ".join(out[0].get_text().split())
+    assert "Pagina 2: aggiunta" in text and "Pagina 5: cambia la grafica" in text
+
+
+# ------------------------------------------------------------ esportazione
+@pytest.fixture
+def report():
+    doc = pymupdf.open()
+    p = doc.new_page()
+    p.insert_text((60, 80), "Relazione annuale", fontsize=24)
+    p.insert_text((60, 120), "Questo paragrafo occupa due righe intere e quindi va riu-", fontsize=11)
+    p.insert_text((60, 134), "nito in una sola frase, senza trattino nel mezzo.", fontsize=11)
+    p.insert_text((60, 170), "Parola in grassetto", fontsize=11, fontname="hebo")
+    for r in range(4):
+        p.draw_line((60, 300 + 24 * r), (360, 300 + 24 * r))
+    for c in range(3):
+        p.draw_line((60 + 150 * c, 300), (60 + 150 * c, 372))
+    for r, row in enumerate((("Voce", "Importo"), ("Affitto", "1.234,50"), ("=1+1", "00123"))):
+        for c, t in enumerate(row):
+            p.insert_text((66 + 150 * c, 316 + 24 * r), t, fontsize=11)
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 60, 40), False)
+    pix.set_rect(pix.irect, (200, 40, 40))
+    p.insert_image((60, 400, 180, 480), pixmap=pix)
+    return doc
+
+
+def test_docx(report):
+    from docx import Document
+    doc = Document(io.BytesIO(export.to_docx(export.read(report), "Relazione", (595, 842))))
+    texts = [p.text for p in doc.paragraphs]
+    assert doc.paragraphs[0].style.name == "Heading 1" and texts[0] == "Relazione annuale"
+    assert "Questo paragrafo occupa due righe intere e quindi va riunito in una sola frase, " \
+           "senza trattino nel mezzo." in texts
+    assert next(p for p in doc.paragraphs if "grassetto" in p.text).runs[0].bold
+    assert [c.text for c in doc.tables[0].rows[1].cells] == ["Affitto", "1.234,50"]
+    assert len(doc.inline_shapes) == 1 and not any("Affitto" in t for t in texts)
+    assert doc.core_properties.author == ""
+
+
+def test_html_and_markdown(report):
+    blocks = export.read(report)
+    page = export.to_html(blocks, "A & B", "it").decode()
+    assert "<h1>Relazione annuale</h1>" in page and "<title>A &amp; B</title>" in page and "{{" not in page
+    assert "<strong>Parola in grassetto</strong>" in page and "<th>Voce</th><th>Importo</th>" in page
+    md = export.to_markdown(blocks).decode()
+    assert "# Relazione annuale" in md and "| Affitto | 1.234,50 |" in md and "**Parola in grassetto**" in md
+
+
+def test_xlsx(report):
+    from openpyxl import load_workbook
+    found_tables, guessed = export.tables(report)
+    sheet = load_workbook(io.BytesIO(export.to_xlsx(found_tables))).active
+    assert not guessed and sheet["B2"].value == 1234.5
+    assert sheet["B3"].value == "00123"
+    assert sheet["A3"].value == "=1+1" and sheet["A3"].data_type != "f" or sheet["A3"].data_type == "s"
+    with pytest.raises(PdfError):
+        export.tables(pymupdf.open("pdf", pymupdf.open(stream=_blank(), filetype="pdf").tobytes()))
+
+
+def _blank():
+    d = pymupdf.open()
+    d.new_page()
+    return d.tobytes()
+
+
+# ------------------------------------------------------------ programmi esterni
+@pytest.mark.skipif(not tools.find_office(), reason="serve LibreOffice")
+def test_office(report, tmp_path):
+    src = tmp_path / "Relazione finale è.docx"
+    src.write_bytes(export.to_docx(export.read(report), "Relazione", (595, 842)))
+    out = tools.office_to_pdf(src, tmp_path)
+    assert "Relazione annuale" in pymupdf.open(out)[0].get_text()
+
+
+@pytest.mark.skipif(not shutil.which("gs"), reason="serve Ghostscript")
+def test_pdfa(sample, tmp_path):
+    out = tmp_path / "archivio.pdf"
+    tools.to_pdfa(Path(sample), out, tmp_path)
+    doc = pymupdf.open(out)
+    assert "pdfaid:part" in doc.get_xml_metadata() and "SEGRETO123" in doc[0].get_text()
+    assert doc.xref_get_key(doc.pdf_catalog(), "OutputIntents")[0] != "null"

@@ -1,0 +1,471 @@
+import os
+import shutil
+import stat
+import subprocess
+from pathlib import Path
+
+import pymupdf
+import pytest
+
+from pergamena import edit_ops, ocr, signing
+from pergamena.engine import PasswordNeeded, PdfDoc, PdfError, group_lines, merge_files, parse_ranges
+from tests.conftest import build_pdf
+
+RED = (1, 0, 0)
+
+
+def text(pdf, i=0):
+    return pdf.page(i).get_text()
+
+
+def reopen(pdf, tmp_path, name="out.pdf"):
+    path = str(tmp_path / name)
+    pdf.save(path)
+    return PdfDoc.open(path)
+
+
+def dark(img, x, y):
+    c = img.pixelColor(int(x), int(y))
+    return c.lightness() < 100
+
+
+# --- apertura, salvataggio, annulla
+
+def test_ranges():
+    assert parse_ranges("1-3, 5; 8-", 9) == [0, 1, 2, 4, 7, 8]
+    for bad in ("", "0", "4-2", "x", "10", "-"):
+        with pytest.raises(PdfError):
+            parse_ranges(bad, 9)
+
+
+def test_bad_files(tmp_path):
+    empty, junk = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    empty.write_bytes(b"")
+    junk.write_bytes(b"non sono un pdf" * 50)
+    for p in (empty, junk, tmp_path / "manca.pdf"):
+        with pytest.raises(PdfError):
+            PdfDoc.open(str(p))
+
+
+def test_undo_redo_and_failed_edit(sample):
+    pdf = PdfDoc.open(sample)
+    pdf.add_note(0, (100, 100), "ciao", RED)
+    assert pdf.modified and len(pdf.annots(0)) == 1
+    pdf.undo()
+    assert not pdf.annots(0) and not pdf.modified
+    pdf.redo()
+    assert pdf.annots(0)[0].text == "ciao"
+    with pytest.raises(ZeroDivisionError), pdf.edit("x", {0}):
+        pdf.doc.delete_page(1)
+        raise ZeroDivisionError
+    assert pdf.count == 3 and pdf.undo_label() == "Aggiungi nota"
+
+
+def test_save_keeps_mode_and_symlink(sample, tmp_path):
+    os.chmod(sample, 0o640)
+    link = tmp_path / "link.pdf"
+    link.symlink_to(sample)
+    pdf = PdfDoc.open(str(link))
+    pdf.rotate([0], 90)
+    pdf.save()
+    assert link.is_symlink() and stat.S_IMODE(os.stat(sample).st_mode) == 0o640
+    assert PdfDoc.open(sample).page(0).rotation == 90
+    pdf.rotate([0], 90)          # un secondo salvataggio deve funzionare
+    pdf.save()
+    assert PdfDoc.open(sample).page(0).rotation == 180
+
+
+def test_open_image(tmp_path):
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 50, 50), False)
+    pix.clear_with(80)
+    pix.save(tmp_path / "foto.png")
+    pdf = PdfDoc.open(str(tmp_path / "foto.png"))
+    assert pdf.count == 1 and pdf.path is None and pdf.title == "foto.pdf"
+
+
+# --- protezione
+
+def test_password_roundtrip(sample, tmp_path):
+    pdf = PdfDoc.open(sample)
+    pdf.protect("utente", "capo", int(pymupdf.PDF_PERM_PRINT | pymupdf.PDF_PERM_ACCESSIBILITY))
+    out = str(tmp_path / "chiuso.pdf")
+    pdf.save(out)
+    with pytest.raises(PasswordNeeded):
+        PdfDoc.open(out)
+    user = PdfDoc.open(out, "utente")
+    with pytest.raises(PdfError):
+        user.rotate([0], 90)
+    owner = PdfDoc.open(out, "capo")
+    owner.rotate([0], 90)
+    owner.undo()
+    owner.rotate([1], 90)
+    owner.save()                  # salvare NON deve togliere la protezione
+    with pytest.raises(PasswordNeeded):
+        PdfDoc.open(out)
+    owner = PdfDoc.open(out, "capo")
+    owner.unprotect()
+    owner.save()
+    assert PdfDoc.open(out).count == 3
+
+
+# --- pagine
+
+def test_pages(sample, tmp_path):
+    pdf = PdfDoc.open(sample)
+    pdf.add_bookmark("Terza", 2)
+    pdf.move_pages([2], 0)
+    assert "numero 3" in text(pdf) and pdf.toc() == [(1, "Terza", 0)]
+    pdf.move_pages([0, 1], 3)
+    assert ["numero 2" in text(pdf, 0), "numero 3" in text(pdf, 1), "numero 1" in text(pdf, 2)] == [True] * 3
+    pdf.duplicate_pages([0])
+    assert "numero 2" in text(pdf, 1) and pdf.count == 4
+    pdf.insert_blank(1, 0)
+    assert not text(pdf, 1).strip()
+    pdf.delete_pages([1, 2])
+    assert pdf.count == 3
+    with pytest.raises(PdfError):
+        pdf.delete_pages([0, 1, 2])
+    assert pdf.insert_files([sample], pdf.count) == 3 and pdf.count == 6
+    parts = pdf.split(str(tmp_path), 4)
+    assert [PdfDoc.open(p).count for p in parts] == [4, 2]
+    merged = PdfDoc.from_bytes(merge_files([sample, parts[1]]), "x")
+    assert merged.count == 5 and [t[1] for t in merged.toc()][0] == "campione"
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_crop_and_stamps(tmp_path, rotation):
+    pdf = PdfDoc.open(build_pdf(tmp_path / "r.pdf", 1, rotation))
+    w, h = pdf.size(0)
+    pdf.crop([0], (20, 40, 10, 0))
+    assert pdf.size(0) == pytest.approx((w - 30, h - 40), abs=1)
+    pdf.undo()
+    pdf.stamp_pages([0], "{n} / {tot}", watermark=False, size=11, color=(0, 0, 0))
+    r = pdf.to_display(0, pdf.page(0).search_for("1 / 1")[0])
+    assert abs((r.x0 + r.x1) / 2 - w / 2) < 3 and r.y1 > h - 40
+    pdf.stamp_pages([0], "BOZZA", watermark=True, size=60, color=RED, opacity=.3)
+    r = pdf.to_display(0, pdf.page(0).search_for("BOZZA")[0])
+    assert abs((r.x0 + r.x1) / 2 - w / 2) < 30 and abs((r.y0 + r.y1) / 2 - h / 2) < 30
+
+
+# --- annotazioni
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_annotations(tmp_path, rotation):
+    pdf = PdfDoc.open(build_pdf(tmp_path / "a.pdf", 1, rotation))
+    chars = [c for c in pdf.chars(0) if c.line == 1]
+    for kind in ("highlight", "underline", "strikeout", "squiggly"):
+        pdf.add_markup(0, kind, pdf.line_rects(chars), (1, .8, 0))
+    for kind in ("line", "arrow", "rect", "circle"):
+        pdf.add_shape(0, kind, (60, 300), (160, 340), RED)
+    pdf.add_ink(0, [[(60, 400), (90, 420), (140, 400)]], RED)
+    pdf.add_freetext(0, (200, 300, 330, 330), "Casella è qui", RED)
+    stamp = pdf.add_stamp(0, (200, 350, 330, 390), "APPROVATO", (0, .5, .2))
+    pdf.set_annot_rect(0, stamp, (210, 360, 340, 400))
+    pdf.set_annot_color(0, stamp, RED)
+    note = pdf.add_note(0, (300, 100), "nota", (1, .8, 0))
+    pdf.set_annot_text(0, note, "nota cambiata")
+    again = reopen(pdf, tmp_path)
+    kinds = sorted(a.kind for a in again.annots(0))
+    assert kinds == sorted(["Highlight", "Underline", "StrikeOut", "Squiggly", "Line", "Line", "Square",
+                            "Circle", "Ink", "FreeText", "FreeText", "Text"])
+    assert "nota cambiata" in [a.text for a in again.annots(0)]
+    # l'evidenziazione cade davvero sulla riga, anche a pagina ruotata
+    r = again.to_display(0, pdf.line_rects(chars)[0])
+    img = again.render(0, 2)
+    c = img.pixelColor(int(r.x0 * 2 + 2), int((r.y0 + 1) * 2))
+    assert c.blue() < 120 < c.red()
+    again.flatten()
+    assert not again.annots(0) and "APPROVATO" in text(again)
+
+
+# --- oscuramento
+
+def test_redaction_removes_data(sample, tmp_path):
+    pdf = PdfDoc.open(sample)
+    pdf.add_note(0, (150, 105), "ripete SEGRETO123", RED)
+    for i in range(pdf.count):
+        for hit in pdf.search(i, "SEGRETO123"):
+            pdf.add_redaction(i, [q.rect for q in hit.quads])
+    assert pdf.redaction_count() == 3 and "SEGRETO123" in text(pdf)
+    assert pdf.apply_redactions() == 3
+    out = tmp_path / "oscurato.pdf"
+    pdf.save(str(out))
+    doc = pymupdf.open(out)
+    everything = out.read_bytes() + b"".join(
+        doc.xref_object(x).encode() + (doc.xref_stream(x) or b"") for x in range(1, doc.xref_length()))
+    assert b"SEGRETO123" not in everything
+    assert b"SEGRETO123".hex().encode() not in everything.lower()
+    for page in doc:
+        t = page.get_text()
+        assert "SEGRETO" not in t and "Prima riga con Codice" in t and "Seconda riga vicina" in t
+    assert pdf.undo_label() == ""         # niente ritorno ai dati rimossi
+
+
+# --- moduli
+
+def test_forms(sample, tmp_path):
+    pdf = PdfDoc.open(sample)
+    pdf.add_field(0, "text", (50, 300, 200, 320), "nome")
+    pdf.add_field(0, "check", (50, 330, 64, 344), "ok")
+    pdf.add_field(0, "combo", (50, 350, 200, 370), "scelta", ["uno", "due"])
+    pdf.add_field(1, "text", (50, 300, 200, 320), "nome")
+    w = {x.field_name: x for x in pdf.widgets(0)}
+    pdf.set_field(0, w["nome"].xref, "Città è bella")
+    pdf.set_field(0, {x.field_name: x for x in pdf.widgets(0)}["ok"].xref, True)
+    pdf.set_field(0, {x.field_name: x for x in pdf.widgets(0)}["scelta"].xref, "due")
+    again = reopen(pdf, tmp_path)
+    vals = {x.field_name: x.field_value for x in again.widgets(0)}
+    assert vals["nome"] == "Città è bella" and vals["scelta"] == "due" and vals["ok"] not in ("Off", False, "")
+    assert [x.field_name for x in again.widgets(1)] == ["nome_2"]
+
+
+# --- modifica del contenuto
+
+@pytest.mark.parametrize("rotation", [0, 90, 270])
+def test_edit_line(tmp_path, rotation):
+    pdf = PdfDoc.open(build_pdf(tmp_path / "e.pdf", 1, rotation))
+    t = next(t for t in edit_ops.text_targets(pdf, 0, "line") if "SEGRETO" in t.text)
+    edit_ops.replace_text(pdf, t, "Prima riga con una parola perché sì")
+    again = reopen(pdf, tmp_path)
+    got = text(again)
+    assert "SEGRETO" not in got and "Prima riga con una parola perché sì" in got
+    assert "Seconda riga vicina, da non toccare" in got and "Pagina numero 1" in got
+    r = again.page(0).search_for("Prima riga")[0]
+    assert abs(r.x0 - 50) < 1 and abs(r.y1 - t.bbox.y1) < 3
+    assert len(edit_ops.image_targets(again, 0)) == 1
+
+
+def test_edit_shifts_rest_of_line(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 100), "Totale ", fontname="helv", fontsize=12)
+    page.insert_text((50 + pymupdf.get_text_length("Totale ", "helv", 12), 100), "euro 5",
+                     fontname="hebo", fontsize=12)
+    doc.save(tmp_path / "s.pdf")
+    pdf = PdfDoc.open(str(tmp_path / "s.pdf"))
+    before = pdf.page(0).search_for("euro")[0].x0
+    t = next(t for t in edit_ops.text_targets(pdf, 0, "line") if t.text.startswith("Totale"))
+    edit_ops.replace_text(pdf, t, "Totale complessivo ")
+    assert text(pdf).replace("\n", "").strip() == "Totale complessivo euro 5"
+    assert pdf.page(0).search_for("euro")[0].x0 > before + 40
+
+
+def test_edit_subset_font_and_pending_marks(tmp_path):
+    font = next((p for p in Path("/usr/share/fonts").rglob("DejaVuSans.ttf")), None)
+    if font is None:
+        pytest.skip("serve DejaVu Sans")
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_font("dj", fontfile=str(font))
+    page.insert_text((50, 100), "abc abc", fontname="dj", fontsize=14)
+    page.insert_text((50, 200), "da oscurare dopo", fontsize=12)
+    page.insert_link({"kind": pymupdf.LINK_URI, "uri": "https://example.org", "from": pymupdf.Rect(48, 85, 120, 105)})
+    doc.subset_fonts()
+    doc.save(tmp_path / "f.pdf", garbage=3)
+    pdf = PdfDoc.open(str(tmp_path / "f.pdf"))
+    pdf.add_redaction(0, [(50, 188, 100, 204)])
+    t = edit_ops.text_targets(pdf, 0, "line")[0]
+    assert edit_ops.replace_text(pdf, t, "cab cab")["font"] == ""        # lettere già presenti
+    t = edit_ops.text_targets(pdf, 0, "line")[0]
+    t = next(t for t in edit_ops.text_targets(pdf, 0, "line") if "cab" in t.text)
+    assert edit_ops.replace_text(pdf, t, "zuppa")["font"] != ""          # servono lettere nuove
+    assert "zuppa" in text(pdf) and "da oscurare dopo" in text(pdf)
+    assert pdf.redaction_count() == 1 and len(pdf.page(0).get_links()) == 1
+
+
+HTML = """<html><body style="font-family:'Liberation Serif'"><h1>Relazione annuale 2026</h1>
+<p>Questo è un <b>paragrafo importante</b> con parole in <i>corsivo</i> e abbastanza testo da andare a capo
+più di una volta, così si prova la modifica di un paragrafo intero.</p>
+<p style="color:#0055aa">Importo totale: 1.250,00 euro</p></body></html>"""
+
+
+@pytest.mark.parametrize("maker", ["google-chrome", "soffice"])
+def test_edit_real_generators(tmp_path, maker):
+    """PDF veri: caratteri ridotti, ToUnicode, contenuti con matrici proprie."""
+    if not shutil.which(maker):
+        pytest.skip(f"serve {maker}")
+    src = tmp_path / "d.html"
+    src.write_text(HTML, encoding="utf-8")
+    cmd = ([maker, "--headless", "--no-sandbox", "--no-pdf-header-footer", f"--print-to-pdf={tmp_path}/d.pdf"]
+           if maker == "google-chrome" else
+           [maker, "--headless", "--convert-to", "pdf:writer_web_pdf_Export", "--outdir", str(tmp_path)])
+    subprocess.run([*cmd, str(src)], capture_output=True, timeout=90, check=False)
+    pdf = PdfDoc.open(str(tmp_path / "d.pdf"))
+
+    def find(word, kind="line"):
+        return next(t for t in edit_ops.text_targets(pdf, 0, kind) if word in t.text)
+
+    before = find("Importo")
+    # stesse lettere: deve restare il carattere originale
+    assert edit_ops.replace_text(pdf, before, "Importo totale: 5.210,00 euro")["font"] == ""
+    after = find("Importo")
+    assert after.style.font == before.style.font and after.style.color == before.style.color
+    assert abs(after.bbox.x1 - before.bbox.x1) < 1 and abs(after.bbox.y0 - before.bbox.y0) < 1
+    # lettere nuove: carattere di sistema, ma il testo è giusto
+    edit_ops.replace_text(pdf, find("Importo"), "Somma: 9 ¥ €")
+    edit_ops.replace_text(pdf, find("paragrafo importante"), "testo che si allunga parecchio")
+    edit_ops.replace_text(pdf, find("andare a capo", "block"), "Tutto più corto, su una riga o due.")
+    got = " ".join(text(reopen(pdf, tmp_path)).split())
+    assert "Somma: 9 ¥ €" in got and "Tutto più corto, su una riga o due." in got
+    assert "Relazione annuale 2026" in got and "importante" not in got and "\ufffd" not in got
+
+
+def test_group_lines():
+    def row(x0, y, x1, block, text="testo", size=12):
+        return pymupdf.Rect(x0, y, x1, y + 14), size, block, text
+    # paragrafo a righe separate, poi un titolo, poi un elenco e una tabella
+    rows = [row(50, 100, 400, 0), row(50, 118, 395, 1), row(50, 136, 120, 2),
+            row(50, 180, 160, 3, "Titolo", 18),
+            row(50, 220, 380, 4, "• uno"), row(50, 238, 380, 5, "• due"),
+            row(50, 300, 90, 6, "Lunedì"), row(250, 300, 290, 7, "Chiuso"), row(50, 325, 170, 8, "Martedì")]
+    assert group_lines(rows) == [0, 0, 0, 1, 2, 3, 4, 5, 6]
+
+
+def test_edit_block(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page(width=400, height=400)
+    page.insert_textbox((50, 50, 250, 200), "Un paragrafo lungo che va a capo più volte "
+                        "perché la colonna è stretta e il testo non basta.", fontsize=12)
+    page.insert_text((50, 300), "Piede", fontsize=12)
+    doc.save(tmp_path / "b.pdf")
+    pdf = PdfDoc.open(str(tmp_path / "b.pdf"))
+    t = edit_ops.text_targets(pdf, 0, "block")[0]
+    assert "stretta" in t.text and "\n" not in t.text
+    edit_ops.replace_text(pdf, t, "Testo nuovo, molto più corto ma comunque su un paio di righe.")
+    got = pdf.page(0).get_text("blocks")
+    assert "paragrafo" not in text(pdf) and "Piede" in text(pdf)
+    assert max(b[2] for b in got if "nuovo" in b[4]) < 256
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_images(tmp_path, rotation):
+    pdf = PdfDoc.open(build_pdf(tmp_path / "i.pdf", 1, rotation))
+    t = edit_ops.image_targets(pdf, 0)[0]
+    edit_ops.place_image(pdf, t, (200, 300, 320, 420))
+    t = edit_ops.image_targets(pdf, 0)
+    assert len(t) == 1 and tuple(t[0].bbox) == pytest.approx((200, 300, 320, 420), abs=.1)
+    r = pdf.to_display(0, (200, 300, 320, 420))
+    c = pdf.render(0, 1).pixelColor(int(r.x0 + 60), int(r.y0 + 60))
+    assert c.red() > 150 > c.green()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 30, 30), False)
+    pix.set_rect(pix.irect, (20, 160, 60))
+    pix.save(tmp_path / "verde.png")
+    edit_ops.replace_image(pdf, t[0], str(tmp_path / "verde.png"))
+    c = pdf.render(0, 1).pixelColor(int(r.x0 + 60), int(r.y0 + 60))
+    assert c.green() > 120 > c.red()
+    edit_ops.delete_image(pdf, edit_ops.image_targets(pdf, 0)[0])
+    assert not edit_ops.image_targets(pdf, 0) and "Pagina numero 1" in text(pdf)
+
+
+def test_delete_one_of_two_shared_images(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 20, 20), False)
+    pix.clear_with(90)
+    xref = page.insert_image((50, 50, 100, 100), pixmap=pix)
+    page.insert_image((200, 50, 250, 100), xref=xref)
+    doc.save(tmp_path / "d.pdf")
+    pdf = PdfDoc.open(str(tmp_path / "d.pdf"))
+    edit_ops.delete_image(pdf, edit_ops.image_targets(pdf, 0)[0])
+    left = edit_ops.image_targets(pdf, 0)
+    assert len(left) == 1 and left[0].bbox.x0 == pytest.approx(200)
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_add_text(tmp_path, rotation):
+    pdf = PdfDoc.open(build_pdf(tmp_path / "t.pdf", 1, rotation))
+    p = pdf.to_model(0, 100, 350)
+    edit_ops.add_text(pdf, 0, tuple(p), "Riga nuova\ncon seconda", 14, (0, 0, 1))
+    r = pdf.to_display(0, pdf.page(0).search_for("Riga nuova")[0])
+    assert r.width > r.height and abs(r.x0 - 100) < 2 and abs(r.y1 - 350) < 6
+
+
+# --- ricerca
+
+def test_search(sample):
+    pdf = PdfDoc.open(sample)
+    assert len(pdf.search(0, "segreto")) == 1
+    assert not pdf.search(0, "segreto", case=True) and len(pdf.search(0, "SEGRETO", case=True)) == 1
+    assert pdf.search(0, "Secnda riga", fuzzy=True)
+    assert "Codice" in pdf.search(0, "SEGRETO")[0].text
+
+
+# --- OCR
+
+@pytest.mark.skipif(not ocr.available(), reason="serve tesseract")
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_ocr(tmp_path, rotation, app):
+    src = pymupdf.open()
+    page = src.new_page(width=420, height=595)
+    page.insert_text((60, 100), "Verbale della riunione", fontsize=20)
+    # la scansione è dritta quando la pagina è mostrata con la sua rotazione
+    pix = page.get_pixmap(dpi=200)
+    doc = pymupdf.open()
+    size = (420, 595) if rotation == 0 else (595, 420)
+    p = doc.new_page(width=size[0], height=size[1])
+    p.insert_image(p.rect, pixmap=pix, rotate=rotation)
+    p.set_rotation(rotation)
+    doc.save(tmp_path / "scan.pdf")
+    pdf = PdfDoc.open(str(tmp_path / "scan.pdf"))
+    assert not pdf.has_text(0)
+    before = pdf.render(0, 1)
+    job, done = ocr.OcrJob(pdf, [0], "ita"), []
+    job.finished.connect(lambda n, e: done.append((n, e)))
+    job.start()
+    for _ in range(600):
+        app.processEvents()
+        if done:
+            break
+        job.pool.waitForDone(50)
+    assert done == [(1, "")] and "Verbale della riunione" in " ".join(text(pdf).split())
+    r = pdf.to_display(0, pdf.page(0).search_for("Verbale")[0])
+    assert abs(r.x0 - 60) < 6 and abs(r.y1 - 104) < 10
+    assert pdf.render(0, 1) == before
+
+
+# --- firme
+
+def test_sign_verify_tamper(sample, tmp_path, p12):
+    cert, pem = p12
+    out = str(tmp_path / "firmato.pdf")
+    data = Path(sample).read_bytes()
+    with pytest.raises(PdfError):
+        signing.sign_file(data, out, cert, "sbagliata")
+    signing.sign_file(data, out, cert, "segreta", reason="Prova", box=(50, 50, 250, 110))
+    rep = signing.verify(out)[0]
+    assert (rep.level, rep.signer, rep.covers_all) == ("warn", "Persona di Prova", True)
+    assert signing.verify(out, trusted=[pem])[0].level == "ok"
+    pdf = PdfDoc.open(out)
+    assert pdf.signed and pdf.can_append()
+    # un commento salvato in coda non rompe la firma
+    pdf.add_note(0, (100, 100), "dopo la firma", RED)
+    pdf.save()
+    rep = signing.verify(out)[0]
+    assert rep.intact and not rep.covers_all
+    # seconda firma
+    signing.sign_file(Path(out).read_bytes(), str(tmp_path / "due.pdf"), cert, "segreta")
+    assert len(signing.verify(str(tmp_path / "due.pdf"))) == 2
+    raw = bytearray(Path(out).read_bytes())
+    pos = raw.find(b"/MediaBox")
+    raw[pos + 11] ^= 1
+    (tmp_path / "manomesso.pdf").write_bytes(raw)
+    assert signing.verify(str(tmp_path / "manomesso.pdf"))[0].level == "bad"
+
+
+def test_sign_encrypted(sample, tmp_path, p12):
+    pdf = PdfDoc.open(sample)
+    pdf.protect("u", "o", -1)
+    out = str(tmp_path / "c.pdf")
+    pdf.save(out)
+    signing.sign_file(Path(out).read_bytes(), str(tmp_path / "cf.pdf"), p12[0], "segreta", pdf_password="o")
+    assert signing.verify(str(tmp_path / "cf.pdf"), "o")[0].intact
+
+
+# --- accessibilità
+
+def test_accessibility_report_and_properties(sample, tmp_path):
+    pdf = PdfDoc.open(sample)
+    assert {t: lv for lv, t, _ in pdf.accessibility_report()}["Lingua"] == "bad"
+    pdf.set_metadata({"title": "Titolo"}, "it-IT")
+    again = reopen(pdf, tmp_path)
+    assert again.language() == "it-IT" and again.metadata()["title"] == "Titolo"

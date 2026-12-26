@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.pergamena_pdf.Pergamena</id>
+  <name>Pergamena</name>
+  <summary>PDF reader and editor</summary>
+  <summary xml:lang="it">Lettore ed editor PDF accessibile</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <developer id="io.github.pergamena_pdf"><name>Pergamena</name></developer>
+  <description>
+    <p>Read, annotate, edit, sign and protect PDF files. No ads and no accounts.</p>
+    <p xml:lang="it">Leggi, annota, modifica, firma e proteggi i PDF. Senza pubblicità e senza account.</p>
+  </description>
+  <launchable type="desktop-id">io.github.pergamena_pdf.Pergamena.desktop</launchable>
+  <provides><binary>pergamena</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.2.0" date="2026-12-26"/><release version="0.1.0" date="2026-12-26"/></releases>
+</component>

@@ -1,0 +1,452 @@
+"""Prove sulla finestra vera, con clic e tasti."""
+import os
+from pathlib import Path
+
+import pymupdf
+import pytest
+from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox
+
+from pergamena import dialogs, edit_ops, mainwindow, ocr, signing
+from pergamena.engine import PdfDoc
+from pergamena.settings import Settings
+from pergamena.theme import PALETTES, contrast, load_fonts, theme
+from tests.conftest import build_pdf
+
+LEFT = Qt.MouseButton.LeftButton
+
+
+@pytest.fixture
+def win(app, monkeypatch):
+    app.setStyle("Fusion")
+    load_fonts()
+    settings = Settings()
+    theme.apply(app, "light", 100)
+    w = mainwindow.MainWindow(settings)
+    w.resize(1280, 900)
+    w.show()
+    errors = []
+    monkeypatch.setattr(w, "fail", errors.append)
+    for view_fail in ("tell", "ask"):
+        monkeypatch.setattr(mainwindow, view_fail, lambda *a, **k: True)
+    w.errors = errors
+    yield w
+    for tab in w.all_tabs():
+        tab.pdf.modified = False
+    w.close()
+    assert not errors, errors
+
+
+def settle(ms=40):
+    QTest.qWait(ms)
+
+
+def at(view, i, x, y):
+    r = view.model_to_view(i, (x, y, x, y))
+    return QPoint(round(r.x()), round(r.y()))
+
+
+def drag(view, a, b):
+    vp = view.viewport()
+    QTest.mousePress(vp, LEFT, pos=a)
+    QTest.mouseMove(vp, (a + b) / 2)
+    QTest.mouseMove(vp, b)
+    QTest.mouseRelease(vp, LEFT, pos=b)
+    settle()
+
+
+def test_palettes_meet_wcag():
+    for name, p in PALETTES.items():
+        for fg in ("text", "muted", "accent", "ok", "warn", "bad"):
+            for bg in ("bg", "surface", "raised", "tint"):
+                assert contrast(getattr(p, fg), getattr(p, bg)) >= 4.5, (name, fg, bg)
+        assert contrast(p.on_fill, p.fill) >= 4.5
+        for fg in ("control", "focus"):
+            for bg in ("bg", "surface", "raised"):
+                assert contrast(getattr(p, fg), getattr(p, bg)) >= 3, (name, fg, bg)
+
+
+def test_every_button_has_a_name(win, sample):
+    from PySide6.QtWidgets import QAbstractButton
+    win.open_path(sample)
+    bad = [b for b in win.findChildren(QAbstractButton)
+           if b.isVisibleTo(win) and not (b.accessibleName() or b.text())
+           and "close" not in b.metaObject().className().lower()]
+    assert not bad, [(type(b), b.parent()) for b in bad]
+
+
+def test_modes_themes_scale(win, sample):
+    win.open_path(sample)
+    for scale in (100, 200):
+        win.settings.set("ui_scale", scale)
+        for t in (*PALETTES, "system"):
+            win.settings.set("theme", t)
+        for mode, *_ in mainwindow.MODES:
+            win.set_mode(mode)
+            settle(5)
+            assert win.mode == mode
+    win.settings.set("ui_scale", 100)
+
+
+def test_select_copy_and_quick_highlight(win, sample):
+    tab = win.open_path(sample)
+    v = tab.view
+    settle()
+    drag(v, at(v, 0, 51, 106), at(v, 0, 300, 106))
+    assert v.selected_text() == "Prima riga con Codice SEGRETO123 dentro"
+    win.acts["copy"].trigger()
+    assert QApplication.clipboard().text() == v.selected_text()
+    win.acts["t:highlight"].trigger()
+    assert [a.kind for a in tab.pdf.annots(0)] == ["Highlight"] and win.tool == "select"
+    win.acts["undo"].trigger()
+    assert not tab.pdf.annots(0)
+
+
+def test_draw_move_delete(win, sample):
+    tab = win.open_path(sample)
+    v = tab.view
+    win.set_mode("annotate")
+    for tool in ("rect", "arrow", "ink"):
+        win.use_tool(tool)
+        drag(v, at(v, 0, 220, 300), at(v, 0, 320, 360))
+    assert sorted(a.kind for a in tab.pdf.annots(0)) == ["Ink", "Line", "Square"]
+    win.use_tool("eraser")
+    QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 270, 330))
+    assert len(tab.pdf.annots(0)) == 2
+    win.acts["undo"].trigger()
+    win.acts["undo"].trigger()
+    win.acts["undo"].trigger()
+    win.use_tool("select")
+    QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 270, 330))
+    assert v.selected.kind == "Square"
+    old = pymupdf.Rect(v.selected.rect)
+    drag(v, at(v, 0, 270, 330), at(v, 0, 290, 380))
+    assert v.selected.rect.x0 == pytest.approx(old.x0 + 20, abs=1.5)
+    assert v.selected.rect.y0 == pytest.approx(old.y0 + 50, abs=1.5)
+    QTest.keyClick(v, Qt.Key.Key_Delete)
+    assert not tab.pdf.annots(0)
+
+
+@pytest.mark.parametrize("rotation", [0, 90])
+def test_edit_text_by_click(win, tmp_path, rotation):
+    tab = win.open_path(build_pdf(tmp_path / "r.pdf", 1, rotation))
+    v = tab.view
+    win.set_mode("edit")
+    settle()
+    QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 90, 106))
+    assert tab.card.isVisible() and "SEGRETO123" in tab.card.text.toPlainText()
+    tab.card.text.setPlainText("Riga corretta")
+    QTest.keyClick(tab.card.text, Qt.Key.Key_Return)
+    settle()
+    text = tab.pdf.page(0).get_text()
+    assert "Riga corretta" in text and "SEGRETO" not in text and "Seconda riga vicina" in text
+
+
+def test_move_and_resize_image(win, sample):
+    tab = win.open_path(sample)
+    v = tab.view
+    win.use_tool("image")
+    assert win.mode == "edit"
+    settle()
+    QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 100, 240))
+    assert v.selected.xref
+    drag(v, at(v, 0, 100, 240), at(v, 0, 200, 300))
+    box = edit_ops.image_targets(tab.pdf, 0)[0].bbox
+    assert tuple(box) == pytest.approx((150, 260, 270, 340), abs=1.5)
+    drag(v, at(v, 0, 270, 340), at(v, 0, 210, 300))
+    box = edit_ops.image_targets(tab.pdf, 0)[0].bbox
+    assert box.width == pytest.approx(60, abs=2) and box.height == pytest.approx(40, abs=2)
+
+
+def test_fill_form_with_keyboard(win, sample):
+    pdf = PdfDoc.open(sample)
+    pdf.add_field(0, "text", (50, 300, 200, 320), "nome")
+    pdf.add_field(0, "check", (50, 330, 64, 344), "accetto")
+    pdf.add_field(2, "text", (50, 300, 200, 320), "citta")
+    pdf.save()
+    tab = win.open_path(sample)
+    v = tab.view
+    assert tab.banner.isVisible()
+    win.set_mode("forms")
+    win.acts["next_field"].trigger()
+    assert isinstance(v._editor, QLineEdit) and v._editor.accessibleName() == "nome"
+    QTest.keyClicks(v._editor, "Maria")
+    QTest.keyClick(v._editor, Qt.Key.Key_Tab)
+    assert v._editor.accessibleName() == "accetto"
+    QTest.keyClick(v._editor, Qt.Key.Key_Space)
+    settle()
+    QTest.keyClick(v._editor, Qt.Key.Key_Tab)
+    settle()
+    assert v._editor.accessibleName() == "citta" and v.page == 2
+    QTest.keyClicks(v._editor, "Roma")
+    win.acts["save"].trigger()
+    again = PdfDoc.open(sample)
+    values = {w.field_name: w.field_value for i in (0, 2) for w in again.widgets(i)}
+    assert values["nome"] == "Maria" and values["citta"] == "Roma" and values["accetto"] not in ("Off", False)
+
+
+def test_search_and_redact(win, sample):
+    tab = win.open_path(sample)
+    win.acts["find"].trigger()
+    tab.search.field.setText("segreto123")
+    tab.search.start()
+    settle(150)
+    assert len(tab.search.hits) == 3 and tab.view.hit_index == 0
+    win.acts["find_next"].trigger()
+    assert tab.view.page == 1
+    tab.search.mark.click()
+    settle(300)
+    assert tab.pdf.redaction_count() == 3 and win.mode == "protect"
+    win.acts["redact_apply"].trigger()
+    win.acts["save"].trigger()
+    assert b"SEGRETO" not in b"".join(p.get_text().encode() for p in pymupdf.open(sample))
+
+
+def test_pages_grid(win, sample):
+    tab = win.open_path(sample)
+    win.set_mode("pages")
+    tab.grid.select_pages([0])
+    win.acts["page_right"].trigger()
+    assert "numero 1" in tab.pdf.page(1).get_text() and tab.grid.pages() == [1]
+    win.acts["page_rotate_r"].trigger()
+    assert tab.pdf.page(1).rotation == 90
+    tab.grid.select_pages([0, 2])
+    win.acts["page_extract"].trigger()
+    assert win.tab is not tab and win.pdf.count == 2
+    win.tabs.setCurrentIndex(1)
+    tab.grid.select_pages([0, 2])
+    win.acts["page_delete"].trigger()
+    assert tab.pdf.count == 1
+    for _ in range(3):
+        win.acts["undo"].trigger()
+    assert tab.pdf.count == 3 and "numero 1" in tab.pdf.page(0).get_text()
+
+
+def test_navigation_zoom(win, tmp_path):
+    tab = win.open_path(build_pdf(tmp_path / "n.pdf", 12))
+    v = tab.view
+    settle()
+    for _ in range(3):
+        QTest.keyClick(v, Qt.Key.Key_Right)
+    assert v.page == 3 and win.page_box.value() == 4
+    for n in (2, 3, 1):
+        win.acts[f"cols{n}"].trigger()
+        assert v.page == 3
+    win.acts["zoom_in"].trigger()
+    v.set_zoom(12)
+    for _ in range(80):
+        settle(50)
+        if v._sharp is not None:
+            break
+    assert v._sharp is not None          # molto ingrandito: resta nitido
+    win.acts["fit_page"].trigger()
+    QTest.keyClick(v, Qt.Key.Key_End)
+    assert v.page == 11
+
+
+def test_reader_text(win, sample):
+    tab = win.open_path(sample)
+    win.acts["reader"].trigger()
+    assert "Prima riga con Codice" in tab.reader.text.toPlainText()
+    for text, _rects, a, b in tab.reader.items:
+        assert tab.reader.text.toPlainText()[a:b] == text
+
+
+def test_sign_flow(win, sample, tmp_path, p12, monkeypatch):
+    out = str(tmp_path / "uscita.pdf")
+
+    def fill(dialog):
+        dialog.file.edit.setText(p12[0])
+        dialog.pw.setText("segreta")
+        return True
+
+    monkeypatch.setattr(dialogs.SignDialog, "exec", fill)
+    monkeypatch.setattr(win, "_ask_save", lambda *a, **k: out)
+    win.open_path(sample)
+    win.acts["sign"].trigger()
+    assert win.pdf.path == out and win.pdf.signed
+    for _ in range(80):
+        settle(50)
+        if win.tab.banner.isVisible():
+            break
+    assert "integro" in win.tab.banner_text.text()
+    assert signing.verify(out)[0].intact
+
+
+@pytest.mark.skipif(not ocr.available(), reason="serve tesseract")
+def test_ocr_flow(win, tmp_path, monkeypatch):
+    src = pymupdf.open()
+    page = src.new_page()
+    page.insert_text((60, 100), "Documento scansionato", fontsize=20)
+    doc = pymupdf.open()
+    p = doc.new_page()
+    p.insert_image(p.rect, pixmap=page.get_pixmap(dpi=150))
+    doc.save(tmp_path / "s.pdf")
+    monkeypatch.setattr(dialogs.OcrDialog, "exec", lambda self: True)
+    tab = win.open_path(str(tmp_path / "s.pdf"))
+    assert "scansione" in tab.banner_text.text()
+    win.acts["ocr"].trigger()
+    for _ in range(200):
+        settle(50)
+        if win.job is None:
+            break
+    assert "Documento scansionato" in tab.pdf.page(0).get_text()
+
+
+@pytest.mark.parametrize("kind", ["compress", "images"])
+def test_worker_jobs(win, tmp_path, monkeypatch, kind):
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parent.parent))
+    doc = pymupdf.open()
+    page = doc.new_page()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, 1600, 1600, os.urandom(1600 * 1600 * 3), False)
+    page.insert_image((50, 50, 300, 300), pixmap=pix)
+    doc.save(tmp_path / "grande.pdf")
+    win.open_path(str(tmp_path / "grande.pdf"))
+    monkeypatch.setattr(dialogs.CompressDialog, "exec", lambda self: True)
+    monkeypatch.setattr(dialogs.ImagesDialog, "exec", lambda self: True)
+    monkeypatch.setattr(win, "_ask_save", lambda *a, **k: str(tmp_path / "piccolo.pdf"))
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a: str(tmp_path))
+    win.acts["compress" if kind == "compress" else "export_images"].trigger()
+    for _ in range(200):
+        settle(50)
+        if win.job is None:
+            break
+    if kind == "compress":
+        assert os.path.getsize(tmp_path / "piccolo.pdf") < os.path.getsize(tmp_path / "grande.pdf") / 4
+    else:
+        assert (tmp_path / "grande_1.png").exists()
+
+
+def test_print_to_pdf(win, sample, tmp_path):
+    from PySide6.QtPrintSupport import QPrinter
+    win.open_path(sample)
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    printer.setOutputFileName(str(tmp_path / "stampa.pdf"))
+    win.print_pages(printer, [0, 2])
+    out = pymupdf.open(tmp_path / "stampa.pdf")
+    assert out.page_count == 2
+    pix = out[0].get_pixmap()
+    assert min(pix.samples) < 60 < 200 < max(pix.samples)
+
+
+def test_dialogs_open(win, sample):
+    """Ogni finestra si apre e si chiude senza errori, anche con interfaccia al 200%."""
+    tab = win.open_path(sample)
+    seen = []
+
+    def shut():
+        w = QApplication.activeModalWidget() or QApplication.activePopupWidget()
+        if isinstance(w, QDialog):
+            seen.append(type(w).__name__)
+            w.reject()
+
+    for name in ("settings", "shortcuts", "about", "properties", "a11y", "protect", "split", "crop", "numbers",
+                 "watermark", "palette", "merge", "bookmark", "sign", "ocr", "overlay", "layout", "booklet", "poster"):
+        QTimer.singleShot(30, shut)
+        win.acts[name].trigger()
+        settle(10)
+    assert len(seen) == 19, seen
+    assert not tab.pdf.modified
+
+
+def test_palette_finds_without_accents(win, sample):
+    win.open_path(sample)
+    d = dialogs.CommandPalette(win, win.acts.values())
+    d.field.setText("proprieta")
+    assert d.list.item(0).text().startswith("Proprietà")
+    d.field.setText("metadati privacy")
+    assert "nascosti" in d.list.item(0).text()
+
+
+def test_password_retry_and_cancel(win, sample, monkeypatch):
+    pdf = PdfDoc.open(sample)
+    pdf.protect("aprimi", "capo", -1)
+    pdf.save()
+    answers = iter(["sbagliata", "aprimi"])
+    monkeypatch.setattr(dialogs.TextDialog, "get", classmethod(lambda cls, *a, **k: next(answers)))
+    assert win.open_path(sample).pdf.count == 3
+    win.close_tab(1)
+    monkeypatch.setattr(dialogs.TextDialog, "get", classmethod(lambda cls, *a, **k: None))
+    assert win.open_path(sample) is None
+    assert QApplication.overrideCursor() is None
+
+
+def test_close_asks_to_save(win, sample, monkeypatch):
+    tab = win.open_path(sample)
+    tab.pdf.rotate([0], 90)
+
+    def press(text):
+        def go():
+            box = QApplication.activeModalWidget()
+            assert isinstance(box, QMessageBox)
+            next(b for b in box.buttons() if b.text() == text).click()
+        QTimer.singleShot(30, go)
+
+    press("Annulla")
+    assert not win.close_tab(1) and win.tab is tab
+    press("Salva")
+    assert win.close_tab(1)
+    assert PdfDoc.open(sample).page(0).rotation == 90
+
+
+def wait_job(win):
+    for _ in range(400):
+        settle(50)
+        if win.job is None:
+            return
+    raise AssertionError("il lavoro non finisce")
+
+
+@pytest.mark.parametrize("name, suffix", [("gray", "grigi"), ("raster", "immagini"), ("layout", "impaginato"),
+                                          ("compare", "Confronto")])
+def test_new_document_jobs(win, sample, tmp_path, monkeypatch, name, suffix):
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parent.parent))
+    monkeypatch.setattr(dialogs.LayoutDialog, "exec", lambda self: True)
+    other = build_pdf(tmp_path / "vecchio.pdf", 2)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (other, ""))
+    before = Path(sample).read_bytes()
+    win.open_path(sample)
+    win.acts[name].trigger()
+    wait_job(win)
+    assert len(win.all_tabs()) == 2 and suffix in win.pdf.title and win.pdf.modified
+    assert win.pdf.count == {"layout": 2, "compare": 4}.get(name, 3)
+    assert Path(sample).read_bytes() == before
+
+
+def test_export_jobs(win, sample, tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parent.parent))
+    win.open_path(sample)
+    for name, out in (("export_word", "a.docx"), ("export_word", "a.html"), ("export_word", "a.md"),
+                      ("export_tables", "a.xlsx")):
+        monkeypatch.setattr(win, "_ask_save", lambda *a, _o=out, **k: str(tmp_path / _o))
+        win.acts[name].trigger()
+        wait_job(win)
+        assert (tmp_path / out).exists() == (name == "export_word"), out
+    assert "SEGRETO123" in (tmp_path / "a.md").read_text()
+    assert [str(e) for e in win.errors] and "tabelle" in str(win.errors.pop())    # il campione non ne ha
+
+
+def test_home_tools_and_missing_programs(win, sample, monkeypatch):
+    from pergamena.home import Home
+    names = [n for _, items in Home.TOOLS for n, *_ in items]
+    assert all(n in win.acts for n in names)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (sample, ""))
+    ran = []
+    win.acts["numbers"].triggered.disconnect()
+    win.acts["numbers"].triggered.connect(lambda: ran.append(win.pdf.path))
+    win.home.command.emit("numbers")
+    assert ran == [sample]
+    told = []
+    monkeypatch.setattr(mainwindow, "tell", lambda _w, title, text: told.append(text))
+    monkeypatch.setattr(mainwindow.shutil, "which", lambda _n: None)
+    win.acts["pdfa"].trigger()
+    win.open_path("/tmp/qualcosa.docx")
+    assert "ghostscript" in told[0] and "libreoffice-fresh" in told[1]
+
+
+def test_generated_password(win):
+    d = dialogs.ProtectDialog(win)
+    d._generate()
+    d.check()
+    assert len(d.values()[0]) == 23 and d.values()[0] == d.again.text()

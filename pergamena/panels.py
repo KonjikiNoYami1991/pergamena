@@ -1,0 +1,508 @@
+"""Pannelli laterali: segnalibri, ricerca, commenti, firme, allegati, lettura facile."""
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QHBoxLayout,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QSlider,
+    QTextEdit,
+    QTreeWidget,
+    QTreeWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .engine import PdfDoc
+from .speech import Speaker, guess_language, sentences
+from .theme import theme
+from .widgets import button, flow, icon_button, label
+
+ROLE = Qt.ItemDataRole.UserRole
+
+
+def _column(w: QWidget, title: str) -> QVBoxLayout:
+    box = QVBoxLayout(w)
+    box.setContentsMargins(12, 12, 12, 12)
+    box.setSpacing(8)
+    box.addWidget(label(title, "h2"))
+    return box
+
+
+class TocPanel(QWidget):
+    goTo = Signal(int)
+    addRequested = Signal()
+    failed = Signal(object)
+
+    def __init__(self, pdf: PdfDoc) -> None:
+        super().__init__()
+        self.pdf = pdf
+        box = _column(self, "Segnalibri")
+        self.tree = QTreeWidget()
+        self.tree.setHeaderHidden(True)
+        self.tree.setAccessibleName("Segnalibri")
+        self.empty = label("Nessun segnalibro. Aggiungine uno per ritrovare subito la pagina che stai leggendo.",
+                           "muted", True)
+        box.addWidget(self.empty)
+        box.addWidget(self.tree, 1)
+        self.remove = button("Elimina", icon="trash-2", slot=self._delete, tip="Elimina il segnalibro scelto")
+        box.addWidget(flow(button("Aggiungi", icon="plus", slot=self.addRequested.emit,
+                                  tip="Aggiunge un segnalibro alla pagina corrente"), self.remove))
+        self.tree.itemClicked.connect(lambda it: self.goTo.emit(it.data(0, ROLE)))
+        self.tree.itemActivated.connect(lambda it: self.goTo.emit(it.data(0, ROLE)))
+        self.tree.currentItemChanged.connect(lambda it, _old: self.remove.setEnabled(it is not None))
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.tree.clear()
+        stack: list[tuple[int, object]] = [(0, self.tree.invisibleRootItem())]
+        toc = self.pdf.toc()
+        for index, (level, title, page) in enumerate(toc):
+            while stack[-1][0] >= level:
+                stack.pop()
+            item = QTreeWidgetItem(stack[-1][1], [title])
+            item.setData(0, ROLE, page)
+            item.setData(0, ROLE + 1, index)
+            item.setToolTip(0, f"{title}, pagina {page + 1}")
+            item.setExpanded(level == 1 and len(toc) < 60)
+            stack.append((level, item))
+        self.empty.setVisible(not toc)
+        self.tree.setVisible(bool(toc))
+        self.remove.setEnabled(False)
+
+    def _delete(self) -> None:
+        item = self.tree.currentItem()
+        if item:
+            try:
+                self.pdf.delete_bookmark(item.data(0, ROLE + 1))
+            except Exception as exc:
+                self.failed.emit(exc)
+
+
+class SearchPanel(QWidget):
+    hitsChanged = Signal(list, int)
+    markAll = Signal(list)
+
+    def __init__(self, pdf: PdfDoc) -> None:
+        super().__init__()
+        self.pdf = pdf
+        self.hits: list = []
+        self.current = -1
+        self._page = 0
+        self._start = 0
+        self._needle = ""
+        box = _column(self, "Cerca")
+        self.field = QLineEdit(placeholderText="Parola o frase, poi Invio")
+        self.field.setAccessibleName("Testo da cercare")
+        self.field.setClearButtonEnabled(True)
+        box.addWidget(self.field)
+        self.case = QCheckBox("Maiuscole e minuscole")
+        self.fuzzy = QCheckBox("Tollera errori di battitura")
+        self.fuzzy.setToolTip("Trova anche parole quasi uguali: utile sui documenti passati dall'OCR")
+        box.addWidget(self.case)
+        box.addWidget(self.fuzzy)
+        row = QHBoxLayout()
+        self.status = label("", "muted")
+        row.addWidget(self.status, 1)
+        for name, tip, by in (("chevron-up", "Risultato precedente (Maiusc+F3)", -1),
+                              ("chevron-down", "Risultato successivo (F3)", 1)):
+            b = icon_button(name, tip, lambda d=by: self.step(d))
+            row.addWidget(b)
+        box.addLayout(row)
+        self.list = QListWidget()
+        self.list.setWordWrap(True)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setAccessibleName("Risultati")
+        box.addWidget(self.list, 1)
+        self.mark = button("Segna tutti da oscurare", icon="square-check",
+                           slot=lambda: self.markAll.emit(self.hits),
+                           tip="Copre ogni risultato con un riquadro da oscurare. Nulla è rimosso finché non applichi.")
+        self.mark.hide()
+        box.addWidget(self.mark)
+        self.timer = QTimer(self, singleShot=True, interval=0)
+        self.timer.timeout.connect(self._scan)
+        self.debounce = QTimer(self, singleShot=True, interval=350)
+        self.debounce.timeout.connect(self.start)
+        self.field.textChanged.connect(lambda _t: self.debounce.start())
+        self.field.returnPressed.connect(self._enter)
+        self.case.toggled.connect(lambda _v: self.start())
+        self.fuzzy.toggled.connect(lambda _v: self.start())
+        self.list.currentRowChanged.connect(self._select)
+
+    def set_start(self, page: int) -> None:
+        self._start = page
+
+    def _enter(self) -> None:
+        if self.field.text().strip() != self._needle:
+            self.start()
+        else:
+            self.step(1)
+
+    def start(self) -> None:
+        self.debounce.stop()
+        self.timer.stop()
+        self._needle = self.field.text().strip()
+        self.hits, self.current, self._page = [], -1, 0
+        self.list.clear()
+        self.mark.hide()
+        self.hitsChanged.emit([], -1)
+        self.fuzzy.setEnabled(not self.case.isChecked())
+        self.status.setText("Cerco…" if self._needle else "")
+        if self._needle:
+            self.timer.start()
+
+    def _scan(self) -> None:
+        if self.pdf.doc is None:
+            return
+        for _ in range(4):
+            if self._page >= self.pdf.count:
+                break
+            found = self.pdf.search(self._page, self._needle, case=self.case.isChecked(),
+                                    fuzzy=self.fuzzy.isChecked() and not self.case.isChecked())
+            for hit in found:
+                self.hits.append(hit)
+                if len(self.hits) <= 2000:
+                    item = QListWidgetItem(f"Pagina {hit.page + 1}\n{' '.join(hit.text.split())}")
+                    self.list.addItem(item)
+            self._page += 1
+        n = len(self.hits)
+        if self.current < 0 and n:
+            first = next((k for k, h in enumerate(self.hits) if h.page >= self._start), None)
+            if first is not None or self._page >= self.pdf.count:
+                self._show(first or 0)
+        if self._page < self.pdf.count:
+            self.status.setText(f"{n} risultati, pagina {self._page} di {self.pdf.count}…")
+            self.timer.start()
+        else:
+            self._summary()
+            self.mark.setVisible(bool(n))
+            self.hitsChanged.emit(self.hits, self.current)
+
+    def _summary(self) -> None:
+        n = len(self.hits)
+        if n:
+            self.status.setText(f"{self.current + 1} di {n}")
+        else:
+            no_text = not any(self.pdf.has_text(i) for i in range(min(3, self.pdf.count)))
+            self.status.setText("Nessun risultato: serve l'OCR" if no_text else "Nessun risultato")
+
+    def _show(self, k: int) -> None:
+        self.current = k
+        self.list.blockSignals(True)
+        self.list.setCurrentRow(k)
+        self.list.blockSignals(False)
+        self._summary()
+        self.hitsChanged.emit(self.hits, k)
+
+    def _select(self, row: int) -> None:
+        if row >= 0:
+            self._show(row)
+
+    def step(self, by: int) -> None:
+        if self.hits:
+            self._show((self.current + by) % len(self.hits))
+
+
+class CommentsPanel(QWidget):
+    picked = Signal(object)
+    editRequested = Signal(object)
+    deleteRequested = Signal(object)
+
+    def __init__(self, pdf: PdfDoc) -> None:
+        super().__init__()
+        self.pdf = pdf
+        box = _column(self, "Commenti")
+        self.empty = label("Ancora nessun commento. Apri Annota per evidenziare, scrivere note o disegnare.",
+                           "muted", True)
+        box.addWidget(self.empty)
+        self.list = QListWidget()
+        self.list.setWordWrap(True)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setAccessibleName("Commenti e annotazioni")
+        box.addWidget(self.list, 1)
+        self.edit = button("Modifica", icon="pencil", slot=lambda: self._emit(self.editRequested))
+        self.remove = button("Elimina", icon="trash-2", slot=lambda: self._emit(self.deleteRequested))
+        box.addWidget(flow(self.edit, self.remove))
+        self.list.itemClicked.connect(lambda _i: self._emit(self.picked))
+        self.list.itemActivated.connect(lambda _i: self._emit(self.picked))
+        self.list.currentRowChanged.connect(self._enable)
+
+    def _enable(self, row: int) -> None:
+        self.edit.setEnabled(row >= 0)
+        self.remove.setEnabled(row >= 0)
+
+    def _emit(self, signal) -> None:
+        item = self.list.currentItem()
+        if item:
+            signal.emit(item.data(ROLE))
+
+    def refresh(self) -> None:
+        self.list.clear()
+        for i in range(self.pdf.count):
+            for a in self.pdf.annots(i):
+                text = " ".join(a.text.split())
+                head = f"{a.name}, pagina {i + 1}" + (f", {a.author}" if a.author else "")
+                item = QListWidgetItem(f"{head}\n{text}" if text else head)
+                item.setData(ROLE, a)
+                self.list.addItem(item)
+        has = self.list.count() > 0
+        self.empty.setVisible(not has)
+        self.list.setVisible(has)
+        self._enable(-1)
+
+
+class SignaturesPanel(QWidget):
+    verifyRequested = Signal()
+    signRequested = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.box = _column(self, "Firme")
+        self.body = QVBoxLayout()
+        self.box.addLayout(self.body)
+        self.box.addStretch(1)
+        self.check = button("Controlla di nuovo", icon="rotate-cw", slot=self.verifyRequested.emit)
+        self.box.addWidget(self.check)
+        self.box.addWidget(button("Firma il documento", icon="signature", slot=self.signRequested.emit))
+        self.show_reports([])
+
+    def _clear(self) -> None:
+        while self.body.count():
+            w = self.body.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+
+    def show_text(self, text: str) -> None:
+        self._clear()
+        self.body.addWidget(label(text, "muted", True))
+
+    def show_reports(self, reports: list) -> None:
+        self._clear()
+        self.check.setVisible(bool(reports))
+        if not reports:
+            self.show_text("Questo documento non è firmato.")
+            return
+        heads = {"ok": "Firma valida", "warn": "Integra, identità da verificare", "bad": "Firma non valida"}
+        for r in reports:
+            self.body.addWidget(label(heads[r.level], r.level, True))
+            self.body.addWidget(label(r.signer + (f"\n{r.when}" if r.when else ""), "", True))
+            for m in r.messages:
+                self.body.addWidget(label(m, "small", True))
+        self.body.addWidget(label("Il controllo è fatto sul tuo computer, senza rete: revoche e liste di fiducia "
+                                  "europee (eIDAS) non sono consultate. Per un valore legale usa anche il verificatore "
+                                  "del tuo fornitore di firma.", "small", True))
+
+
+class AttachmentsPanel(QWidget):
+    saveRequested = Signal(int)
+    addRequested = Signal()
+    deleteRequested = Signal(int)
+
+    def __init__(self, pdf: PdfDoc) -> None:
+        super().__init__()
+        self.pdf = pdf
+        box = _column(self, "Allegati")
+        self.empty = label("Nessun file allegato a questo PDF.", "muted", True)
+        self.list = QListWidget()
+        self.list.setAccessibleName("Allegati")
+        box.addWidget(self.empty)
+        box.addWidget(self.list, 1)
+        self.save = button("Salva con nome…", icon="download",
+                           slot=lambda: self.saveRequested.emit(self.list.currentRow()))
+        self.remove = button("Elimina", icon="trash-2", slot=lambda: self.deleteRequested.emit(self.list.currentRow()))
+        box.addWidget(self.save)
+        box.addWidget(self.remove)
+        box.addWidget(button("Aggiungi file", icon="paperclip", slot=self.addRequested.emit))
+        self.list.currentRowChanged.connect(self._enable)
+
+    def _enable(self, row: int) -> None:
+        self.save.setEnabled(row >= 0)
+        self.remove.setEnabled(row >= 0)
+
+    def refresh(self) -> None:
+        self.list.clear()
+        for a in self.pdf.attachments():
+            self.list.addItem(f"{a.get('ufilename') or a.get('filename') or a.get('name')}\n"
+                              f"{a.get('size', a.get('length', 0)) / 1024:.0f} KB")
+        has = self.list.count() > 0
+        self.empty.setVisible(not has)
+        self.list.setVisible(has)
+        self._enable(-1)
+
+
+class ReaderPanel(QWidget):
+    """Lettura facile: testo della pagina ingrandibile, con voce e frase in evidenza."""
+    highlight = Signal(int, object)
+    pageRequested = Signal(int)
+    closed = Signal()
+    failed = Signal(str)
+
+    def __init__(self, pdf: PdfDoc, settings) -> None:
+        super().__init__(objectName="reader")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.pdf, self.settings = pdf, settings
+        self.page = 0
+        self.items: list[tuple[str, list, int, int]] = []   # frase, riquadri, inizio, fine
+        self.speaker = Speaker(self)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(12, 12, 12, 12)
+        head = QHBoxLayout()
+        self.title = label("Lettura facile", "h2")
+        head.addWidget(self.title, 1)
+        head.addWidget(icon_button("x", "Chiudi la lettura facile", self.closed.emit))
+        box.addLayout(head)
+        row = QHBoxLayout()
+        self.font_box = QComboBox()
+        self.font_box.setAccessibleName("Carattere")
+        for name, value in (("Alta leggibilità", "Atkinson Hyperlegible Next"), ("Lineare", "Inter"),
+                            ("Con grazie", "serif")):
+            self.font_box.addItem(name, value)
+        self.font_box.setCurrentIndex(max(0, self.font_box.findData(settings.get("reader_font"))))
+        self.font_box.currentIndexChanged.connect(
+            lambda _i: (settings.set("reader_font", self.font_box.currentData()), self.restyle()))
+        row.addWidget(self.font_box, 1)
+        box.addLayout(row)
+        for title, key, lo, hi in (("Grandezza", "reader_size", 12, 48), ("Interlinea", "reader_spacing", 100, 260)):
+            line = QHBoxLayout()
+            line.addWidget(label(title, "small"))
+            s = QSlider(Qt.Orientation.Horizontal)
+            s.setRange(lo, hi)
+            s.setValue(settings.get(key))
+            s.setAccessibleName(f"{title} del testo")
+            s.valueChanged.connect(lambda v, k=key: (settings.set(k, v), self.restyle()))
+            line.addWidget(s, 1)
+            box.addLayout(line)
+        self.text = QTextEdit(readOnly=True)
+        self.text.setAccessibleName("Testo della pagina")
+        self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                          | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        box.addWidget(self.text, 1)
+        play = QHBoxLayout()
+        self.play = button("Ascolta", "primary", "play", self.toggle, "Legge ad alta voce da qui (F8)")
+        play.addWidget(self.play, 1)
+        for icon, tip, by in (("skip-back", "Frase precedente", -1), ("skip-forward", "Frase successiva", 1)):
+            b = icon_button(icon, tip, lambda d=by: self.speaker.skip(d))
+            play.addWidget(b)
+        play.addWidget(icon_button("square-stop", "Ferma la lettura", self.stop))
+        box.addLayout(play)
+        speed = QHBoxLayout()
+        speed.addWidget(label("Velocità", "small"))
+        self.rate = QSlider(Qt.Orientation.Horizontal)
+        self.rate.setRange(-60, 80)
+        self.rate.setValue(settings.get("speech_rate"))
+        self.rate.setAccessibleName("Velocità della voce")
+        self.rate.valueChanged.connect(self._rate)
+        speed.addWidget(self.rate, 1)
+        box.addLayout(speed)
+        self._rate(self.rate.value())
+        self.speaker.sentenceStarted.connect(self._sentence)
+        self.speaker.stateChanged.connect(self._state)
+        self.speaker.finished.connect(self._next_page)
+        self.speaker.failed.connect(self.failed.emit)
+
+    def _rate(self, v: int) -> None:
+        self.settings.set("speech_rate", v)
+        self.speaker.rate = v
+
+    def load(self, page: int, force: bool = False) -> None:
+        if page == self.page and self.items and not force:
+            return
+        if self.speaker.state != "stopped" and page != self.page:
+            self.stop()
+        self.page = page
+        paragraphs = self.pdf.reading_text(page)
+        self.items = []
+        full = ""
+        for text, rects in paragraphs:
+            if full:
+                full += "\n"
+            for s in sentences(text):
+                self.items.append((s, rects, len(full), len(full) + len(s)))
+                full += s + " "
+            full = full.rstrip(" ")
+        self.text.setPlainText(full or "Questa pagina non contiene testo: probabilmente è una scansione. "
+                               "Usa Riconosci testo (OCR) per poterla leggere.")
+        self.title.setText(f"Lettura facile, pagina {page + 1}")
+        self.play.setEnabled(bool(self.items))
+        self.restyle()
+
+    def restyle(self) -> None:
+        font = QFont()
+        name = self.settings.get("reader_font")
+        if name == "serif":
+            font.setStyleHint(QFont.StyleHint.Serif)
+            font.setFamily("serif")
+        else:
+            font.setFamily(name)
+        size = self.settings.get("reader_size")
+        font.setPixelSize(size)
+        # il foglio di stile globale vince su setFont: la misura va ripetuta qui
+        self.text.setStyleSheet(f"font-family: '{font.family()}'; font-size: {size}px;")
+        cur = QTextCursor(self.text.document())
+        cur.select(QTextCursor.SelectionType.Document)
+        fmt = QTextBlockFormat()
+        fmt.setLineHeight(self.settings.get("reader_spacing"),
+                          QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        fmt.setBottomMargin(size * .8)
+        cur.mergeBlockFormat(fmt)
+
+    def toggle(self) -> None:
+        if self.speaker.state == "playing":
+            self.speaker.pause()
+        elif self.speaker.state == "paused":
+            self.speaker.resume()
+        elif self.items:
+            lang = self.settings.get("speech_lang")
+            if lang == "auto":
+                lang = guess_language(" ".join(i[0] for i in self.items), (self.pdf.language() or "it")[:2].lower())
+            self.speaker.lang = lang
+            at = self.text.textCursor().position()
+            first = next((k for k, it in enumerate(self.items) if it[3] >= at), 0)
+            self.speaker.start([i[0] for i in self.items], first)
+
+    def stop(self) -> None:
+        self.speaker.stop()
+
+    def _sentence(self, k: int) -> None:
+        text, rects, a, b = self.items[k]
+        cur = QTextCursor(self.text.document())
+        cur.setPosition(a)
+        cur.setPosition(b, QTextCursor.MoveMode.KeepAnchor)
+        fmt = QTextCharFormat()
+        fmt.setBackground(QColor(theme.p.fill))
+        fmt.setForeground(QColor(theme.p.on_fill))
+        sel = QTextEdit.ExtraSelection()
+        sel.cursor, sel.format = cur, fmt
+        self.text.setExtraSelections([sel])
+        view = QTextCursor(self.text.document())
+        view.setPosition(a)
+        self.text.setTextCursor(view)
+        self.text.ensureCursorVisible()
+        self.highlight.emit(self.page, rects)
+
+    def _state(self, state: str) -> None:
+        names = {"playing": ("Pausa", "pause"), "paused": ("Riprendi", "play"), "stopped": ("Ascolta", "play")}
+        text, icon = names[state]
+        self.play.setText(f" {text}")
+        self.play.setAccessibleName(text)
+        theme.set_icon(self.play, icon, "on_fill")
+        if state == "stopped":
+            self.text.setExtraSelections([])
+            self.highlight.emit(self.page, None)
+
+    def _next_page(self) -> None:
+        """Finita la pagina continua con la prossima che contiene testo."""
+        for i in range(self.page + 1, self.pdf.count):
+            if self.pdf.has_text(i):
+                self.load(i)
+                self.pageRequested.emit(i)
+                self.toggle()
+                return
+
+    def sizeHint(self) -> QSize:
+        return QSize(theme.px(360), 400)

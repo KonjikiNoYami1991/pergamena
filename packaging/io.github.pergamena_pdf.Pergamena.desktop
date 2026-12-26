@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Pergamena
+GenericName=Lettore ed editor PDF
+GenericName[en]=PDF reader and editor
+Comment=Leggi, annota, modifica, firma e proteggi i PDF
+Comment[en]=Read, annotate, edit, sign and protect PDF files
+Exec=pergamena %F
+Icon=io.github.pergamena_pdf.Pergamena
+Terminal=false
+Categories=Office;Viewer;Qt;
+Keywords=pdf;lettore;annota;firma;moduli;ocr;
+MimeType=application/pdf;application/oxps;application/vnd.ms-xpsdocument;application/epub+zip;
+StartupNotify=true
+StartupWMClass=pergamena
