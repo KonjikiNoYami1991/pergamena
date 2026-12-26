@@ -1,0 +1,7 @@
+# Le firme valgono byte per byte: né i PDF di prova né la lista vanno mai convertiti.
+*.pdf binary
+*.der binary
+*.jar binary
+app/src/main/assets/TSL-IT.xml -text
+gradlew text eol=lf
+*.bat text eol=crlf
