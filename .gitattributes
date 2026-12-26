@@ -1,0 +1,5 @@
+* text=auto
+*.sh text eol=lf
+pergamena/assets/TSL-IT.xml -text
+*.png binary
+*.ttf binary

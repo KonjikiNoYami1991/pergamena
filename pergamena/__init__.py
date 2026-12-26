@@ -1,9 +1,15 @@
-"""Pergamena: lettore ed editor PDF per Linux, accessibile e senza pubblicità."""
+"""Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __build_date__ = "2026-12-26"
 CHANGELOG = (
+    ("0.3.0", "2026-12-26", (
+        "Anche per macOS e Windows, con voce, caratteri, cartelle e menu del sistema",
+        "Verifica delle firme con il motore di P7MReader: Trusted List AgID, revoche, marche temporali, eIDAS",
+        "Apre e controlla i .p7m, i .p7s e gli XML firmati, anche con buste una dentro l'altra",
+        "Rapporto di verifica in HTML o testo",
+    )),
     ("0.2.0", "2026-12-26", (
         "Esporta in Word, Excel, HTML e Markdown; converte da Word, Excel e PowerPoint con LibreOffice",
         "Confronta due versioni di un documento e segna le differenze",

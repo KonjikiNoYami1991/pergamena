@@ -7,13 +7,14 @@ import logging
 import os
 import sys
 import threading
+import zlib
 from pathlib import Path
 
 from . import APP_ID, APP_NAME, __build_date__, __version__
 
 
 def _parse(argv: list[str]) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="pergamena", description="Lettore ed editor PDF per Linux")
+    p = argparse.ArgumentParser(prog="pergamena", description="Lettore ed editor PDF")
     p.add_argument("files", nargs="*", metavar="FILE", help="documenti da aprire")
     p.add_argument("--version", action="version", version=f"{APP_NAME} {__version__} ({__build_date__})")
     p.add_argument("--new-window", action="store_true", help="non usa la finestra già aperta")
@@ -28,13 +29,13 @@ def selftest() -> int:
 
     from PySide6.QtWidgets import QApplication
 
-    from . import edit_ops, export, ocr, signing, speech, tools
+    from . import edit_ops, export, ocr, speech, tools, verifica
     from .engine import PdfDoc
     from .paths import ASSETS
     from .settings import Settings
     from .theme import load_fonts, theme
     app = QApplication.instance() or QApplication([APP_NAME])
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_STATE_HOME"] = tmp
         settings = Settings()
         load_fonts()
@@ -54,7 +55,8 @@ def selftest() -> int:
         for _ in range(20):
             app.processEvents()
         ok = "Riuscita" in PdfDoc.open(path).page(0).get_text() and (ASSETS / "icons" / "x.svg").exists()
-        signing.verify(path)
+        report = verifica.verify(path, online=False)
+        ok = ok and not report.error and "n. " in report.trust
         doc = pymupdf.open(path)
         for r in range(3):
             doc[0].draw_line((72, 400 + 30 * r), (272, 400 + 30 * r))
@@ -91,25 +93,28 @@ def install_hooks(log: logging.Logger) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if sys.stdout is None or sys.stderr is None:        # Windows, programma senza console
+        sys.stdout = sys.stdout or open(os.devnull, "w", encoding="utf-8")
+        sys.stderr = sys.stderr or open(os.devnull, "w", encoding="utf-8")
     if argv[:1] == ["--worker"]:
         from .worker import main as work
-        with contextlib.suppress(OSError):
+        with contextlib.suppress(OSError, AttributeError):
             os.setsid()                 # così «Interrompi» ferma anche i programmi che lanciamo
         return work(argv[1:])
     args = _parse(argv)
     if args.selftest:
         return selftest()
 
-    from PySide6.QtCore import QLibraryInfo, QLocale, Qt, QTranslator
+    from PySide6.QtCore import QEvent, QLibraryInfo, QLocale, Qt, QTranslator
     from PySide6.QtGui import QIcon
     from PySide6.QtNetwork import QLocalServer, QLocalSocket
     from PySide6.QtWidgets import QApplication
 
-    from .paths import ASSETS, setup_logging
+    from .paths import ASSETS, WINDOWS, setup_logging
     from .settings import Settings
     from .theme import load_fonts, theme
 
-    if getattr(sys, "frozen", False):
+    if getattr(sys, "frozen", False) and sys.platform == "linux":
         # finestre per scegliere i file e tema chiaro/scuro del desktop, senza librerie GTK o KDE al seguito
         os.environ.setdefault("QT_QPA_PLATFORMTHEME", "xdgdesktopportal")
     setup_logging()
@@ -119,11 +124,27 @@ def main(argv: list[str] | None = None) -> int:
     QApplication.setApplicationName("pergamena")
     QApplication.setApplicationDisplayName(APP_NAME)
     QApplication.setDesktopFileName(APP_ID)
-    app = QApplication(sys.argv[:1])
+    if WINDOWS:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)   # icona giusta sulla barra
+        ctypes.windll.user32.AllowSetForegroundWindow(-1)       # la finestra già aperta può venire in primo piano
+
+    class Application(QApplication):
+        """Su macOS i documenti aperti dal Finder arrivano come eventi, anche prima della finestra."""
+        window = None
+
+        def event(self, e) -> bool:
+            if e.type() == QEvent.Type.FileOpen and e.file():
+                self.window.open_path(e.file()) if self.window else files.append(e.file())
+                return True
+            return super().event(e)
+
+    app = Application(sys.argv[:1])
     app.setApplicationVersion(__version__)
 
     # una sola finestra per utente: i file aperti dopo diventano schede
-    name = f"pergamena-{os.getuid()}-{os.environ.get('WAYLAND_DISPLAY') or os.environ.get('DISPLAY') or 'x'}"
+    user = zlib.crc32(str(Path.home()).encode())
+    name = f"pergamena-{user}-{os.environ.get('WAYLAND_DISPLAY') or os.environ.get('DISPLAY') or 'x'}"
     server = None
     if not args.new_window:
         sock = QLocalSocket()
@@ -175,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
     if server is not None:
         server.newConnection.connect(incoming)
     log.info("%s %s avviato", APP_NAME, __version__)
+    app.window = win
     for f in files:
         win.open_path(f)
     return app.exec()

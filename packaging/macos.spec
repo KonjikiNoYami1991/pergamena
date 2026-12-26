@@ -1,0 +1,52 @@
+# Ricetta PyInstaller per Pergamena.app. La usa install.sh su macOS; altrove crea solo la cartella del programma.
+import re
+import sys
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+
+root = Path(SPECPATH).parent
+version = re.search(r'__version__ = "([^"]+)"', (root / "pergamena" / "__init__.py").read_text(encoding="utf-8"))[1]
+datas = [(str(root / "pergamena" / "assets"), "pergamena/assets")]
+for package in ("pyhanko", "docx", "tzdata"):
+    datas += collect_data_files(package)
+
+a = Analysis(
+    [str(root / "packaging" / "entry.py")],
+    pathex=[str(root)],
+    datas=datas,
+    hiddenimports=collect_submodules("pyhanko"),
+    excludes=["pymupdf.layout", "pymupdf4llm", "pymupdf_layout", "onnxruntime", "numpy", "networkx", "tkinter",
+              "PySide6.QtQml", "PySide6.QtQuick"],
+)
+a.datas = [d for d in a.datas if not re.search(r"translations[/\\](?!qt\w*_it\.qm)[^/\\]+\.qm$", d[0])]
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pergamena", console=False, upx=False)
+folder = COLLECT(exe, a.binaries, a.datas, name="pergamena", upx=False)
+
+if sys.platform == "darwin":
+    def kind(name, extensions, role, uti=()):
+        out = {"CFBundleTypeName": name, "CFBundleTypeRole": role, "LSHandlerRank": "Alternate",
+               "CFBundleTypeExtensions": extensions}
+        return {**out, "LSItemContentTypes": list(uti)} if uti else out
+
+    app = BUNDLE(
+        folder,
+        name="Pergamena.app",
+        icon=str(Path(DISTPATH) / "pergamena.icns"),
+        bundle_identifier="io.github.pergamena_pdf.Pergamena",
+        version=version,
+        info_plist={
+            "CFBundleDisplayName": "Pergamena",
+            "CFBundleDevelopmentRegion": "it",
+            "CFBundleLocalizations": ["it"],
+            "LSMinimumSystemVersion": "14.0",
+            "LSApplicationCategoryType": "public.app-category.productivity",
+            "NSHighResolutionCapable": True,
+            "NSRequiresAquaSystemAppearance": False,
+            "CFBundleDocumentTypes": [
+                kind("Documento PDF", ["pdf"], "Editor", ("com.adobe.pdf",)),
+                kind("Documento firmato", ["p7m", "p7s"], "Viewer"),
+                kind("Documento XPS o EPUB", ["xps", "epub"], "Viewer"),
+            ],
+        },
+    )

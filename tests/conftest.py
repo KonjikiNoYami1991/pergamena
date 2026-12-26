@@ -1,11 +1,14 @@
 import datetime
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pymupdf
 import pytest
 from PySide6.QtWidgets import QApplication
+
+from pergamena import settings
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -17,6 +20,17 @@ def app():
 def clean_home(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setitem(settings.DEFAULTS, "verify_online", False)      # le prove non usano la rete
+
+
+def envelope(path, data, p12):
+    """Busta CAdES con dentro `data`, come i .p7m della PA."""
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.serialization import pkcs7, pkcs12
+    key, cert, _ = pkcs12.load_key_and_certificates(Path(p12).read_bytes(), b"segreta")
+    path.write_bytes(pkcs7.PKCS7SignatureBuilder().set_data(data).add_signer(cert, key, hashes.SHA256())
+                     .sign(serialization.Encoding.DER, [pkcs7.PKCS7Options.Binary]))
+    return str(path)
 
 
 def build_pdf(path, pages=3, rotation=0):

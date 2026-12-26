@@ -10,6 +10,6 @@ Icon=io.github.pergamena_pdf.Pergamena
 Terminal=false
 Categories=Office;Viewer;Qt;
 Keywords=pdf;lettore;annota;firma;moduli;ocr;
-MimeType=application/pdf;application/oxps;application/vnd.ms-xpsdocument;application/epub+zip;
+MimeType=application/pdf;application/oxps;application/vnd.ms-xpsdocument;application/epub+zip;application/pkcs7-mime;
 StartupNotify=true
 StartupWMClass=pergamena

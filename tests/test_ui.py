@@ -4,15 +4,15 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox
 
-from pergamena import dialogs, edit_ops, mainwindow, ocr, signing
+from pergamena import dialogs, edit_ops, mainwindow, ocr
 from pergamena.engine import PdfDoc
 from pergamena.settings import Settings
 from pergamena.theme import PALETTES, contrast, load_fonts, theme
-from tests.conftest import build_pdf
+from tests.conftest import build_pdf, envelope
 
 LEFT = Qt.MouseButton.LeftButton
 
@@ -39,7 +39,9 @@ def win(app, monkeypatch):
 
 
 def settle(ms=40):
-    QTest.qWait(ms)
+    loop = QEventLoop()         # QTest.qWait non rilascia il GIL e affama i thread di Python
+    QTimer.singleShot(ms, loop.quit)
+    loop.exec()
 
 
 def at(view, i, x, y):
@@ -235,7 +237,7 @@ def test_navigation_zoom(win, tmp_path):
         assert v.page == 3
     win.acts["zoom_in"].trigger()
     v.set_zoom(12)
-    for _ in range(80):
+    for _ in range(400):
         settle(50)
         if v._sharp is not None:
             break
@@ -266,12 +268,34 @@ def test_sign_flow(win, sample, tmp_path, p12, monkeypatch):
     win.open_path(sample)
     win.acts["sign"].trigger()
     assert win.pdf.path == out and win.pdf.signed
-    for _ in range(80):
+    for _ in range(400):
         settle(50)
         if win.tab.banner.isVisible():
             break
-    assert "integro" in win.tab.banner_text.text()
-    assert signing.verify(out)[0].intact
+    assert "Persona di Prova" in win.tab.banner_text.text()
+    assert win.tab.signatures.report.intact
+
+
+def test_open_p7m(win, sample, tmp_path, p12, monkeypatch):
+    path = envelope(tmp_path / "atto.pdf.p7m", Path(sample).read_bytes(), p12[0])
+    tab = win.open_path(path)
+    assert tab.envelope and tab.pdf.title == "atto.pdf" and tab.pdf.count == 3
+    for _ in range(400):
+        settle(50)
+        if tab.signatures.report:
+            break
+    assert tab.signatures.report.doc.formato == "CAdES"
+    # contenuto che non è un PDF: firme in una finestra, con estrazione
+    path = envelope(tmp_path / "nota.txt.p7m", b"testo semplice", p12[0])
+    out = tmp_path / "nota.txt"
+    monkeypatch.setattr(win, "_ask_save", lambda *a, **k: str(out))
+    monkeypatch.setattr(dialogs.SignedFileDialog, "exec", lambda self: True)
+    assert win.open_path(path) is None
+    assert out.read_bytes() == b"testo semplice"
+    for _ in range(400):
+        settle(50)
+        if not win._verifiers:
+            break
 
 
 @pytest.mark.skipif(not ocr.available(), reason="serve tesseract")
@@ -296,7 +320,6 @@ def test_ocr_flow(win, tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("kind", ["compress", "images"])
 def test_worker_jobs(win, tmp_path, monkeypatch, kind):
-    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parent.parent))
     doc = pymupdf.open()
     page = doc.new_page()
     pix = pymupdf.Pixmap(pymupdf.csRGB, 1600, 1600, os.urandom(1600 * 1600 * 3), False)
@@ -342,11 +365,12 @@ def test_dialogs_open(win, sample):
             w.reject()
 
     for name in ("settings", "shortcuts", "about", "properties", "a11y", "protect", "split", "crop", "numbers",
-                 "watermark", "palette", "merge", "bookmark", "sign", "ocr", "overlay", "layout", "booklet", "poster"):
+                 "watermark", "palette", "merge", "bookmark", "sign", "overlay", "layout", "booklet", "poster",
+                 *(["ocr"] if ocr.languages() else [])):
         QTimer.singleShot(30, shut)
         win.acts[name].trigger()
         settle(10)
-    assert len(seen) == 19, seen
+    assert len(seen) == (19 if ocr.languages() else 18), seen
     assert not tab.pdf.modified
 
 
@@ -401,7 +425,6 @@ def wait_job(win):
 @pytest.mark.parametrize("name, suffix", [("gray", "grigi"), ("raster", "immagini"), ("layout", "impaginato"),
                                           ("compare", "Confronto")])
 def test_new_document_jobs(win, sample, tmp_path, monkeypatch, name, suffix):
-    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parent.parent))
     monkeypatch.setattr(dialogs.LayoutDialog, "exec", lambda self: True)
     other = build_pdf(tmp_path / "vecchio.pdf", 2)
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (other, ""))
@@ -415,7 +438,6 @@ def test_new_document_jobs(win, sample, tmp_path, monkeypatch, name, suffix):
 
 
 def test_export_jobs(win, sample, tmp_path, monkeypatch):
-    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).parent.parent))
     win.open_path(sample)
     for name, out in (("export_word", "a.docx"), ("export_word", "a.html"), ("export_word", "a.md"),
                       ("export_tables", "a.xlsx")):
@@ -439,10 +461,10 @@ def test_home_tools_and_missing_programs(win, sample, monkeypatch):
     assert ran == [sample]
     told = []
     monkeypatch.setattr(mainwindow, "tell", lambda _w, title, text: told.append(text))
-    monkeypatch.setattr(mainwindow.shutil, "which", lambda _n: None)
+    monkeypatch.setattr(mainwindow.paths, "find", lambda _n: None)
     win.acts["pdfa"].trigger()
     win.open_path("/tmp/qualcosa.docx")
-    assert "ghostscript" in told[0] and "libreoffice-fresh" in told[1]
+    assert "ghostscript" in told[0].lower() and "libreoffice" in told[1].lower()
 
 
 def test_generated_password(win):

@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pergamena"
-description = "Lettore ed editor PDF per Linux, accessibile e senza pubblicità"
+description = "Lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.11"
 dynamic = ["version"]
-dependencies = ["pymupdf>=2.3,<3", "PySide6-Essentials>=6.10,<7", "pyHanko>=0.38,<0.39",
+dependencies = ["pymupdf>=2.3,<3", "PySide6-Essentials>=6.10,<7", "pyHanko>=0.38,<0.39", "lxml", "certifi",
                 "python-docx>=1.2,<2", "openpyxl>=3.1,<4", "tzdata"]
 
 [project.gui-scripts]

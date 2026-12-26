@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 import tempfile
 import warnings
 from collections.abc import Iterable, Iterator
@@ -127,6 +128,16 @@ def group_lines(lines: list[tuple[pymupdf.Rect, float, int, str]]) -> list[int]:
     return ids
 
 
+IN_MEMORY = sys.platform == "win32"
+
+
+def _open(path: str) -> pymupdf.Document:
+    """Su Windows MuPDF terrebbe il file bloccato e non si potrebbe più salvarlo: lo si legge in memoria."""
+    if IN_MEMORY:
+        return pymupdf.open(stream=Path(path).read_bytes(), filetype=Path(path).suffix.lstrip(".") or "pdf")
+    return pymupdf.open(path)
+
+
 def atomic_write(path: str | os.PathLike, data: bytes) -> None:
     """Scrive su file temporaneo e poi sostituisce, conservando i permessi."""
     target = Path(path).resolve()
@@ -202,7 +213,7 @@ class PdfDoc(QObject):
         if os.path.getsize(real) == 0:
             raise PdfError("Il file è vuoto (0 byte).")
         try:
-            doc = pymupdf.open(real)
+            doc = _open(real)
         except Exception as exc:
             log.warning("apertura fallita: %s", exc)
             raise PdfError("Il file è danneggiato oppure non è un formato supportato.") from exc
@@ -349,7 +360,7 @@ class PdfDoc(QObject):
     def can_append(self) -> bool:
         """Vero se si può salvare in coda, senza riscrivere i byte già firmati."""
         return bool(self.path and not self.must_rewrite and self.encryption is None
-                    and self.doc.name and self.doc.can_save_incrementally())
+                    and self.doc.can_save_incrementally())
 
     def breaks_signature(self) -> bool:
         return self.signed and not self.can_append()
@@ -364,18 +375,24 @@ class PdfDoc(QObject):
             kw.update(encryption=pymupdf.PDF_ENCRYPT_AES_256, **self.encryption)
         return self.doc.tobytes(**kw)
 
+    def _appended(self) -> bytes:
+        """Il file originale, byte per byte, seguito dalle sole modifiche."""
+        m = pymupdf.mupdf
+        options = m.PdfWriteOptions()
+        options.do_incremental = 1
+        buffer = m.FzBuffer(1024)
+        out = m.FzOutput(buffer)
+        m.pdf_write_document(m.pdf_document_from_fz_document(self.doc.this), out, options)
+        out.fz_close_output()
+        return m.fz_buffer_extract_copy(buffer)
+
     def save(self, path: str | None = None) -> None:
         target = str(Path(path).resolve()) if path else self.path
         if not target:
             raise PdfError("Scegli prima dove salvare il documento.")
         try:
             if target == self.path and self.signed and self.can_append():
-                backup = Path(target).read_bytes()
-                try:
-                    self.doc.saveIncr()
-                except BaseException:
-                    atomic_write(target, backup)
-                    raise
+                atomic_write(target, self._appended())
             else:
                 atomic_write(target, self.export_bytes())
         except OSError as exc:
@@ -389,7 +406,7 @@ class PdfDoc(QObject):
         password = self.password
         if self.encryption is not None:
             password = self.encryption.get("owner_pw", "") if self.encryption else ""
-        doc = pymupdf.open(target)
+        doc = _open(target)
         if doc.needs_pass:
             doc.authenticate(password)
         # gli stati di annulla precedenti a un oscuramento contengono i dati

@@ -11,7 +11,10 @@ import pymupdf
 def command(*args: str) -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, "--worker", *args]
-    return [sys.executable, "-m", "pergamena", "--worker", *args]
+    # -P: la cartella da cui si è aperto il documento non deve poter fornire moduli Python
+    root = str(Path(__file__).resolve().parent.parent)
+    start = f"import sys; sys.path.append({root!r}); from pergamena.app import main; sys.exit(main(sys.argv[1:]))"
+    return [sys.executable, "-P", "-c", start, "--worker", *args]
 
 
 def progress(done: int, total: int) -> None:
@@ -82,6 +85,9 @@ def _new(doc, out: str, job: str, *args: str) -> dict | None:
 def main(args: list[str]) -> int:
     """LAVORO IN ARGOMENTI…; la password arriva su stdin, l'esito in info.json accanto a IN."""
     from .engine import PdfError
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")    # su Windows altrimenti sarebbe la codifica della console
     password = sys.stdin.readline().rstrip("\n") if not sys.stdin.isatty() else ""
     try:
         job, source, *rest = args

@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import itertools
 import logging
+import os
 import re
 import shutil
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import pymupdf
 
 from .engine import PdfDoc, PdfError, group_lines
-from .paths import run
+from .paths import MACOS, WINDOWS, run
 
 log = logging.getLogger(__name__)
 FLAGS = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP
@@ -276,12 +278,43 @@ def _embedded_font(pdf: PdfDoc, i: int, style: Style, text: str) -> pymupdf.Font
     return None
 
 
+# dove manca fontconfig: famiglia, file di Windows, nome su macOS
+_FAMILIES = (("arial", "arial", "Arial"), ("helvetica", "arial", "Arial"), ("calibri", "calibri", ""),
+             ("cambria", "cambria", ""), ("verdana", "verdana", "Verdana"), ("georgia", "georgia", "Georgia"),
+             ("trebuchet", "trebuc", "Trebuchet MS"), ("tahoma", "tahoma", "Tahoma"), ("segoe", "segoeui", ""),
+             ("courier", "cour", "Courier New"), ("consolas", "consola", ""), ("times", "times", "Times New Roman"))
+_FONT_DIRS = (Path(os.environ.get("SystemRoot", "C:/Windows")) / "Fonts",) if WINDOWS else (
+    Path("/System/Library/Fonts/Supplemental"), Path("/Library/Fonts"))
+
+
+def _font_files(name: str, style: Style) -> list[Path]:
+    """Caratteri di Windows o macOS: prima la stessa famiglia, poi una generica."""
+    generic = "courier" if style.mono else "times" if style.serif else "arial"
+    chosen = [f for f in _FAMILIES if name.lower().startswith(f[0])] + [f for f in _FAMILIES if f[0] == generic]
+    variant = 2 * style.italic + style.bold
+    out = []
+    for _, win, mac in chosen:
+        if WINDOWS:
+            suffixes = (("", "bd", "i", "bi"), ("", "b", "i", "z"), ("", "bd", "it", "bi"))
+            files = [win + s[variant] + ".ttf" for s in suffixes]
+        else:
+            files = [mac + ("", " Bold", " Italic", " Bold Italic")[variant] + ".ttf"] if mac else []
+        out += [d / f for f in files for d in _FONT_DIRS if (d / f).is_file()]
+    return out
+
+
 def _system_font(style: Style, text: str) -> pymupdf.Font | None:
-    if not shutil.which("fc-match"):
-        return None
     name = re.split(r"[-,]", style.font.split("+")[-1])[0]
     name = re.sub(r"(PSMT|PS|MT)$", "", name)
     name = name.replace(":", " ").strip() or "sans"   # fontconfig ignora spazi e maiuscole
+    if WINDOWS or MACOS:
+        for path in _font_files(name, style):
+            font = pymupdf.Font(fontfile=str(path))
+            if _has_all(font, text):
+                return font
+        return None
+    if not shutil.which("fc-match"):
+        return None
     generic = "monospace" if style.mono else "serif" if style.serif and "sans" not in name.lower() else "sans-serif"
     query = f"{name},{generic}" + (":bold" if style.bold else "") + (":italic" if style.italic else "")
     try:

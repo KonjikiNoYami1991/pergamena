@@ -29,15 +29,17 @@ from PySide6.QtWidgets import (
 from . import APP_NAME, CHANGELOG, __version__, ocr
 from .engine import PdfError, parse_ranges
 from .paths import log_file
+from .panels import SignaturesPanel
 from .theme import theme
 from .tools import LAYOUTS, OFFICE, PAPERS
 from .widgets import ColorButton, button, icon_button, label
 
 PDF_FILTER = "PDF (*.pdf);;Tutti i file (*)"
 OFFICE_FILTER = f"Documenti da ufficio ({' '.join('*' + e for e in OFFICE)})"
-OPEN_FILTER = ("Documenti (*.pdf *.xps *.epub *.mobi *.fb2 *.cbz *.svg *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp);;"
+OPEN_FILTER = ("Documenti (*.pdf *.xps *.epub *.mobi *.fb2 *.cbz *.svg *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp "
+               "*.p7m *.p7s *.xml);;"
                "PDF (*.pdf);;Tutti i file (*)")
-ANY_FILTER = OPEN_FILTER.replace(" *.webp)", f" *.webp {' '.join('*' + e for e in OFFICE)})", 1)
+ANY_FILTER = OPEN_FILTER.replace(" *.xml)", f" *.xml {' '.join('*' + e for e in OFFICE)})", 1)
 IMAGE_FILTER = "Immagini (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)"
 
 
@@ -52,7 +54,7 @@ def ask(parent, title: str, text: str, yes: str, *, danger: bool = False, no: st
     box.setDefaultButton(cancel if danger else ok)
     box.setEscapeButton(cancel)
     box.exec()
-    return box.clickedButton() is ok
+    return box.buttonRole(box.clickedButton()) == QMessageBox.ButtonRole.AcceptRole
 
 
 def tell(parent, title: str, text: str, icon=QMessageBox.Icon.Information) -> None:
@@ -282,8 +284,7 @@ class OcrDialog(FormDialog):
         if not any(b.isChecked() for _, b in self.boxes) and self.boxes:
             self.boxes[0][1].setChecked(True)
         if "ita" not in installed:
-            self.note("Il pacchetto per l'italiano non è installato: su Debian e Ubuntu è tesseract-ocr-ita, "
-                      "su Fedora tesseract-langpack-ita, su Arch tesseract-data-ita.")
+            self.note(ocr.italian_hint())
 
     def langs(self) -> str:
         return "+".join(c for c, b in self.boxes if b.isChecked())
@@ -548,7 +549,8 @@ class SettingsDialog(FormDialog):
         author.editingFinished.connect(lambda: settings.set("author", author.text().strip()))
         self.row("Nome nei commenti", author)
         for text, key in (("Riapri i documenti alla pagina dove li ho lasciati", "restore_position"),
-                          ("Righello di lettura: scurisce tutto tranne la riga sotto il puntatore", "ruler")):
+                          ("Righello di lettura: scurisce tutto tranne la riga sotto il puntatore", "ruler"),
+                          ("Verifica le firme anche in rete: Trusted List, revoche (OCSP e CRL)", "verify_online")):
             box = QCheckBox(text)
             box.setChecked(settings.get(key))
             box.toggled.connect(lambda v, k=key: settings.set(k, v))
@@ -574,7 +576,7 @@ class SettingsDialog(FormDialog):
     def _show_certs(self) -> None:
         names = [os.path.basename(p) for p in self.settings.trusted_certs()]
         self.certs.setText("Attendibili: " + ", ".join(names) if names else
-                           "Nessuna CA indicata: le firme risulteranno integre ma con identità da verificare.")
+                           "Le CA qualificate italiane sono già riconosciute con la Trusted List AgID.")
 
     def _add_cert(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(self, "Certificati di CA", str(Path.home()),
@@ -591,10 +593,29 @@ PAGE_COLOR_NAMES = (("Originali", "original"), ("Notte", "night"), ("Seppia", "s
                     ("Giallo su nero", "contrast"))
 
 
+class SignedFileDialog(QDialog):
+    """Firme di un file che Pergamena non può mostrare (XML, buste con altri contenuti)."""
+
+    def __init__(self, parent, path: str, content: str) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(os.path.basename(path))
+        self.resize(theme.px(560), theme.px(620))
+        self.panel = SignaturesPanel(f"Firme di «{os.path.basename(path)}»", can_sign=False)
+        box = QVBoxLayout(self)
+        box.addWidget(self.panel, 1)
+        row = QHBoxLayout()
+        row.addStretch(1)
+        row.addWidget(button("Chiudi", slot=self.reject))
+        if content:
+            row.addWidget(button("Estrai il documento…", "primary", slot=self.accept))
+        box.addLayout(row)
+
+
 class AboutDialog(FormDialog):
     def __init__(self, parent) -> None:
-        super().__init__(parent, f"{APP_NAME} {__version__}", "Lettore ed editor PDF per Linux. Niente pubblicità, "
-                         "niente account, nessun dato inviato in rete.", "Chiudi", 520)
+        super().__init__(parent, f"{APP_NAME} {__version__}", "Lettore ed editor PDF. Niente pubblicità, "
+                         "niente account, i tuoi documenti restano sul computer. In rete va solo la verifica "
+                         "delle firme (liste di fiducia e revoche), e si può spegnere nelle preferenze.", "Chiudi", 520)
         self.cancel.hide()
         for version, date, items in CHANGELOG:
             self.form.addRow(label(f"{version}, {date}\n" + "\n".join(f"• {i}" for i in items), "", True))

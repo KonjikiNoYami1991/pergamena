@@ -1,12 +1,14 @@
 """Lettura ad alta voce, una frase alla volta, con le voci di sistema."""
 from __future__ import annotations
 
+import os
 import re
-import shutil
+import subprocess
+from functools import lru_cache
 
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
-from .paths import child_env
+from . import paths
 
 STOPWORDS = {
     "it": {"il", "di", "che", "la", "e", "per", "un", "una", "sono", "con", "del", "della", "non", "è"},
@@ -38,10 +40,47 @@ def guess_language(text: str, default: str = "it") -> str:
 
 
 def backend() -> str:
-    for name in ("spd-say", "espeak-ng", "espeak"):
-        if shutil.which(name):
+    if paths.WINDOWS:
+        return "powershell"
+    for name in ("say",) if paths.MACOS else ("spd-say", "espeak-ng", "espeak"):
+        if paths.find(name):
             return name
     return ""
+
+
+@lru_cache
+def mac_voice(lang: str) -> str:
+    """Una voce di macOS nella lingua chiesta («Alice   it_IT   # Ciao!»), vuoto se manca."""
+    try:
+        text = paths.run(["say", "-v", "?"], timeout=10).stdout.decode(errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    voices = [m[1] for m in re.finditer(rf"^(.+?)\s+{lang}[_-]\w+\s+#", text, re.MULTILINE)]
+    return next((v for v in voices if v == "Samantha"), voices[0] if voices else "")
+
+
+# testo, lingua e velocità passano dall'ambiente: niente virgolette da proteggere
+WINDOWS_SPEAK = (
+    "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+    "$v = $s.GetInstalledVoices() | Where-Object { $_.Enabled -and "
+    "$_.VoiceInfo.Culture.TwoLetterISOLanguageName -eq $env:PERGAMENA_LANG } | Select-Object -First 1; "
+    "if ($v) { $s.SelectVoice($v.VoiceInfo.Name) }; $s.Rate = [int]$env:PERGAMENA_RATE; $s.Speak($env:PERGAMENA_TEXT)")
+
+
+def command(name: str, text: str, lang: str, rate: int) -> tuple[str, list[str], dict[str, str], str]:
+    """Programma, argomenti, ambiente e testo da passare su stdin. `rate` va da -100 a 100."""
+    words = str(int(175 * (1 + rate / 150)))
+    if name == "powershell":
+        program = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0",
+                               "powershell.exe")
+        return program, ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_SPEAK], {
+            "PERGAMENA_TEXT": text, "PERGAMENA_LANG": lang, "PERGAMENA_RATE": str(round(rate / 10))}, ""
+    if name == "say":
+        voice = mac_voice(lang)
+        return "say", [*(("-v", voice) if voice else ()), "-r", words, "-f", "-"], {}, text
+    if name == "spd-say":
+        return name, ["-w", "-l", lang, "-r", str(rate), "--", text], {}, ""
+    return name, ["-v", lang, "-s", words, "--", text], {}, ""
 
 
 class Speaker(QObject):
@@ -64,9 +103,7 @@ class Speaker(QObject):
         self.items, self.index = items, index
         if not backend():
             self.failed.emit("Per la lettura ad alta voce serve speech-dispatcher.\n\n"
-                             "Debian/Ubuntu:  sudo apt install speech-dispatcher espeak-ng\n"
-                             "Fedora:  sudo dnf install speech-dispatcher-utils espeak-ng\n"
-                             "Arch:  sudo pacman -S speech-dispatcher espeak-ng")
+                             + paths.install_hint("spd-say"))
             return
         self._speak()
 
@@ -79,14 +116,10 @@ class Speaker(QObject):
             self._set("stopped")
             self.finished.emit()
             return
-        name, text = backend(), self.items[self.index]
-        if name == "spd-say":
-            args = ["-w", "-l", self.lang, "-r", str(self.rate), "--", text]
-        else:
-            args = ["-v", self.lang, "-s", str(int(175 * (1 + self.rate / 150))), "--", text]
+        name, args, extra, data = command(backend(), self.items[self.index], self.lang, self.rate)
         proc = QProcess(self)
         env = QProcessEnvironment()
-        for k, v in child_env().items():
+        for k, v in {**paths.child_env(), **extra}.items():
             env.insert(k, v)
         proc.setProcessEnvironment(env)
         proc.finished.connect(lambda code, _st, p=proc: self._ended(p, code))
@@ -94,6 +127,9 @@ class Speaker(QObject):
         self._set("playing")
         self.sentenceStarted.emit(self.index)
         proc.start(name, args)
+        if data:
+            proc.write(data.encode())
+        proc.closeWriteChannel()
 
     def _ended(self, proc: QProcess, code: int) -> None:
         proc.deleteLater()
@@ -103,7 +139,7 @@ class Speaker(QObject):
         if code != 0:
             self._set("stopped")
             self.failed.emit("Il sintetizzatore vocale di sistema ha dato un errore. "
-                             "Prova da terminale:  spd-say ciao")
+                             "Controlla le voci nelle impostazioni del sistema.")
             return
         self.index += 1
         self._speak()

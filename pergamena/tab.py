@@ -30,6 +30,7 @@ class DocTab(QWidget):
     def __init__(self, pdf: PdfDoc, settings, parent=None) -> None:
         super().__init__(parent)
         self.pdf, self.settings = pdf, settings
+        self.envelope = ""         # busta .p7m da cui viene il documento
         self.reports: list | None = None
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)

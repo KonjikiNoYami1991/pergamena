@@ -1,15 +1,16 @@
 import os
 import shutil
 import stat
+import sys
 import subprocess
 from pathlib import Path
 
 import pymupdf
 import pytest
 
-from pergamena import edit_ops, ocr, signing
+from pergamena import edit_ops, ocr, signing, verifica
 from pergamena.engine import PasswordNeeded, PdfDoc, PdfError, group_lines, merge_files, parse_ranges
-from tests.conftest import build_pdf
+from tests.conftest import build_pdf, envelope
 
 RED = (1, 0, 0)
 
@@ -61,6 +62,7 @@ def test_undo_redo_and_failed_edit(sample):
     assert pdf.count == 3 and pdf.undo_label() == "Aggiungi nota"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="permessi e collegamenti Unix")
 def test_save_keeps_mode_and_symlink(sample, tmp_path):
     os.chmod(sample, 0o640)
     link = tmp_path / "link.pdf"
@@ -425,6 +427,10 @@ def test_ocr(tmp_path, rotation, app):
 
 # --- firme
 
+def verify(path, password="", trusted=None):
+    return verifica.verify(path, password, trusted, online=False)
+
+
 def test_sign_verify_tamper(sample, tmp_path, p12):
     cert, pem = p12
     out = str(tmp_path / "firmato.pdf")
@@ -432,24 +438,26 @@ def test_sign_verify_tamper(sample, tmp_path, p12):
     with pytest.raises(PdfError):
         signing.sign_file(data, out, cert, "sbagliata")
     signing.sign_file(data, out, cert, "segreta", reason="Prova", box=(50, 50, 250, 110))
-    rep = signing.verify(out)[0]
-    assert (rep.level, rep.signer, rep.covers_all) == ("warn", "Persona di Prova", True)
-    assert signing.verify(out, trusted=[pem])[0].level == "ok"
+    rep = verify(out)
+    assert (rep.level, rep.intact, rep.signatures[0].firmatario) == ("bad", True, "Persona di Prova")
+    assert "autofirmato" in rep.summary
+    assert verify(out, trusted=[pem]).level == "ok"
     pdf = PdfDoc.open(out)
     assert pdf.signed and pdf.can_append()
-    # un commento salvato in coda non rompe la firma
+    # un commento salvato in coda lascia intatti i byte firmati, ma il motore lo segnala
     pdf.add_note(0, (100, 100), "dopo la firma", RED)
     pdf.save()
-    rep = signing.verify(out)[0]
-    assert rep.intact and not rep.covers_all
+    rep = verify(out, trusted=[pem])
+    assert rep.intact and rep.level == "bad" and "MODIFICATO" in rep.signatures[0].modifiche
     # seconda firma
     signing.sign_file(Path(out).read_bytes(), str(tmp_path / "due.pdf"), cert, "segreta")
-    assert len(signing.verify(str(tmp_path / "due.pdf"))) == 2
+    assert len(verify(str(tmp_path / "due.pdf")).signatures) == 2
     raw = bytearray(Path(out).read_bytes())
     pos = raw.find(b"/MediaBox")
     raw[pos + 11] ^= 1
     (tmp_path / "manomesso.pdf").write_bytes(raw)
-    assert signing.verify(str(tmp_path / "manomesso.pdf"))[0].level == "bad"
+    rep = verify(str(tmp_path / "manomesso.pdf"), trusted=[pem])
+    assert rep.level == "bad" and not rep.intact and "alterato" in rep.summary
 
 
 def test_sign_encrypted(sample, tmp_path, p12):
@@ -458,7 +466,30 @@ def test_sign_encrypted(sample, tmp_path, p12):
     out = str(tmp_path / "c.pdf")
     pdf.save(out)
     signing.sign_file(Path(out).read_bytes(), str(tmp_path / "cf.pdf"), p12[0], "segreta", pdf_password="o")
-    assert signing.verify(str(tmp_path / "cf.pdf"), "o")[0].intact
+    assert verify(str(tmp_path / "cf.pdf"), "o").intact
+    assert "password" in verify(str(tmp_path / "cf.pdf")).error
+
+
+def test_p7m(sample, tmp_path, p12):
+    data = Path(sample).read_bytes()
+    path = envelope(tmp_path / "atto.pdf.p7m", data, p12[0])
+    rep = verify(path, trusted=[p12[1]])
+    assert (rep.level, rep.doc.formato) == ("ok", "CAdES")
+    assert verifica.content(path) == ("atto.pdf", data)
+    for name in ("r.html", "r.txt"):
+        verifica.save_report(rep, str(tmp_path / name))
+        assert "Persona di Prova" in (tmp_path / name).read_text(encoding="utf-8")
+    bad = tmp_path / "rotto.p7m"
+    bad.write_bytes(b"non sono una busta")
+    assert verify(str(bad)).error
+    with pytest.raises(PdfError):
+        verifica.content(str(bad))
+
+
+def test_trusted_list_included():
+    from pergamena import motore_firme
+    assert "Trusted List AgID n." in motore_firme.ARCHIVIO.tsl_descrizione
+    assert len(motore_firme.ARCHIVIO.servizi) > 50
 
 
 # --- accessibilità
@@ -469,3 +500,52 @@ def test_accessibility_report_and_properties(sample, tmp_path):
     pdf.set_metadata({"title": "Titolo"}, "it-IT")
     again = reopen(pdf, tmp_path)
     assert again.language() == "it-IT" and again.metadata()["title"] == "Titolo"
+
+
+# --- altri sistemi
+
+def test_signed_save_from_memory(sample, tmp_path, p12, monkeypatch):
+    """Su Windows i documenti stanno in memoria: i byte firmati devono restare identici."""
+    from pergamena import engine
+    monkeypatch.setattr(engine, "IN_MEMORY", True)
+    out = str(tmp_path / "firmato.pdf")
+    signing.sign_file(Path(sample).read_bytes(), out, p12[0], "segreta")
+    before = Path(out).read_bytes()
+    pdf = PdfDoc.open(out)
+    assert pdf.can_append()
+    pdf.add_note(0, (100, 100), "nota", RED)
+    pdf.save()
+    after = Path(out).read_bytes()
+    assert after.startswith(before) and len(after) > len(before)
+    assert len(list(pdf.page(0).annots())) == 1 and verify(out).intact
+
+
+def test_other_systems(tmp_path, monkeypatch):
+    from pergamena import edit_ops, paths, speech
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    monkeypatch.setattr(paths, "WINDOWS", True)
+    monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "Programmi"))
+    assert paths.config_dir() == tmp_path / "Roaming" / "Pergamena"
+    for version in ("9.56.1", "10.07.0"):
+        exe = tmp_path / "Programmi" / "gs" / f"gs{version}" / "bin" / "gswin64c.exe"
+        exe.parent.mkdir(parents=True)
+        exe.touch()
+    assert "10.07.0" in paths.find("gs")
+    assert "winget" in paths.install_hint("tesseract")
+    assert speech.command("powershell", "ciao «è»", "it", 50)[2]["PERGAMENA_RATE"] == "5"
+    monkeypatch.setattr(edit_ops, "WINDOWS", True)
+    monkeypatch.setattr(edit_ops, "_FONT_DIRS", (tmp_path,))
+    (tmp_path / "timesbd.ttf").touch()
+    style = edit_ops.Style(font="TimesNewRomanPS-BoldMT", size=11, color=(0, 0, 0), bold=True, italic=False,
+                          serif=True, mono=False)
+    assert set(edit_ops._font_files("TimesNewRoman", style)) == {tmp_path / "timesbd.ttf"}
+    monkeypatch.setattr(paths, "WINDOWS", False)
+    monkeypatch.setattr(paths, "MACOS", True)
+    assert "brew" in paths.install_hint("gs")
+    voices = b"Alice               it_IT    # Ciao! Mi chiamo Alice.\nEddy (Italiano (Italia)) it_IT    # Ciao\n"
+    monkeypatch.setattr(paths, "run", lambda *a, **k: type("R", (), {"stdout": voices}))
+    speech.mac_voice.cache_clear()
+    name, args, _, text = speech.command("say", "-ciao", "it", 0)
+    assert (name, args[:2], text) == ("say", ["-v", "Alice"], "-ciao")
+    speech.mac_voice.cache_clear()

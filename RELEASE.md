@@ -4,11 +4,11 @@ Installazione con un solo comando (Debian, Ubuntu, Fedora, Arch):
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 ```
 
+Windows e macOS: vedi il [README](https://github.com/KonjikiNoYami1991/pergamena#installazione).
+
 ## Novità
 
-- Esporta in Word, Excel, HTML e Markdown; converte da Word, Excel e PowerPoint (con LibreOffice)
-- Confronta due versioni di un documento e segna le differenze
-- Più pagine per foglio, opuscolo, poster, pagine doppie, cambio formato, carta intestata
-- Scala di grigi, PDF/A-2b, raddrizzamento delle scansioni, copia di sole immagini
-- Codici QR, estrazione di tutte le immagini, intestazioni e piè di pagina, password sicure
-- Tutti gli strumenti raccolti nella schermata iniziale
+- Anche per macOS e Windows, con installazione dai sorgenti
+- Verifica delle firme con il motore di P7MReader: Trusted List AgID, revoche, marche temporali, requisiti eIDAS
+- Apre e controlla i `.p7m`, i `.p7s` e gli XML firmati, anche con buste una dentro l'altra
+- Rapporto di verifica in HTML o testo

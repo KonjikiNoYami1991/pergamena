@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# Scarica e installa l'ultima versione di Pergamena da GitHub.
+# Installa Pergamena: su Linux il pacchetto dell'ultima versione pubblicata su GitHub,
+# su macOS crea Pergamena.app dai sorgenti (quelli accanto allo script, altrimenti main).
 #   curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 # Per una versione precisa: ... | PERGAMENA_VERSION=0.2.0 bash
+# Per togliere l'app su macOS: ./install.sh --uninstall (oppure si trascina nel Cestino).
 # Codici di uscita: 0 fatto, 1 sistema non adatto, 2 scaricamento o controllo falliti.
 set -Eeuo pipefail
 
+dir=
 repo=${PERGAMENA_REPO:-https://github.com/KonjikiNoYami1991/pergamena}
 
 die() {
@@ -16,9 +19,65 @@ fetch() {
   curl -fL --retry 3 --connect-timeout 20 --progress-bar -o "$2" "$1" || die 2 "non riesco a scaricare $1"
 }
 
+# Compatibile con bash 3.2, quella di macOS. uv, Python e librerie stanno in una cartella
+# temporanea: alla fine resta solo l'app.
+mac() {
+  local here app=Pergamena.app target=/Applications src system
+  [[ -w $target ]] || target=$HOME/Applications
+  if pgrep -qf "/$app/Contents/MacOS/pergamena"; then die 1 "Pergamena è aperta: chiudila e riprova"; fi
+  if [[ ${1:-} == --uninstall ]]; then
+    rm -rf "/Applications/$app" "$HOME/Applications/$app"
+    printf 'Pergamena rimossa. Le preferenze restano in ~/Library/Application Support/Pergamena\n'
+    return
+  fi
+  system=$(sw_vers -productVersion)
+  ((${system%%.*} >= 14)) || die 1 "serve macOS 14 o successivo, qui c'è $system"
+  xcode-select -p >/dev/null 2>&1 ||
+    die 1 "servono gli strumenti a riga di comando di Apple. Installali con: xcode-select --install"
+
+  dir=$(mktemp -d)
+  trap 'rm -rf "$dir"' EXIT
+  here=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd) || here=
+  if [[ -n ${BASH_SOURCE[0]:-} && -f $here/packaging/macos.spec ]]; then
+    src=$here
+  else
+    printf 'Scarico i sorgenti da GitHub\n'
+    fetch "$repo/archive/refs/heads/main.tar.gz" "$dir/main.tar.gz"
+    tar -xzf "$dir/main.tar.gz" -C "$dir"
+    src=$dir/pergamena-main
+  fi
+
+  export UV_PYTHON_INSTALL_DIR=$dir/python UV_CACHE_DIR=$dir/cache UV_PYTHON_PREFERENCE=only-managed
+  printf 'Scarico uv, Python e le librerie (circa 250 MB)\n'
+  fetch https://astral.sh/uv/install.sh "$dir/uv.sh"
+  UV_UNMANAGED_INSTALL=$dir/uv sh "$dir/uv.sh" >/dev/null 2>&1 || die 2 "non riesco a installare uv"
+  "$dir/uv/uv" venv --quiet --python 3.13 "$dir/venv" || die 2 "non riesco a scaricare Python"
+  "$dir/uv/uv" pip install --quiet --python "$dir/venv/bin/python" --constraints "$src/packaging/requirements.lock" \
+    --overrides "$src/packaging/overrides.txt" "$src" pyinstaller || die 2 "non riesco a scaricare le librerie"
+
+  printf 'Creo %s: servono un paio di minuti\n' "$app"
+  mkdir "$dir/dist"
+  "$dir/venv/bin/python" "$src/packaging/icona.py" "$dir/dist/pergamena.icns"
+  if ! "$dir/venv/bin/pyinstaller" --noconfirm --log-level WARN --distpath "$dir/dist" --workpath "$dir/build" \
+    "$src/packaging/macos.spec" >"$dir/log" 2>&1; then
+    tail -n 30 "$dir/log" >&2
+    die 1 "la creazione dell'app non è riuscita"
+  fi
+  "$dir/dist/$app/Contents/MacOS/pergamena" --selftest || die 1 "l'app creata non supera il controllo"
+
+  mkdir -p "$target"
+  rm -rf "${target:?}/$app"
+  ditto "$dir/dist/$app" "$target/$app"
+  printf '\nFatto: %s. La trovi anche nel Launchpad.\n' "$target/$app"
+}
+
 main() {
-  local version family file glibc dir sudo=()
   command -v curl >/dev/null || die 1 "serve curl"
+  if [[ $(uname -s) == Darwin ]]; then
+    mac "$@"
+    return
+  fi
+  local version family file glibc sudo=()
   [[ $(uname -m) == x86_64 ]] || die 1 "ci sono pacchetti solo per processori a 64 bit x86_64"
   glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2) || glibc=0
   [[ $(printf '2.39\n%s\n' "${glibc:-0}" | sort -V | head -n1) == 2.39 ]] ||
@@ -43,8 +102,7 @@ main() {
     arch) file=pergamena-${version}-1-x86_64.pkg.tar.zst ;;
   esac
   dir=$(mktemp -d)
-  # shellcheck disable=SC2064  # il percorso va fissato adesso
-  trap "rm -rf '$dir'" EXIT
+  trap 'rm -rf "$dir"' EXIT
   chmod 755 "$dir"            # apt legge il pacchetto con un utente senza privilegi
   printf 'Scarico Pergamena %s (%s)\n' "$version" "$file"
   fetch "$repo/releases/download/v$version/$file" "$dir/$file"

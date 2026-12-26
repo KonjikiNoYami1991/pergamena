@@ -7,9 +7,12 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QScrollArea,
+    QSizePolicy,
     QSlider,
     QTextEdit,
     QTreeWidget,
@@ -18,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from . import verifica
 from .engine import PdfDoc
 from .speech import Speaker, guess_language, sentences
 from .theme import theme
@@ -259,43 +263,95 @@ class CommentsPanel(QWidget):
 class SignaturesPanel(QWidget):
     verifyRequested = Signal()
     signRequested = Signal()
+    saveRequested = Signal(object)
 
-    def __init__(self) -> None:
+    def __init__(self, title: str = "Firme", can_sign: bool = True) -> None:
         super().__init__()
-        self.box = _column(self, "Firme")
-        self.body = QVBoxLayout()
-        self.box.addLayout(self.body)
-        self.box.addStretch(1)
+        self.report = None
+        self.box = _column(self, title)
+        inner = QWidget()
+        self.body = QVBoxLayout(inner)
+        self.body.setContentsMargins(0, 0, 0, 0)
+        self.body.setSpacing(6)
+        self.body.setAlignment(Qt.AlignmentFlag.AlignTop)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QScrollArea.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setWidget(inner)
+        self.box.addWidget(area, 1)
+        self.save = button("Salva rapporto…", icon="download", slot=lambda: self.saveRequested.emit(self.report),
+                           tip="Esito e controlli in una pagina HTML o in un file di testo")
         self.check = button("Controlla di nuovo", icon="rotate-cw", slot=self.verifyRequested.emit)
+        self.box.addWidget(self.save)
         self.box.addWidget(self.check)
-        self.box.addWidget(button("Firma il documento", icon="signature", slot=self.signRequested.emit))
-        self.show_reports([])
+        if can_sign:
+            self.box.addWidget(button("Firma il documento", icon="signature", slot=self.signRequested.emit))
+        self.show_report(None)
 
     def _clear(self) -> None:
         while self.body.count():
             w = self.body.takeAt(0).widget()
             if w:
+                w.hide()
                 w.deleteLater()
 
-    def show_text(self, text: str) -> None:
+    def show_text(self, text: str, again: bool = False) -> None:
         self._clear()
+        self.report = None
+        self.save.hide()
+        self.check.setVisible(again)
         self.body.addWidget(label(text, "muted", True))
 
-    def show_reports(self, reports: list) -> None:
-        self._clear()
-        self.check.setVisible(bool(reports))
-        if not reports:
+    def _more(self, title: str, items: list) -> None:
+        """Elenco di controlli chiuso finché non lo si chiede."""
+        text = label(verifica.checks_html(items), "small", True)
+        text.setTextFormat(Qt.TextFormat.RichText)
+        text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                     | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        text.hide()
+        switch = QCheckBox(title)
+        switch.toggled.connect(text.setVisible)
+        self.body.addWidget(switch)
+        self.body.addWidget(text)
+
+    def show_report(self, report) -> None:
+        if report is None:
             self.show_text("Questo documento non è firmato.")
             return
-        heads = {"ok": "Firma valida", "warn": "Integra, identità da verificare", "bad": "Firma non valida"}
-        for r in reports:
-            self.body.addWidget(label(heads[r.level], r.level, True))
-            self.body.addWidget(label(r.signer + (f"\n{r.when}" if r.when else ""), "", True))
-            for m in r.messages:
-                self.body.addWidget(label(m, "small", True))
-        self.body.addWidget(label("Il controllo è fatto sul tuo computer, senza rete: revoche e liste di fiducia "
-                                  "europee (eIDAS) non sono consultate. Per un valore legale usa anche il verificatore "
-                                  "del tuo fornitore di firma.", "small", True))
+        self._clear()
+        self.report = report
+        self.save.show()
+        self.check.show()
+        if report.error:
+            self.body.addWidget(label(report.error, "bad", True))
+        elif not report.signatures:
+            self.body.addWidget(label("Nessuna firma digitale presente.", "muted", True))
+        heads = {"ok": "Verificata", "warn": "Attenzione", "bad": "Non valida"}
+        for sig in report.signatures:
+            level = verifica.level(sig)
+            what = "" if sig.tipo == "Firma" else f"{sig.tipo}: "
+            self.body.addWidget(label(f"{what}{sig.firmatario}", "", True))
+            self.body.addWidget(label(f"{heads[level]}. {sig.esito}", level, True))
+            facts = "\n".join(f"{k}: {v}" for k, v in verifica.facts(sig))
+            if facts:
+                self.body.addWidget(label(facts, "small", True))
+            if sig.conclusione:
+                self.body.addWidget(label(sig.conclusione, "small", True))
+            for note in sig.note:
+                self.body.addWidget(label(note, "small", True))
+            if sig.controlli:
+                self._more(f"{len(sig.controlli)} controlli", sig.controlli)
+            if sig.requisiti:
+                self._more(f"Requisiti eIDAS, art. {sig.articolo}", sig.requisiti)
+        for note in report.doc.note:
+            self.body.addWidget(label(note, "small", True))
+        self.body.addWidget(label(f"{report.trust}. Verifica tecnica: Pergamena non è un servizio di convalida "
+                                  "qualificato (art. 33 eIDAS).", "small", True))
+        for w in self.body.parentWidget().findChildren(QLabel):
+            policy = w.sizePolicy()                 # una parola lunga non deve allargare il pannello
+            policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
+            w.setSizePolicy(policy)
 
 
 class AttachmentsPanel(QWidget):

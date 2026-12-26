@@ -1,32 +1,12 @@
-"""Firma digitale (certificato PKCS#12) e controllo delle firme, con pyHanko."""
+"""Firma digitale con certificato PKCS#12, con pyHanko. La verifica è in verifica.py."""
 from __future__ import annotations
 
 import io
 import logging
-from dataclasses import dataclass, field
-from pathlib import Path
 
 from .engine import PdfError, atomic_write
 
 log = logging.getLogger(__name__)
-
-
-@dataclass
-class SignatureReport:
-    field_name: str
-    signer: str
-    when: str
-    intact: bool
-    trusted: bool
-    covers_all: bool
-    allowed_changes: bool
-    messages: list[str] = field(default_factory=list)
-
-    @property
-    def level(self) -> str:
-        if not self.intact or not self.allowed_changes:
-            return "bad"
-        return "ok" if self.trusted else "warn"
 
 
 def _allow_direct_encrypt(writer) -> None:
@@ -90,59 +70,3 @@ def sign_file(pdf_bytes: bytes, out_path: str, p12_path: str, p12_password: str,
     except OSError as exc:
         raise PdfError(f"Non riesco a scrivere {out_path}: {exc.strerror}") from exc
     return signer.subject_name
-
-
-def load_certs(paths: list[str]) -> list:
-    from pyhanko.keys import load_cert_from_pemder
-    out = []
-    for p in paths:
-        try:
-            out.append(load_cert_from_pemder(p))
-        except Exception:
-            log.warning("certificato attendibile non leggibile: %s", p)
-    return out
-
-
-def verify(path: str, password: str = "", trusted: list[str] | None = None) -> list[SignatureReport]:
-    """Controlla ogni firma. Nessun accesso alla rete: revoche e liste UE non sono verificate."""
-    from pyhanko.pdf_utils.reader import PdfFileReader
-    from pyhanko.sign.diff_analysis import ModificationLevel
-    from pyhanko.sign.validation import validate_pdf_signature
-    from pyhanko.sign.validation.status import SignatureCoverageLevel
-    from pyhanko_certvalidator import ValidationContext
-
-    out = []
-    with Path(path).open("rb") as fh:
-        reader = PdfFileReader(fh, strict=False)
-        if reader.encrypted:
-            reader.decrypt(password.encode())
-        roots = load_certs(trusted or [])
-        for sig in reader.embedded_regular_signatures:
-            cert = sig.signer_cert
-            name = cert.subject.native.get("common_name") if cert else None
-            rep = SignatureReport(sig.field_name, str(name or "Sconosciuto"), "", False, False, False, False)
-            try:
-                st = validate_pdf_signature(sig, ValidationContext(trust_roots=roots, allow_fetching=False))
-                rep.intact = st.intact and st.valid
-                rep.trusted = bool(st.trusted) and bool(roots)
-                rep.covers_all = st.coverage == SignatureCoverageLevel.ENTIRE_FILE
-                rep.allowed_changes = (st.modification_level or ModificationLevel.OTHER) != ModificationLevel.OTHER
-                if st.signer_reported_dt:
-                    rep.when = st.signer_reported_dt.astimezone().strftime("%d/%m/%Y %H:%M")
-            except Exception as exc:
-                log.info("verifica di %s: %s", sig.field_name, exc)
-                rep.messages.append(f"Controllo non completato: {type(exc).__name__}")
-            if not rep.intact:
-                rep.messages.append("Il contenuto firmato è stato alterato o la firma non è valida.")
-            elif not rep.allowed_changes:
-                rep.messages.append("Dopo la firma sono state fatte modifiche non consentite.")
-            elif not rep.covers_all:
-                rep.messages.append("Dopo la firma sono state aggiunte solo modifiche consentite "
-                                    "(altre firme, moduli o commenti).")
-            if rep.intact and not rep.trusted:
-                rep.messages.append("Identità non verificata: il certificato non risale a una CA "
-                                    "che hai indicato come attendibile.")
-            out.append(rep)
-    return out
-
-

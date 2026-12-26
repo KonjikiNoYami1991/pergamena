@@ -3,6 +3,9 @@
 | Componente | Licenza | Uso |
 |---|---|---|
 | [PyMuPDF / MuPDF](https://github.com/pymupdf/pymupdf) | AGPL-3.0 (o commerciale Artifex) | lettura, disegno e modifica dei PDF |
+| [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader) | GPL-3.0 | motore di verifica delle firme (`pergamena/motore_firme.py`) |
+| [Trusted List AgID](https://eidas.agid.gov.it/TL/TSL-IT.xml) | dato pubblico | copia di riserva dell'elenco dei prestatori qualificati |
+| [lxml](https://pypi.org/project/lxml/), [certifi](https://pypi.org/project/certifi/) | BSD-3-Clause, MPL-2.0 | firme XML, certificati radice |
 | [Qt 6 / PySide6](https://pypi.org/project/PySide6/) | LGPL-3.0 | interfaccia |
 | [pyHanko](https://pypi.org/project/pyHanko/) | MIT | firme digitali |
 | [cryptography](https://pypi.org/project/cryptography/) | Apache-2.0 o BSD-3-Clause | crittografia usata da pyHanko |

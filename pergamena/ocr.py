@@ -2,28 +2,28 @@
 from __future__ import annotations
 
 import logging
-import shutil
 import subprocess
+from pathlib import Path
 
 import pymupdf
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
+from . import paths
 from .engine import PdfDoc, PdfError
-from .paths import child_env, run
 
 log = logging.getLogger(__name__)
 DPI = 300
 
 
 def available() -> bool:
-    return shutil.which("tesseract") is not None
+    return paths.find("tesseract") is not None
 
 
 def languages() -> list[str]:
     if not available():
         return []
     try:
-        res = run(["tesseract", "--list-langs"], timeout=10)
+        res = paths.run([paths.find("tesseract"), "--list-langs"], timeout=10)
     except (OSError, subprocess.SubprocessError):
         return []
     names = (res.stdout or res.stderr).decode(errors="replace").splitlines()[1:]
@@ -31,10 +31,19 @@ def languages() -> list[str]:
 
 
 def install_hint() -> str:
-    return ("Il riconoscimento del testo usa Tesseract, che non è installato.\n\n"
-            "Debian/Ubuntu:  sudo apt install tesseract-ocr tesseract-ocr-ita\n"
-            "Fedora:  sudo dnf install tesseract tesseract-langpack-ita\n"
-            "Arch:  sudo pacman -S tesseract tesseract-data-ita tesseract-data-eng")
+    return "Il riconoscimento del testo usa Tesseract, che non è installato.\n\n" + paths.install_hint("tesseract")
+
+
+def italian_hint() -> str:
+    """Come aggiungere l'italiano quando Tesseract c'è ma non lo conosce."""
+    if paths.WINDOWS:
+        target = Path(paths.find("tesseract") or "").parent / "tessdata" / "ita.traineddata"
+        return ("Manca l'italiano. Da PowerShell aperto come amministratore:\n"
+                f'curl.exe -fL -o "{target}" https://github.com/tesseract-ocr/tessdata_fast/raw/main/ita.traineddata')
+    if paths.MACOS:
+        return "Manca l'italiano. Dal Terminale:  brew install tesseract-lang"
+    return ("Il pacchetto per l'italiano non è installato: su Debian e Ubuntu è tesseract-ocr-ita, "
+            "su Fedora tesseract-langpack-ita, su Arch tesseract-data-ita.")
 
 
 class _Signals(QObject):
@@ -50,13 +59,11 @@ class _Job(QRunnable):
         if self.job.cancelled:
             self.job.signals.done.emit(self.index, b"", "")
             return
-        cmd = ["tesseract", "stdin", "stdout", "-l", self.job.langs, "--dpi", str(DPI),
+        cmd = [paths.find("tesseract"), "stdin", "stdout", "-l", self.job.langs, "--dpi", str(DPI),
                "-c", "textonly_pdf=1", "pdf"]
-        env = child_env()
-        env["OMP_THREAD_LIMIT"] = "1"   # una pagina per processo rende di più
         try:
-            res = subprocess.run(cmd, input=self.png, capture_output=True, timeout=300,
-                                 env=env, check=False)
+            # una pagina per processo rende di più
+            res = paths.run(cmd, data=self.png, timeout=300, env={"OMP_THREAD_LIMIT": "1"})
             err = "" if res.returncode == 0 else res.stderr.decode(errors="replace")[-300:]
             self.job.signals.done.emit(self.index, res.stdout if not err else b"", err)
         except (OSError, subprocess.SubprocessError) as exc:

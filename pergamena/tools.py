@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import difflib
 import re
-import shutil
 import tempfile
 from collections import Counter
 from collections.abc import Callable, Iterator
@@ -295,12 +294,11 @@ def deskew(doc: pymupdf.Document, progress: Progress = quiet) -> tuple[pymupdf.D
 
 # ------------------------------------------------------------ programmi esterni
 def find_office() -> str | None:
-    return shutil.which("soffice") or shutil.which("libreoffice")
+    return paths.find("soffice")
 
 
-def install_hint(name: str, package: str, arch: str = "") -> str:
-    return (f"Questa funzione usa {name}, che non è installato.\n\nDebian/Ubuntu:  sudo apt install {package}\n"
-            f"Fedora:  sudo dnf install {package}\nArch:  sudo pacman -S {arch or package}")
+def install_hint(name: str, program: str) -> str:
+    return f"Questa funzione usa {name}, che non è installato.\n\n{paths.install_hint(program)}"
 
 
 def office_to_pdf(source: Path, folder: Path) -> Path:
@@ -308,7 +306,7 @@ def office_to_pdf(source: Path, folder: Path) -> Path:
     program = find_office()
     if not program:
         raise PdfError("LibreOffice non è installato.")
-    with tempfile.TemporaryDirectory(prefix="pergamena-lo-") as profile:
+    with tempfile.TemporaryDirectory(prefix="pergamena-lo-", ignore_cleanup_errors=True) as profile:
         res = paths.run([program, f"-env:UserInstallation={Path(profile).as_uri()}", "--headless",
                          "--convert-to", "pdf", "--outdir", str(folder), str(source)], timeout=600)
     out = folder / f"{source.stem}.pdf"
@@ -332,15 +330,16 @@ PDFA_DEF = """%!
 def to_pdfa(source: Path, out: Path, work: Path) -> None:
     """PDF/A-2b con Ghostscript e profilo sRGB."""
     from PySide6.QtGui import QColorSpace
-    program = shutil.which("gs")
+    program = paths.find("gs")
     if not program:
         raise PdfError("Ghostscript non è installato.")
     icc, setup = work / "srgb.icc", work / "pdfa.ps"
     icc.write_bytes(bytes(QColorSpace(QColorSpace.NamedColorSpace.SRgb).iccProfile()))
-    setup.write_text(PDFA_DEF.format(icc=icc), encoding="ascii")
-    res = paths.run([program, "-dPDFA=2", "-dBATCH", "-dNOPAUSE", "-dQUIET", "-dSAFER", f"--permit-file-read={icc}",
-                     "-sDEVICE=pdfwrite", "-sColorConversionStrategy=RGB", "-dPDFACompatibilityPolicy=1",
-                     f"-sOutputFile={out}", str(setup), str(source)], timeout=1800)
+    setup.write_text(PDFA_DEF.format(icc=icc.name), encoding="ascii")     # il percorso può avere accenti
+    res = paths.run([program, "-dPDFA=2", "-dBATCH", "-dNOPAUSE", "-dQUIET", "-dSAFER",
+                     f"--permit-file-read={icc.name}", "-sDEVICE=pdfwrite",
+                     "-sColorConversionStrategy=RGB", "-dPDFACompatibilityPolicy=1",
+                     f"-sOutputFile={out}", setup.name, str(source)], timeout=1800, cwd=work)
     if res.returncode or not out.exists():
         detail = (res.stderr or res.stdout).decode(errors="replace").strip()[-250:]
         raise PdfError(f"Ghostscript non è riuscito a creare il PDF/A. {detail}")

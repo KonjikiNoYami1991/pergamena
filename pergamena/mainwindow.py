@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import json
+import contextlib
 import logging
 import os
-import shutil
 import signal
 import tempfile
 from pathlib import Path
@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import APP_NAME, dialogs, edit_ops, ocr, signing, tools, worker
+from . import APP_NAME, dialogs, edit_ops, ocr, paths, signing, tools, verifica, worker
 from .dialogs import ANY_FILTER, IMAGE_FILTER, OFFICE_FILTER, OPEN_FILTER, PDF_FILTER, ask, tell
 from .engine import PasswordNeeded, PdfDoc, PdfError, atomic_write, merge_files, parse_ranges
 from .home import Home
@@ -113,11 +113,12 @@ class _Verify(QRunnable):
 
     def run(self) -> None:
         try:
-            result = signing.verify(*self.args)
+            result = verifica.verify(*self.args)
         except Exception as exc:
             log.warning("verifica firme non riuscita: %s", exc)
             result = exc
-        self.signals.done.emit(self.tab, result)
+        with contextlib.suppress(RuntimeError):         # programma chiuso nel frattempo
+            self.signals.done.emit(self.tab, result)
 
 
 class MainWindow(QMainWindow):
@@ -145,7 +146,7 @@ class MainWindow(QMainWindow):
             theme.set_icon(a, icon)
         a.setIconText(short or text)
         keys = [keys] if isinstance(keys, (str, QKeySequence.StandardKey)) else list(keys)
-        seqs = [QKeySequence(k) for k in keys if k]
+        seqs = list(dict.fromkeys(QKeySequence(k) for k in keys if k and QKeySequence(k).count()))
         a.setShortcuts(seqs)
         shown = seqs[0].toString(QKeySequence.SequenceFormat.NativeText) if seqs else ""
         a.setToolTip((tip or text) + (f" ({shown})" if shown else ""))
@@ -200,8 +201,8 @@ class MainWindow(QMainWindow):
             "Scurisce tutto tranne la riga sotto il puntatore", short="Righello", check=True, doc=False)
         act("colors", "Colori della pagina", "contrast", self.cycle_colors, "F6",
             "Originali, notte, seppia, giallo su nero", short="Colori", doc=False, words="notte seppia contrasto scuro")
-        act("fullscreen", "Schermo intero", "fullscreen", self.toggle_fullscreen, "F11", short="Schermo", doc=False,
-            words="presentazione")
+        act("fullscreen", "Schermo intero", "fullscreen", self.toggle_fullscreen, (std.FullScreen, "F11"),
+            short="Schermo", doc=False, words="presentazione")
         act("first", "Prima pagina", "", lambda: self.view.go_to(0), "Ctrl+Home")
         act("last", "Ultima pagina", "", lambda: self.view.go_to(self.pdf.count - 1), "Ctrl+End")
         act("goto", "Vai a pagina…", "hash", lambda: (self.page_box.setFocus(), self.page_box.selectAll()), "Ctrl+G")
@@ -459,9 +460,24 @@ class MainWindow(QMainWindow):
             add(names, menu.addMenu(title))
         add(("properties", "|", "settings", "shortcuts", "about", "|", "close_tab", "quit"))
         self.menu_button.setMenu(menu)
+        if paths.MACOS:
+            self._mac_menus(menu)
         themes = QMenu(self)
         add([f"theme_{k}" for k in ("system", "light", "medium", "dark", "contrast")], themes)
         self.theme_button.setMenu(themes)
+
+    def _mac_menus(self, menu: QMenu) -> None:
+        """Le stesse voci anche nella barra dei menu in alto, come si usa su macOS."""
+        role = QAction.MenuRole
+        for name, kind in (("settings", role.PreferencesRole), ("about", role.AboutRole), ("quit", role.QuitRole)):
+            self.acts[name].setMenuRole(kind)
+        bar = self.menuBar()
+        file = bar.addMenu("File")
+        for a in menu.actions():
+            if a.menu():
+                bar.addMenu(a.menu())
+            else:
+                file.addAction(a)
 
     # ------------------------------------------------------------ stato
     @property
@@ -647,6 +663,7 @@ class MainWindow(QMainWindow):
         tab.comments.editRequested.connect(lambda a: self._safe(lambda: self._edit_annot(a)))
         tab.comments.deleteRequested.connect(lambda a: self._safe(lambda: self.pdf.delete_annot(a.page, a.xref)))
         tab.signatures.verifyRequested.connect(self.acts["verify"].trigger)
+        tab.signatures.saveRequested.connect(lambda r: self._safe(lambda: self._save_report(r)))
         tab.signatures.signRequested.connect(self.acts["sign"].trigger)
         tab.attachments.saveRequested.connect(lambda k: self._safe(lambda: self._save_attachment(k)))
         tab.attachments.addRequested.connect(lambda: self._safe(self._add_attachment))
@@ -701,18 +718,19 @@ class MainWindow(QMainWindow):
                               f"Salvare le modifiche a «{tab.pdf.title}»?", parent=self)
             box.setInformativeText("Se non salvi, le modifiche andranno perse.")
             save = box.addButton("Salva", QMessageBox.ButtonRole.AcceptRole)
-            drop = box.addButton("Non salvare", QMessageBox.ButtonRole.DestructiveRole)
+            box.addButton("Non salvare", QMessageBox.ButtonRole.DestructiveRole)
             box.setEscapeButton(box.addButton("Annulla", QMessageBox.ButtonRole.RejectRole))
             box.setDefaultButton(save)
             box.exec()
-            if box.clickedButton() is save:
+            role = box.buttonRole(box.clickedButton())
+            if role == QMessageBox.ButtonRole.AcceptRole:
                 try:
                     if not self.save():
                         return False
                 except Exception as exc:
                     self.fail(exc)
                     return False
-            elif box.clickedButton() is not drop:
+            elif role != QMessageBox.ButtonRole.DestructiveRole:
                 return False
         if isinstance(self.job, ocr.OcrJob) and self.job.pdf is tab.pdf:
             self.cancel_job()
@@ -768,6 +786,12 @@ class MainWindow(QMainWindow):
         if real.lower().endswith(tools.OFFICE):
             self._safe(lambda: self._convert_office(real))
             return None
+        if real.lower().endswith(verifica.SIGNED):
+            try:
+                return self._open_signed(real)
+            except Exception as exc:
+                self.fail(exc)
+                return None
         pdf = self._load(path)
         if pdf is None:
             return None
@@ -1322,16 +1346,20 @@ class MainWindow(QMainWindow):
         tab, pdf = self.tab, self.pdf
         if not quiet:
             self.panel("signatures")
-        if not pdf.path or not pdf.signed:
-            tab.signatures.show_reports([])
+        source = tab.envelope or (pdf.path if pdf.signed else "")
+        if not source:
+            tab.signatures.show_report(None)
             return
         if pdf.modified and not quiet:
             self.say("Controllo il file salvato: le modifiche non ancora salvate non sono comprese.")
         tab.signatures.show_text("Controllo le firme…")
-        job = _Verify(tab, (pdf.path, pdf.password, self.settings.trusted_certs()))
+        self._check_signatures(tab, source, pdf.password, self._verified)
+
+    def _check_signatures(self, target, path: str, password: str, done) -> None:
+        job = _Verify(target, (path, password, self.settings.trusted_certs(), self.settings.get("verify_online")))
         job.setAutoDelete(False)
         self._verifiers.append(job)
-        job.signals.done.connect(self._verified)
+        job.signals.done.connect(done)
         QThreadPool.globalInstance().start(job)
 
     def _verified(self, tab, result) -> None:
@@ -1339,15 +1367,61 @@ class MainWindow(QMainWindow):
         if tab not in self.all_tabs():
             return
         if isinstance(result, Exception):
-            tab.signatures.show_text("Non riesco a controllare le firme di questo file.")
+            tab.signatures.show_text("Non riesco a controllare le firme di questo file.", again=True)
             return
-        tab.signatures.show_reports(result)
-        if result:
-            levels = {r.level for r in result}
-            text = ("Almeno una firma non è valida: il documento può essere stato alterato." if "bad" in levels else
-                    "Documento firmato e integro. L'identità di chi firma è da verificare." if "warn" in levels else
-                    "Documento firmato: firme valide e attendibili.")
-            tab.show_banner(text, "Dettagli", lambda: (tab.show_panel("signatures")))
+        if tab.envelope and tab.pdf.signed:
+            result.doc.note.append("Anche il PDF dentro la busta è firmato: salvalo e riaprilo per controllare "
+                                   "quelle firme.")
+        tab.signatures.show_report(result)
+        tab.show_banner(result.summary, "Dettagli", lambda: tab.show_panel("signatures"))
+
+    def _save_report(self, report) -> None:
+        name = f"Verifica {Path(report.doc.nome).stem}.html"
+        path = self._ask_save("Salva rapporto", name, "Pagina HTML (*.html);;Testo (*.txt)", "html")
+        if path:
+            verifica.save_report(report, path)
+            self.say(f"Rapporto salvato in {path}", "ok")
+
+    def _open_signed(self, path: str) -> DocTab | None:
+        """Busta .p7m con un PDF: lo apre in una scheda. Altri contenuti: mostra le firme e permette di estrarli."""
+        name, data = "", b""
+        if path.lower().endswith(".p7m"):
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                name, data = verifica.content(path)
+            except PdfError as exc:
+                log.info("busta senza contenuto: %s", exc)     # firma separata: si può comunque controllare
+            finally:
+                QApplication.restoreOverrideCursor()
+        self.settings.add_recent(path)
+        if data[:1024].find(b"%PDF-") >= 0:
+            tab = self._add_new(data, name)
+            tab.envelope = path
+            self.verify(quiet=True)
+            return tab
+        dialog = dialogs.SignedFileDialog(self, path, name)
+        dialog.panel.saveRequested.connect(self._save_report)
+
+        def verified(target, result) -> None:
+            self._verifiers = [j for j in self._verifiers if j.tab is not target]
+            if isinstance(result, Exception):
+                dialog.panel.show_text("Non riesco a controllare le firme di questo file.", again=True)
+            else:
+                dialog.panel.show_report(result)
+
+        def check() -> None:
+            dialog.panel.show_text("Controllo le firme…")
+            self._check_signatures(dialog, path, "", verified)
+
+        dialog.panel.verifyRequested.connect(check)
+        check()
+        if dialog.exec() and data:
+            out = self._ask_save("Estrai il documento firmato", name, "Tutti i file (*)", Path(name).suffix[1:])
+            if out:
+                atomic_write(out, data)
+                self.say(f"Salvato in {out}", "ok", "Apri cartella", lambda: QDesktopServices.openUrl(
+                    QUrl.fromLocalFile(os.path.dirname(out))))
+        return None
 
     def _save_attachment(self, k: int) -> None:
         info = self.pdf.attachments()[k]
@@ -1380,7 +1454,10 @@ class MainWindow(QMainWindow):
             self.message.setText("Mi fermo appena finite le pagine in lavorazione…")
         elif isinstance(job, QProcess):
             try:
-                os.killpg(job.processId(), signal.SIGKILL)     # anche LibreOffice e Ghostscript
+                if paths.WINDOWS:                              # anche LibreOffice e Ghostscript
+                    paths.run(["taskkill", "/T", "/F", "/PID", str(job.processId())])
+                else:
+                    os.killpg(job.processId(), signal.SIGKILL)
             except OSError:
                 job.kill()
 
@@ -1436,7 +1513,7 @@ class MainWindow(QMainWindow):
                  extra: dict[str, bytes] | None = None) -> None:
         """Lancia il nostro stesso programma come processo di lavoro."""
         self._free()
-        tmp = tempfile.TemporaryDirectory(prefix="pergamena-")
+        tmp = tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True)
         src = Path(tmp.name) / "in.pdf"
         src.write_bytes(source)
         for name, data in (extra or {}).items():
@@ -1635,8 +1712,8 @@ class MainWindow(QMainWindow):
 
     def pdfa(self) -> None:
         self._free()
-        if not shutil.which("gs"):
-            tell(self, "Serve Ghostscript", tools.install_hint("Ghostscript", "ghostscript"))
+        if not paths.find("gs"):
+            tell(self, "Serve Ghostscript", tools.install_hint("Ghostscript", "gs"))
             return
         pdf = self.pdf
         pdf.require(pymupdf.PDF_PERM_COPY, "convertirlo")
@@ -1656,7 +1733,7 @@ class MainWindow(QMainWindow):
     def _convert_office(self, path: str, then=None) -> None:
         self._free()
         if not tools.find_office():
-            tell(self, "Serve LibreOffice", tools.install_hint("LibreOffice", "libreoffice", "libreoffice-fresh"))
+            tell(self, "Serve LibreOffice", tools.install_hint("LibreOffice", "soffice"))
             return
 
         def done(folder: Path) -> None:

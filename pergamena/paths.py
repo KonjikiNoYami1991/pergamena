@@ -4,29 +4,37 @@ from __future__ import annotations
 import logging
 import logging.handlers
 import os
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+WINDOWS, MACOS = sys.platform == "win32", sys.platform == "darwin"
 
 
-def _xdg(var: str, default: str) -> Path:
-    value = os.environ.get(var, "")
-    base = Path(value) if value.startswith("/") else Path.home() / default
-    return base / "pergamena"
+def _folder(xdg: str, linux: str, windows: str, mac: str) -> Path:
+    """Cartella dell'utente secondo le abitudini del sistema; XDG_*, se c'è, vale ovunque."""
+    value = Path(os.environ.get(xdg, ""))
+    if value.is_absolute():
+        path = value / "pergamena"
+    elif WINDOWS:
+        path = Path(os.environ.get(windows) or Path.home() / "AppData" / "Local") / "Pergamena"
+    elif MACOS:
+        path = Path.home() / "Library" / mac / "Pergamena"
+    else:
+        path = Path.home() / linux / "pergamena"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def config_dir() -> Path:
-    path = _xdg("XDG_CONFIG_HOME", ".config")
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    return _folder("XDG_CONFIG_HOME", ".config", "APPDATA", "Application Support")
 
 
 def state_dir() -> Path:
-    path = _xdg("XDG_STATE_HOME", ".local/state")
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    return _folder("XDG_STATE_HOME", ".local/state", "LOCALAPPDATA", "Logs")
 
 
 def log_file() -> Path:
@@ -34,7 +42,7 @@ def log_file() -> Path:
 
 
 def setup_logging() -> None:
-    handlers: list[logging.Handler] = [logging.StreamHandler()]
+    handlers: list[logging.Handler] = [logging.StreamHandler()] if sys.stderr else []
     try:
         handlers.append(logging.handlers.RotatingFileHandler(
             log_file(), maxBytes=512_000, backupCount=2, encoding="utf-8"))
@@ -62,6 +70,59 @@ def child_env() -> dict[str, str]:
     return env
 
 
-def run(cmd: list[str], *, data: bytes | None = None, timeout: float = 30) -> subprocess.CompletedProcess:
-    return subprocess.run(cmd, input=data, capture_output=True, timeout=timeout,
-                          env=child_env(), check=False)
+def run(cmd: list[str], *, data: bytes | None = None, timeout: float = 30, cwd: Path | None = None,
+        env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, input=data, capture_output=True, timeout=timeout, cwd=cwd,
+                          env={**child_env(), **(env or {})}, check=False,
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+# dove cercare i programmi quando non sono nel PATH: gli installatori per Windows non lo toccano
+# e le app aperte dal Finder non vedono quello di Homebrew
+_NAMES = {"gs": ("gs", "gswin64c", "gswin32c"), "soffice": ("soffice", "libreoffice")}
+_WINDOWS_PLACES = {"tesseract": ("Tesseract-OCR/tesseract.exe",),
+                   "soffice": ("LibreOffice/program/soffice.com", "LibreOffice/program/soffice.exe"),
+                   "gs": ("gs/gs*/bin/gswin64c.exe", "gs/gs*/bin/gswin32c.exe")}
+
+
+def find(program: str) -> str | None:
+    """Percorso di un programma del sistema: tesseract, gs, soffice, spd-say…"""
+    if WINDOWS:
+        roots = [os.environ.get(v) for v in ("ProgramFiles", "ProgramFiles(x86)")]
+        roots.append(os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs"))
+        for root in filter(None, roots):
+            for place in _WINDOWS_PLACES.get(program, ()):
+                found = sorted(Path(root).glob(place), key=lambda p: [int(n) for n in re.findall(r"\d+", str(p))])
+                if found:
+                    return str(found[-1])
+    for name in _NAMES.get(program, (program,)):
+        if path := shutil.which(name):
+            return path
+        if MACOS:
+            for folder in ("/opt/homebrew/bin", "/usr/local/bin", "/Applications/LibreOffice.app/Contents/MacOS"):
+                if os.access(f"{folder}/{name}", os.X_OK):
+                    return f"{folder}/{name}"
+    return None
+
+
+# programma: (Windows, macOS, Debian, Fedora, Arch)
+_PACKAGES = {
+    "tesseract": ("UB-Mannheim.TesseractOCR", "tesseract tesseract-lang", "tesseract-ocr tesseract-ocr-ita",
+                  "tesseract tesseract-langpack-ita", "tesseract tesseract-data-ita tesseract-data-eng"),
+    "gs": ("ArtifexSoftware.GhostScript", "ghostscript", "ghostscript", "ghostscript", "ghostscript"),
+    "soffice": ("TheDocumentFoundation.LibreOffice", "--cask libreoffice", "libreoffice", "libreoffice",
+                "libreoffice-fresh"),
+    "spd-say": ("", "", "speech-dispatcher espeak-ng", "speech-dispatcher-utils espeak-ng",
+                "speech-dispatcher espeak-ng"),
+}
+
+
+def install_hint(program: str) -> str:
+    """Il comando per installare un programma su questo sistema."""
+    windows, mac, debian, fedora, arch = _PACKAGES[program]
+    if WINDOWS:
+        return f"Da PowerShell:  winget install -e --id {windows}"
+    if MACOS:
+        return f"Dal Terminale, con Homebrew (brew.sh):  brew install {mac}"
+    return (f"Debian/Ubuntu:  sudo apt install {debian}\nFedora:  sudo dnf install {fedora}\n"
+            f"Arch:  sudo pacman -S {arch}")
