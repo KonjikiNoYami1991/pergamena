@@ -1,0 +1,11 @@
+<resources>
+    <style name="Pergamena" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="android:colorAccent">#b23a22</item>
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="window">#eceff3</color>
+</resources>

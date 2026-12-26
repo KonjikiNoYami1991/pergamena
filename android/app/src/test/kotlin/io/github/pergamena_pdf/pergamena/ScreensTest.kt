@@ -1,0 +1,358 @@
+package io.github.pergamena_pdf.pergamena
+
+import android.app.Activity
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.net.Uri
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowDialog
+import java.io.File
+import java.time.Duration
+
+private const val PHONE = "w411dp-h891dp-port-xhdpi"
+private const val TABLET = "w1280dp-h800dp-land-mdpi"
+
+/** Fa finta di essere l'app dei file: un documento che si legge e si riscrive. */
+class Shelf : ContentProvider() {
+    override fun onCreate() = true
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor =
+        ParcelFileDescriptor.open(File(uri.path!!), ParcelFileDescriptor.parseMode(mode))
+    override fun getType(uri: Uri) = "application/pdf"
+    override fun query(u: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = null
+    override fun insert(u: Uri, v: ContentValues?): Uri? = null
+    override fun update(u: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
+    override fun delete(u: Uri, s: String?, a: Array<String>?) = 0
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = PHONE)
+class ScreensTest {
+    private val app get() = RuntimeEnvironment.getApplication()
+    private lateinit var file: File
+
+    @Before
+    fun setUp() {
+        assumeTrue(Samples.available)
+        Robolectric.setupContentProvider(Shelf::class.java, "scaffale")
+        file = File(app.cacheDir, "giardino.pdf")
+        val demo = System.getProperty("demo")
+        if (demo != null) File(demo).copyTo(file, true) else Samples.text(file, 6)
+    }
+
+    // ---- attrezzi
+
+    private fun until(what: String, seconds: Int = 15, ok: () -> Boolean) {
+        val end = System.currentTimeMillis() + seconds * 1000
+        while (true) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120))
+            if (ok()) return
+            if (System.currentTimeMillis() >= end) {
+                val said = ShadowDialog.getLatestDialog()?.window?.decorView?.let { d -> views(d).mapNotNull { (it as? TextView)?.text }.joinToString(" | ") }
+                throw AssertionError("Tempo scaduto: $what. Ultima finestra: $said")
+            }
+            Thread.sleep(15)
+        }
+    }
+
+    private fun settle() = repeat(25) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120))
+        Thread.sleep(12)
+    }
+
+    private fun views(v: View): Sequence<View> = sequence {
+        if (v.visibility != View.VISIBLE) return@sequence
+        yield(v)
+        if (v is ViewGroup) for (i in 0 until v.childCount) yieldAll(views(v.getChildAt(i)))
+    }
+
+    private fun root(a: Activity): View = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView ?: a.window.decorView
+
+    private fun tap(a: Activity, name: String) {
+        val v = views(root(a)).firstOrNull { v ->
+            v.hasOnClickListeners() && (v.contentDescription?.toString() == name || (v as? TextView)?.text?.toString() == name ||
+                (v is ViewGroup && v.contentDescription == null && views(v).any { (it as? TextView)?.text?.toString() == name }))
+        }
+        assertNotNull("Manca «$name»", v)
+        v!!.performClick()
+        settle()
+    }
+
+    private fun shot(a: Activity, name: String) {
+        settle()
+        val dir = System.getProperty("shots") ?: return
+        val w = a.window.decorView
+        val b = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        // Le pagine si chiedono al primo disegno: il secondo le trova pronte.
+        w.draw(c)
+        settle()
+        w.draw(c)
+        ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.let { d ->
+            c.drawColor(0x73000000)
+            val wide = d.width < w.width
+            c.translate(if (wide) (w.width - d.width) / 2f else 0f, if (wide) (w.height - d.height) / 2f else (w.height - d.height).toFloat())
+            d.draw(c)
+        }
+        File(dir).mkdirs()
+        File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** Ogni comando deve essere abbastanza grande e avere un nome per chi usa TalkBack. */
+    private fun accessible(a: Activity) {
+        val d = a.resources.displayMetrics.density
+        val bad = views(root(a)).filter { it.isClickable && it.width > 0 && it !is PageView && (it.hasOnClickListeners() || it is EditText) }.mapNotNull { v ->
+            val said = v.contentDescription ?: (v as? TextView)?.let { it.text.ifEmpty { it.hint } }
+                ?: (v as? ViewGroup)?.let { g -> views(g).mapNotNull { (it as? TextView)?.text }.firstOrNull { it.isNotEmpty() } }
+            when {
+                said.isNullOrEmpty() -> "senza nome: $v"
+                v.height < 48 * d - 1 || v.width < 48 * d - 1 -> "troppo piccolo: $said ${v.width / d}x${v.height / d}"
+                else -> null
+            }
+        }.toList()
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    private fun reader(f: File = file, action: String? = null): ActivityController<ReaderActivity> {
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("content://scaffale${f.path}")).putExtra(ReaderActivity.ACTION, action)
+        val c = Robolectric.buildActivity(ReaderActivity::class.java, i).setup()
+        until("apertura") { c.get().state.sizes.isNotEmpty() || ShadowDialog.getLatestDialog()?.isShowing == true }
+        settle()
+        return c
+    }
+
+    private fun page(a: Activity) = views(a.window.decorView).filterIsInstance<PageView>().first()
+
+    private fun drag(v: PageView, points: List<Pair<Float, Float>>) {
+        val t = android.os.SystemClock.uptimeMillis()
+        points.forEachIndexed { i, (x, y) ->
+            val action = if (i == 0) MotionEvent.ACTION_DOWN else if (i == points.size - 1) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE
+            val e = MotionEvent.obtain(t, t + i * 16, action, x, y, 0)
+            v.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        settle()
+    }
+
+    // ---- prove
+
+    private fun home(name: String) {
+        val p = Prefs(app)
+        p.addRecent(Recent("content://x/1", "Contratto di affitto.pdf", 3, 12))
+        p.addRecent(Recent("content://x/2", "Il giardino in città.pdf", 0, 6))
+        val d = File(Files.draftDir(app), "b.pdf").apply { writeText("x") }
+        p.addDraft(Draft(d.path, "Relazione.pdf", "", 2))
+        val a = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
+        shot(a, name)
+        accessible(a)
+        tap(a, "Impostazioni")
+        accessible(a)
+    }
+
+    @Test fun inizioTelefono() = home("inizio-telefono")
+
+    @Test @Config(qualifiers = TABLET) fun inizioTablet() = home("inizio-tablet")
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xhdpi") fun inizioScuro() = home("inizio-telefono-scuro")
+
+    private fun tour(suffix: String) {
+        val c = reader()
+        val a = c.get()
+        shot(a, "lettore-$suffix")
+        accessible(a)
+        tap(a, "Tutti i comandi".takeIf { suffix.startsWith("tablet") } ?: "Altro")
+        shot(a, "comandi-$suffix")
+        accessible(a)
+        tap(a, "Organizza le pagine")
+        settle()
+        tap(a, "Seleziona tutte o nessuna")
+        shot(a, "organizza-$suffix")
+        accessible(a)
+        tap(a, "Ruota")
+        until("rotazione") { a.state.dirty }
+        assertTrue(a.state.sizes[0].first > a.state.sizes[0].second)
+        tap(a, "Annulla l'ultima modifica")
+        until("annullamento") { a.state.sizes[0].first < a.state.sizes[0].second }
+        tap(a, "Torna al documento")
+        tap(a, "Lettura facile")
+        shot(a, "lettura-$suffix")
+        accessible(a)
+        tap(a, "Torna al documento")
+        tap(a, "Annota")
+        shot(a, "annota-$suffix")
+        accessible(a)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun giroTelefono() = tour("telefono")
+
+    @Test @Config(qualifiers = TABLET) fun giroTablet() = tour("tablet")
+
+    @Test @Config(qualifiers = "w800dp-h1280dp-port-night-mdpi") fun giroTabletScuro() = tour("tablet-scuro")
+
+    @Test fun disegnaSalvaERiapre() {
+        val c = reader()
+        val a = c.get()
+        tap(a, "Annota")
+        tap(a, "Disegna a mano libera")
+        val v = page(a)
+        drag(v, (0..20).map { 200f + it * 12 to 700f + (it % 5) * 20 })
+        until("tratto") { a.state.dirty }
+        tap(a, "Rettangolo")
+        drag(v, listOf(150f to 300f, 250f to 380f, 420f to 460f))
+        until("rettangolo") { a.state.version >= 2 }
+        shot(a, "disegno")
+        tap(a, "Salva")
+        until("salvataggio") { !a.state.dirty }
+        Engine.open(file).use { assertEquals(2, it.notes(0).size) }
+        c.pause().stop().destroy()
+    }
+
+    @Test fun bozzaSeLAppSiChiude() {
+        val c = reader()
+        val a = c.get()
+        a.change({ it.rotate(listOf(0), 90) }) { }
+        until("modifica") { a.state.dirty }
+        c.pause().stop()
+        until("bozza") { Prefs(app).drafts().isNotEmpty() }
+        val d = Prefs(app).drafts().single()
+        Engine.open(File(d.file)).use { assertTrue(it.size(0).first > it.size(0).second) }
+        Engine.open(file).use { assertTrue(it.size(0).first < it.size(0).second) }
+        c.destroy()
+    }
+
+    @Test fun cerca() {
+        val c = reader()
+        val a = c.get()
+        tap(a, "Cerca nel testo")
+        views(a.window.decorView).filterIsInstance<EditText>().first().setText(if (System.getProperty("demo") != null) "terriccio" else "segreto")
+        val v = page(a)
+        until("ricerca") { v.hits.size >= 6 }
+        assertEquals(0, v.currentHit)
+        shot(a, "cerca")
+        c.pause().stop().destroy()
+    }
+
+    @Test fun ogniParagrafoSiLeggeConTalkBack() {
+        val c = reader()
+        val v = page(c.get())
+        v.draw(Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)))
+        until("testo") { v.info(0) != null }
+        val p = v.accessibilityNodeProvider
+        val host = p.createAccessibilityNodeInfo(-1)!!
+        assertTrue(host.childCount > 3)
+        assertEquals("Pagina 1 di 6", p.createAccessibilityNodeInfo(0)!!.text.toString())
+        assertTrue(p.createAccessibilityNodeInfo(1)!!.text.isNotEmpty())
+        assertTrue(p.performAction(1, android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null))
+        assertTrue(p.createAccessibilityNodeInfo(1)!!.isAccessibilityFocused)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun password() {
+        val f = File(app.cacheDir, "chiuso.pdf")
+        Engine.open(file).use { it.saveProtected(f, "apriti", "altro", true, true, true) }
+        val c = reader(f)
+        val a = c.get()
+        shot(a, "password")
+        views(root(a)).filterIsInstance<EditText>().first().setText("sbagliata")
+        tap(a, "Apri")
+        until("seconda richiesta") { ShadowDialog.getLatestDialog().isShowing }
+        views(root(a)).filterIsInstance<EditText>().first().setText("apriti")
+        tap(a, "Apri")
+        until("apertura") { a.state.sizes.size == 6 }
+        c.pause().stop().destroy()
+    }
+
+    @Test fun compilaUnModulo() {
+        val f = Samples.form(File(app.cacheDir, "modulo.pdf"))
+        val c = reader(f)
+        val a = c.get()
+        val v = page(a)
+        v.draw(Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)))
+        until("campi") { v.info(0)?.fields?.size == 2 }
+        a.onField(v.info(0)!!.fields[0])
+        settle()
+        views(root(a)).filterIsInstance<EditText>().first().setText("Ada Prova")
+        tap(a, "Scrivi")
+        until("scrittura") { a.state.dirty }
+        tap(a, "Salva")
+        until("salvataggio") { !a.state.dirty }
+        Engine.open(f).use { assertEquals("Ada Prova", it.fields(0)[0].value) }
+        c.pause().stop().destroy()
+    }
+
+    @Test fun immaginiInPdf() {
+        val b = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(0xff3366cc.toInt()) }
+        val img = File(app.cacheDir, "foto.png").apply { outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        val c = Robolectric.buildActivity(HomeActivity::class.java).setup()
+        val a = c.get()
+        tap(a, "Unisci PDF e immagini")
+        val asked = shadowOf(a).nextStartedActivityForResult
+        val both = android.content.ClipData.newRawUri("", Uri.parse("content://scaffale${file.path}"))
+        both.addItem(android.content.ClipData.Item(Uri.parse("content://scaffale${img.path}")))
+        shadowOf(a).receiveResult(asked.intent, Activity.RESULT_OK, Intent().apply { clipData = both })
+        until("elenco") { ShadowDialog.getLatestDialog()?.isShowing == true }
+        shot(a, "unisci")
+        accessible(a)
+        tap(a, "Unisci")
+        var next: Intent? = null
+        until("unione") { shadowOf(a).nextStartedActivity?.also { next = it } != null }
+        Engine.open(File(next!!.getStringExtra(ReaderActivity.PATH)!!)).use {
+            assertEquals(7, it.pageCount)
+            assertTrue(it.size(6).first > it.size(6).second)
+        }
+    }
+
+    private fun signatures(name: String) {
+        val f = File(app.cacheDir, "firmato.pdf")
+        javaClass.getResourceAsStream("/firme/")
+        val list = File(javaClass.getResource("/firme/attesi.json")!!.toURI()).parentFile!!.listFiles { x -> x.extension == "pdf" }!!.sorted()
+        list.first().copyTo(f, true)
+        val c = reader(f, "signatures")
+        val a = c.get()
+        until("verifica", 90) { views(root(a)).any { (it as? TextView)?.text?.toString() == "Tutti i controlli" } }
+        tap(a, "Tutti i controlli")
+        shot(a, name)
+        accessible(a)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun firmeTelefono() = signatures("firme-telefono")
+
+    @Test @Config(qualifiers = TABLET) fun firmeTablet() = signatures("firme-tablet")
+
+    @Test fun nonSiEntraNeiFileDellApp() {
+        val secret = File(app.filesDir, "segreto.pdf")
+        file.copyTo(secret)
+        val i = Intent(Intent.ACTION_VIEW, Uri.fromFile(secret)).putExtra(ReaderActivity.PATH, secret.path)
+        val c = Robolectric.buildActivity(ReaderActivity::class.java, i).setup()
+        settle()
+        assertTrue(c.get().state.sizes.isEmpty())
+        assertFalse(views(c.get().window.decorView).none { (it as? TextView)?.text?.startsWith("Non riesco") == true })
+        c.pause().stop().destroy()
+    }
+}
