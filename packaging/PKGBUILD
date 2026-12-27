@@ -5,10 +5,7 @@ pkgdesc='Lettore ed editor PDF accessibile'
 arch=(x86_64)
 license=(AGPL-3.0-or-later)
 depends=(glibc libgcc libstdc++ libglvnd fontconfig dbus)
-optdepends=('tesseract: riconoscimento del testo (OCR)'
-            'tesseract-data-ita: OCR in italiano'
-            'tesseract-data-eng: OCR in inglese'
-            'speech-dispatcher: lettura ad alta voce'
+optdepends=('speech-dispatcher: lettura ad alta voce'
             'espeak-ng: voce per speech-dispatcher'
             'ghostscript: conversione in PDF/A'
             'libreoffice-fresh: conversione da Word, Excel e PowerPoint'

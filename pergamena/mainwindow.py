@@ -258,7 +258,7 @@ class MainWindow(QMainWindow):
         act("sign", "Firma digitale…", "signature", self.sign, short="Firma", words="certificato p12 pades")
         act("verify", "Controlla firme", "badge-check", self.verify, short="Controlla", words="verifica")
         # conversione
-        act("ocr", "Riconosci testo (OCR)…", "scan-text", self.run_ocr, short="OCR", words="scansione tesseract")
+        act("ocr", "Riconosci testo (OCR)…", "scan-text", self.run_ocr, short="OCR", words="scansione tesseract lingue")
         act("deskew", "Raddrizza scansioni", "scan-line", self.deskew, short="Raddrizza", words="storto inclinato")
         act("office_to_pdf", "Da Word, Excel o PowerPoint a PDF…", "file-type", self.office_to_pdf, doc=False,
             words="docx xlsx pptx odt libreoffice")

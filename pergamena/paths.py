@@ -33,6 +33,10 @@ def config_dir() -> Path:
     return _folder("XDG_CONFIG_HOME", ".config", "APPDATA", "Application Support")
 
 
+def data_dir() -> Path:
+    return _folder("XDG_DATA_HOME", ".local/share", "LOCALAPPDATA", "Application Support")
+
+
 def state_dir() -> Path:
     return _folder("XDG_STATE_HOME", ".local/state", "LOCALAPPDATA", "Logs")
 

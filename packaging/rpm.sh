@@ -24,8 +24,6 @@ Requires: libOpenGL.so.0()(64bit)
 Requires: libstdc++
 Requires: fontconfig
 Requires: dbus-libs
-Recommends: tesseract
-Recommends: tesseract-langpack-ita
 Recommends: speech-dispatcher
 Recommends: speech-dispatcher-utils
 Recommends: xdg-desktop-portal

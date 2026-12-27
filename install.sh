@@ -32,6 +32,15 @@ mac() {
   fi
   system=$(sw_vers -productVersion)
   ((${system%%.*} >= 14)) || die 1 "serve macOS 14 o successivo, qui c'è $system"
+  if ((${system%%.*} < 15)) && ! command -v tesseract >/dev/null; then
+    # il Tesseract incluso richiede macOS 15
+    if command -v brew >/dev/null; then
+      printf 'Installo Tesseract con Homebrew, per riconoscere il testo delle scansioni\n'
+      brew install --quiet tesseract tesseract-lang || printf 'Tesseract non installato: il resto funziona lo stesso\n' >&2
+    else
+      printf 'Su macOS %s il riconoscimento del testo richiede Tesseract: brew install tesseract tesseract-lang\n' "$system"
+    fi
+  fi
   xcode-select -p >/dev/null 2>&1 ||
     die 1 "servono gli strumenti a riga di comando di Apple. Installali con: xcode-select --install"
 

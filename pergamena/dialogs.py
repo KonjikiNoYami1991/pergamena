@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 import pymupdf
-from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtCore import QEvent, Qt, QThread, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
+    QProgressBar,
     QScrollArea,
     QSpinBox,
     QVBoxLayout,
@@ -260,9 +261,6 @@ class SignDialog(FormDialog):
 
 
 class OcrDialog(FormDialog):
-    NAMES = {"ita": "Italiano", "eng": "Inglese", "fra": "Francese", "deu": "Tedesco", "spa": "Spagnolo",
-             "por": "Portoghese", "lat": "Latino"}
-
     def __init__(self, parent, count: int, scans: list[int], langs: str) -> None:
         super().__init__(parent, "Riconosci testo (OCR)", "Rende le scansioni ricercabili, copiabili e leggibili ad "
                          "alta voce. L'aspetto delle pagine non cambia e tutto resta sul tuo computer.", "Avvia")
@@ -274,17 +272,37 @@ class OcrDialog(FormDialog):
                   "Indica solo quelle che servono.")
         if not scans:
             self.pages.clear()
-        installed, chosen = ocr.languages(), langs.split("+")
+        self.chosen_langs = langs.split("+")
+        self.boxes: list[tuple[str, QCheckBox]] = []
+        self.holder = QWidget()
+        self.holder.setAccessibleName("Lingue del documento")
+        self.column = QVBoxLayout(self.holder)
+        self.column.setContentsMargins(0, 0, 0, 0)
+        self.form.addRow(label("Lingue"), self.holder)
+        self._fill()
+        if ocr.tesserocr is not None:
+            self.form.addRow("", button("Altre lingue…", icon="download", slot=self._more,
+                                        tip="Scarica altre lingue dal progetto Tesseract"))
+        elif "ita" not in ocr.languages():
+            self.note("Manca l'italiano. " + ocr.install_hint())
+
+    def _fill(self) -> None:
+        for _, box in self.boxes:
+            box.deleteLater()
         self.boxes = []
-        for code in sorted(installed, key=lambda c: (c not in chosen, c not in self.NAMES, c))[:8]:
-            box = QCheckBox(self.NAMES.get(code, code))
-            box.setChecked(code in chosen)
+        for code in sorted(ocr.languages(), key=lambda c: (c not in ocr.NAMES, ocr.name(c))):
+            box = QCheckBox(ocr.name(code))
+            box.setChecked(code in self.chosen_langs)
             self.boxes.append((code, box))
-            self.form.addRow(box)
-        if not any(b.isChecked() for _, b in self.boxes) and self.boxes:
+            self.column.addWidget(box)
+        if self.boxes and not any(b.isChecked() for _, b in self.boxes):
             self.boxes[0][1].setChecked(True)
-        if "ita" not in installed:
-            self.note(ocr.italian_hint())
+
+    def _more(self) -> None:
+        before = set(ocr.languages())
+        LanguagesDialog(self).exec()
+        self.chosen_langs = [*self.langs().split("+"), *(set(ocr.languages()) - before)]
+        self._fill()
 
     def langs(self) -> str:
         return "+".join(c for c, b in self.boxes if b.isChecked())
@@ -296,6 +314,105 @@ class OcrDialog(FormDialog):
 
     def chosen(self) -> list[int]:
         return parse_ranges(self.pages.text(), self.count)
+
+
+class _Download(QThread):
+    step = Signal(int, int)
+
+    def __init__(self, code: str, parent) -> None:
+        super().__init__(parent)
+        self.code, self.error = code, ""
+
+    def run(self) -> None:
+        try:
+            ocr.download(self.code, self.step.emit, self.isInterruptionRequested)
+        except (PdfError, OSError) as exc:
+            self.error = str(exc)
+
+
+class LanguagesDialog(FormDialog):
+    """Lingue di Tesseract: si scaricano una alla volta dal sito ufficiale del progetto."""
+
+    def __init__(self, parent) -> None:
+        super().__init__(parent, "Lingue per il riconoscimento", "Italiano e inglese sono già dentro Pergamena. Le "
+                         "altre arrivano dal progetto Tesseract su GitHub e vengono controllate prima dell'uso.",
+                         "Chiudi", 520)
+        self.cancel.hide()
+        self.job: _Download | None = None
+        self.filter = QLineEdit()
+        self.filter.setClearButtonEnabled(True)
+        self.row("Trova una lingua", self.filter)
+        self.list = QListWidget()
+        self.list.setAccessibleName("Lingue disponibili")
+        self.list.setMinimumHeight(theme.px(260))
+        self.form.addRow(self.list)
+        self.bar = QProgressBar()
+        self.bar.setAccessibleName("Scaricamento")
+        self.bar.hide()
+        self.form.addRow(self.bar)
+        self.act = button("Scarica", icon="download", slot=self._act)
+        self.form.addRow(self.act)
+        self.filter.textChanged.connect(lambda _t: self._fill())
+        self.list.currentRowChanged.connect(lambda _r: self._sync())
+        self.list.itemDoubleClicked.connect(lambda _i: self._act())
+        self._fill()
+
+    def _fill(self, keep: str = "") -> None:
+        here = ocr.languages()
+        words = self.filter.text().strip().lower()
+        self.list.clear()
+        for code, (title, size, _) in ocr.CATALOG.items():
+            if words in title.lower():
+                state = "installata" if code in here else f"{size / 1e6:.1f} MB".replace(".", ",")
+                item = QListWidgetItem(f"{title}, {state}")
+                item.setData(Qt.ItemDataRole.UserRole, code)
+                self.list.addItem(item)
+                if code == keep:
+                    self.list.setCurrentItem(item)
+        if self.list.currentRow() < 0:
+            self.list.setCurrentRow(0)
+        self._sync()
+
+    def _code(self) -> str:
+        item = self.list.currentItem()
+        return item.data(Qt.ItemDataRole.UserRole) if item else ""
+
+    def _sync(self) -> None:
+        have = self._code() in ocr.languages()
+        self.act.setText("Interrompi" if self.job else "Rimuovi" if have else "Scarica")
+        theme.set_icon(self.act, "x" if self.job else "trash-2" if have else "download")
+        self.act.setEnabled(bool(self._code()))
+
+    def _act(self) -> None:
+        code = self._code()
+        self.error.hide()
+        if self.job:
+            self.job.requestInterruption()
+        elif code in ocr.languages():
+            ocr.remove(code)
+            self._fill(code)
+        elif code:
+            self.job = _Download(code, self)
+            self.bar.setRange(0, 0)
+            self.bar.show()
+            self.job.step.connect(lambda n, total: (self.bar.setRange(0, total), self.bar.setValue(n)))
+            self.job.finished.connect(self._done)
+            self.job.start()
+            self._sync()
+
+    def _done(self) -> None:
+        job, self.job = self.job, None
+        self.bar.hide()
+        if job.error:
+            self.error.setText(job.error)
+            self.error.show()
+        self._fill(job.code)
+
+    def done(self, result: int) -> None:
+        if self.job:
+            self.job.requestInterruption()
+            self.job.wait()
+        super().done(result)
 
 
 def _compact(pages: list[int]) -> str:

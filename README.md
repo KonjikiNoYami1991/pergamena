@@ -95,13 +95,13 @@ Alcune funzioni usano programmi del sistema. Se mancano, Pergamena dice come ins
 
 | Per | Windows | macOS (con [Homebrew](https://brew.sh)) |
 |---|---|---|
-| OCR: Tesseract | `winget install -e --id UB-Mannheim.TesseractOCR` | `brew install tesseract tesseract-lang` |
 | Word, Excel, PowerPoint: LibreOffice | `winget install -e --id TheDocumentFoundation.LibreOffice` | `brew install --cask libreoffice` |
 | PDF/A: Ghostscript | `winget install -e --id ArtifexSoftware.GhostScript` | `brew install ghostscript` |
 
-Su Windows Tesseract arriva di solito senza l'italiano: la finestra dell'OCR mostra il comando per aggiungerlo.
-Su Arch OCR, voce e PDF/A si aggiungono con:
-`sudo pacman -S tesseract tesseract-data-ita tesseract-data-eng speech-dispatcher espeak-ng ghostscript`
+Il riconoscimento del testo (Tesseract) è già dentro Pergamena, con italiano e inglese. Le altre lingue si scaricano
+dalla finestra dell'OCR. Solo su macOS 14 serve il Tesseract di Homebrew: ci pensa `install.sh`.
+Su Arch voce e PDF/A si aggiungono con:
+`sudo pacman -S speech-dispatcher espeak-ng ghostscript`
 
 ## Cosa fa
 

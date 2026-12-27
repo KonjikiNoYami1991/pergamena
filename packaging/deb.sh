@@ -15,7 +15,7 @@ Architecture: amd64
 Maintainer: Progetto Pergamena <pergamena@example.invalid>
 Installed-Size: $(du -sk "$root/opt" | cut -f1)
 Depends: libc6 (>= 2.39), libstdc++6, libegl1, libgl1, libopengl0, libfontconfig1, fontconfig, libdbus-1-3
-Recommends: tesseract-ocr, tesseract-ocr-ita, speech-dispatcher, speech-dispatcher-espeak-ng, fonts-liberation, xdg-desktop-portal, ghostscript
+Recommends: speech-dispatcher, speech-dispatcher-espeak-ng, fonts-liberation, xdg-desktop-portal, ghostscript
 Suggests: libreoffice
 Description: Lettore ed editor PDF accessibile
  Legge, annota, modifica, converte, confronta e firma i PDF. Riconosce il testo delle

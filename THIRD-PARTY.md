@@ -10,10 +10,12 @@
 | [pyHanko](https://pypi.org/project/pyHanko/) | MIT | firme digitali |
 | [cryptography](https://pypi.org/project/cryptography/) | Apache-2.0 o BSD-3-Clause | crittografia usata da pyHanko |
 | [python-docx](https://pypi.org/project/python-docx/), [openpyxl](https://pypi.org/project/openpyxl/) | MIT | esportazione in Word ed Excel |
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) con [tesserocr](https://pypi.org/project/tesserocr/) | Apache-2.0, MIT | riconoscimento del testo |
+| [tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast) | Apache-2.0 | lingue per l'OCR: italiano e inglese inclusi |
 | [Lucide](https://lucide.dev) | ISC | icone |
 | [Inter](https://github.com/rsms/inter), [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) | OFL-1.1 | caratteri |
 | [PyInstaller](https://pyinstaller.org) | GPL-2.0 con eccezione | creazione del programma autonomo |
 
-Tesseract, Ghostscript, LibreOffice, speech-dispatcher ed espeak-ng, se presenti, sono programmi separati del sistema.
+Ghostscript, LibreOffice, speech-dispatcher ed espeak-ng, se presenti, sono programmi separati del sistema.
 MuPDF è AGPL: chi distribuisce Pergamena o una versione modificata deve offrire anche i sorgenti.
 Le licenze dei componenti Android sono in [android/README.md](android/README.md).

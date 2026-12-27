@@ -36,7 +36,7 @@ def selftest() -> int:
     from .theme import load_fonts, theme
     app = QApplication.instance() or QApplication([APP_NAME])
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_STATE_HOME"] = tmp
+        os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_STATE_HOME"] = os.environ["XDG_DATA_HOME"] = tmp
         settings = Settings()
         load_fonts()
         theme.apply(app, "dark", 100)

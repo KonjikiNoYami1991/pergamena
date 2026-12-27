@@ -22,7 +22,7 @@ for m in pymupdf.layout pymupdf4llm pymupdf_layout onnxruntime numpy networkx tk
 done
 "$work/venv/bin/pyinstaller" --noconfirm --clean --onedir --noupx --name pergamena \
   --paths "$src" --add-data "$src/pergamena/assets:pergamena/assets" \
-  --collect-submodules pyhanko --collect-data pyhanko --collect-data docx --collect-data tzdata "${excludes[@]}" \
+  --hidden-import tesserocr --collect-submodules pyhanko --collect-data pyhanko --collect-data docx --collect-data tzdata "${excludes[@]}" \
   --distpath "$out" --workpath "$work/build" --specpath "$work" "$src/packaging/entry.py"
 
 # parti che non usiamo: modelli di analisi della pagina, QML, tastiera virtuale, tema GTK

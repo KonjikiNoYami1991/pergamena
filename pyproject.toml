@@ -10,7 +10,9 @@ license = "AGPL-3.0-or-later"
 requires-python = ">=3.11"
 dynamic = ["version"]
 dependencies = ["pymupdf>=2.3,<3", "PySide6-Essentials>=6.10,<7", "pyHanko>=0.38,<0.39", "lxml", "certifi",
-                "python-docx>=1.2,<2", "openpyxl>=3.1,<4", "tzdata"]
+                "python-docx>=1.2,<2", "openpyxl>=3.1,<4", "tzdata",
+                # Tesseract già compilato. Su macOS serve la 15 (Darwin 24): prima si usa quello di Homebrew
+                "tesserocr>=2.13,<3; sys_platform != 'darwin' or platform_release >= '24'"]
 
 [project.gui-scripts]
 pergamena = "pergamena.app:main"
@@ -19,13 +21,14 @@ pergamena = "pergamena.app:main"
 packages = ["pergamena"]
 
 [tool.setuptools.package-data]
-pergamena = ["assets/*", "assets/icons/*"]
+pergamena = ["assets/*", "assets/icons/*", "assets/tessdata/*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pergamena.__version__"}
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["android"]
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "UP", "W"]

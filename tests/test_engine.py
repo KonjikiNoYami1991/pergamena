@@ -576,3 +576,27 @@ def test_other_systems(tmp_path, monkeypatch):
     name, args, _, text = speech.command("say", "-ciao", "it", 0)
     assert (name, args[:2], text) == ("say", ["-v", "Alice"], "-ciao")
     speech.mac_voice.cache_clear()
+
+
+def test_ocr_languages(monkeypatch, tmp_path):
+    """Italiano e inglese sono inclusi; una lingua scaricata vale solo se è integra."""
+    import hashlib
+    if ocr.tesserocr is None:
+        pytest.skip("tesserocr non disponibile")
+    assert {"ita", "eng"} <= set(ocr.languages())
+    good = (ocr.BUNDLED / "eng.traineddata").read_bytes()
+    (tmp_path / "fra.traineddata").write_bytes(good)
+    monkeypatch.setattr(ocr, "SOURCE", tmp_path.as_uri() + "/{}.traineddata")
+    monkeypatch.setitem(ocr.CATALOG, "fra", ("Francese", len(good), "0" * 64))
+    with pytest.raises(PdfError, match="integro"):
+        ocr.download("fra")
+    assert "fra" not in ocr.languages()
+    monkeypatch.setitem(ocr.CATALOG, "fra", ("Francese", len(good), hashlib.sha256(good).hexdigest()))
+    ocr.download("fra")
+    assert "fra" in ocr.languages()
+    page = pymupdf.open().new_page(width=300, height=100)
+    page.insert_text((20, 50), "Bonjour Pergamena", fontsize=18)
+    out = ocr.read_page(page.get_pixmap(dpi=300).tobytes("png"), "fra+ita")
+    assert "Pergamena" in pymupdf.open("pdf", out)[0].get_text()
+    ocr.remove("fra")
+    assert "fra" not in ocr.languages()
