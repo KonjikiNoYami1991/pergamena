@@ -36,11 +36,15 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
+/** Famiglie di strumenti: ognuna ha una tinta che aiuta l'occhio, ma il nome scritto c'è sempre. */
+enum class Hue { READ, CONVERT, PAGES, SIGN, EDIT, PROTECT }
+
 /** Le stesse quattro tavolozze della versione per computer. */
 class Palette(
     val key: String, val label: String, val dark: Boolean, bg: String, surface: String, raised: String, canvas: String, border: String,
     control: String, text: String, muted: String, accent: String, fill: String, onFill: String, tint: String,
     ok: String, warn: String, bad: String, focus: String,
+    vararg hues: String,
 ) {
     val bg = Color.parseColor(bg)
     val surface = Color.parseColor(surface)
@@ -58,18 +62,30 @@ class Palette(
     val warn = Color.parseColor(warn)
     val bad = Color.parseColor(bad)
     val focus = Color.parseColor(focus)
+    private val hues = hues.map(Color::parseColor)
+
+    fun ink(h: Hue) = hues[h.ordinal * 2]
+    fun back(h: Hue) = hues[h.ordinal * 2 + 1]
 
     companion object {
         val ALL by lazy {
             listOf(
-                Palette("light", "Chiaro", false, "#eceff3", "#ffffff", "#f3f5f8", "#d9dee6", "#d3d9e2", "#7b8696", "#1a2130", "#525e70",
-                    "#a3341f", "#b23a22", "#ffffff", "#fbe6e0", "#1d7040", "#8a5300", "#b3261e", "#1c5fd1"),
-                Palette("medium", "Intermedio", true, "#3a404b", "#454c58", "#525a68", "#2f343d", "#5d6675", "#a9b2c1", "#f5f6f8", "#d8dde5",
-                    "#ffcdba", "#ffb39a", "#33150c", "#665552", "#a5e3ba", "#ffd890", "#ffc2bb", "#a9ccff"),
-                Palette("dark", "Scuro", true, "#13151a", "#1c1f26", "#282c35", "#0d0f13", "#323742", "#727c8e", "#eceef2", "#a5aebd",
-                    "#ff9d82", "#ff8a6b", "#2c0f07", "#40261f", "#74d397", "#f2bf62", "#ff938a", "#7db4ff"),
+                Palette("light", "Chiaro", false, "#ede8df", "#fffdf9", "#f5f1e9", "#dcd6ca", "#ded6c8", "#867b6a", "#241e17", "#5e5447",
+                    "#a3341f", "#b23a22", "#ffffff", "#fae3db", "#1d6b3d", "#855000", "#b3261e", "#1c5fd1",
+                    "#a3341f", "#fae3db", "#1d5a9e", "#dfeaf7", "#1d6b45", "#dcefe3",
+                    "#6b3fa0", "#ece3f7", "#865000", "#f8e8cb", "#2f5d66", "#dcecee"),
+                Palette("medium", "Intermedio", true, "#403c38", "#4b4641", "#59534d", "#34302d", "#655e57", "#b4aa9e", "#f8f5f0", "#ded7cd",
+                    "#ffcdba", "#ffb39a", "#33150c", "#6a5349", "#a5e3ba", "#ffd890", "#ffc2bb", "#a9ccff",
+                    "#ffcdba", "#69503f", "#c3dcff", "#40536d", "#b5ecc8", "#3d5a48",
+                    "#e3d0ff", "#574a6d", "#ffe0a3", "#62532f", "#c2eaf1", "#3c585e"),
+                Palette("dark", "Scuro", true, "#141210", "#1e1b18", "#2b2723", "#0e0c0b", "#38332d", "#857b6f", "#f1ece5", "#b3a99c",
+                    "#ff9d82", "#ff8a6b", "#2c0f07", "#43271f", "#74d397", "#f2bf62", "#ff938a", "#7db4ff",
+                    "#ff9d82", "#43271f", "#8fc1ff", "#1d2f47", "#7fd6a2", "#1c3527",
+                    "#cdaaff", "#33264a", "#f2bf62", "#3d2f16", "#8fd3df", "#1a343a"),
                 Palette("contrast", "Alto contrasto", true, "#000000", "#000000", "#000000", "#000000", "#ffffff", "#ffffff", "#ffffff", "#ffffff",
-                    "#ffff00", "#ffff00", "#000000", "#3d3d00", "#00ff6a", "#ffff00", "#ff9c9c", "#00ffff"),
+                    "#ffff00", "#ffff00", "#000000", "#3d3d00", "#00ff6a", "#ffff00", "#ff9c9c", "#00ffff",
+                    "#ffff00", "#000000", "#ffff00", "#000000", "#ffff00", "#000000",
+                    "#ffff00", "#000000", "#ffff00", "#000000", "#ffff00", "#000000"),
             )
         }
 
@@ -255,13 +271,13 @@ class Ui(val ctx: Activity) {
         setOnCheckedChangeListener { _, v -> change(v) }
     }
 
-    /** Riga con icona, titolo e spiegazione. */
-    fun row(icon: Int, title: String, sub: String = "", tint: Int = p.accent, trailing: View? = null, click: () -> Unit): LinearLayout = hbox().apply {
+    /** Riga con icona, titolo e spiegazione; con [hue] l'icona sta nel quadrato della sua famiglia. */
+    fun row(icon: Int, title: String, sub: String = "", tint: Int = p.accent, trailing: View? = null, hue: Hue? = null, click: () -> Unit): LinearLayout = hbox().apply {
         gravity = Gravity.CENTER_VERTICAL
         background = touch(Color.TRANSPARENT, 14)
         minimumHeight = dp(56)
         setPadding(dp(12), dp(8), dp(12), dp(8))
-        if (icon != 0) addView(icon(icon, tint))
+        if (icon != 0) addView(if (hue == null) icon(icon, tint) else badge(icon, hue))
         val col = vbox().apply {
             addView(text(title, 16f, weight = 500))
             if (sub.isNotEmpty()) addView(text(sub, 13.5f, p.muted))
@@ -304,16 +320,20 @@ class Ui(val ctx: Activity) {
         setOnClickListener { click() }
     }
 
+    /** Il quadrato colorato con l'icona di uno strumento. */
+    fun badge(icon: Int, hue: Hue, size: Int = 42): FrameLayout = FrameLayout(ctx).apply {
+        background = box(p.back(hue), 14, if (p.key == "contrast") p.border else 0)
+        addView(icon(icon, p.ink(hue), 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+    }
+
     /** Riquadro con icona e nome, per le griglie degli strumenti. */
-    fun card(icon: Int, label: String, click: () -> Unit): LinearLayout = vbox().apply {
+    fun card(icon: Int, label: String, hue: Hue, click: () -> Unit): LinearLayout = vbox().apply {
         gravity = Gravity.CENTER_HORIZONTAL
         minimumHeight = dp(100)
         setPadding(dp(6), dp(12), dp(6), dp(10))
         background = touch(p.raised, 18, if (p.key == "contrast") p.border else 0)
-        addView(FrameLayout(ctx).apply {
-            background = box(p.tint, 14)
-            addView(icon(icon, p.accent, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        addView(badge(icon, hue))
         addView(text(label, 13f, weight = 500).apply {
             gravity = Gravity.CENTER
             setLineSpacing(0f, 1f)
@@ -325,9 +345,9 @@ class Ui(val ctx: Activity) {
     }
 
     /** Dispone le viste su righe di uguale altezza; il numero di colonne cala se i caratteri sono grandi. */
-    fun grid(items: List<View>, width: Int, least: Int = 104, most: Int = 6): LinearLayout = vbox().apply {
+    fun grid(items: List<View>, width: Int, least: Int = 104, most: Int = 6, fewest: Int = 2): LinearLayout = vbox().apply {
         val scale = ctx.resources.configuration.fontScale.coerceIn(1f, 1.6f)
-        val columns = (width / (least * scale)).toInt().coerceIn(2, most)
+        val columns = (width / (least * scale)).toInt().coerceIn(fewest, most)
         items.chunked(columns).forEach { l ->
             addView(hbox().apply {
                 for (i in 0 until columns) addView(l.getOrNull(i) ?: View(ctx), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply {

@@ -243,6 +243,7 @@ class ScreensTest {
             }
             check("pulsante", p.onFill, p.fill, 4.5)
             check("scelta", p.accent, p.tint, 4.5)
+            for (h in Hue.entries) check("icona $h", p.ink(h), p.back(h), 4.5)
         }
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
     }
@@ -626,6 +627,32 @@ class ScreensTest {
             assertEquals(7, it.pageCount)
             assertTrue(it.size(6).first > it.size(6).second)
         }
+    }
+
+    /** Ogni strumento della schermata iniziale deve portare a un comando che esiste davvero. */
+    @Test fun dallaSchermataIniziale() {
+        val a = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
+        val search = views(root(a)).filterIsInstance<EditText>().first()
+        search.setText("filigrana")
+        settle()
+        assertTrue(views(root(a)).any { (it as? TextView)?.text?.toString() == "Un solo strumento trovato" })
+        shot(a, "inizio-ricerca")
+        accessible(a)
+        search.setText("zzz")
+        settle()
+        assertTrue(views(root(a)).any { (it as? TextView)?.text?.toString() == "Nessuno strumento con queste parole" })
+        search.setText("")
+        settle()
+        val c = reader()
+        val names = c.get().commands().map { it.name }
+        for (n in listOf("Annota", "Firma in un .p7m", "Dividi il documento", "Numeri di pagina", "Filigrana", "Più pagine per foglio", "Documento Word",
+            "Pagine come immagini", "Copia più leggera", "Confronta con un altro")) assertTrue("Manca il comando $n", n in names)
+        c.pause().stop().destroy()
+        val d = reader(action = "Filigrana")
+        assertTrue(ShadowDialog.getLatestDialog().isShowing)
+        assertTrue(views(root(d.get())).any { (it as? TextView)?.text?.toString() == "Filigrana" })
+        ShadowDialog.getLatestDialog().dismiss()
+        d.pause().stop().destroy()
     }
 
     private fun signatures(name: String) {

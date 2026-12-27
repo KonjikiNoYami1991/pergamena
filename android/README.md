@@ -4,9 +4,9 @@ Lettore ed editor di PDF per telefoni e tablet, da Android 8 in poi. I documenti
 raccolta di dati. L'unico permesso è la rete, usata solo per controllare se un certificato di firma è stato revocato, e solo se lo si chiede.
 
 ![Schermata iniziale, lettore, editor del testo, firma, scansione e strumenti su un telefono](docs/telefono.png)
-![Editor, verifica firme e annotazioni su un tablet, chiaro e scuro](docs/tablet.png)
+![Schermata iniziale, editor e annotazioni su un tablet, chiaro e scuro](docs/tablet.png)
 
-Versione 0.2.0. È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi
+Versione 0.2.1. È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi
 [Che cosa è stato provato](#che-cosa-è-stato-provato).
 
 ## Che cosa fa

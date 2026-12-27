@@ -8,10 +8,14 @@ import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -23,6 +27,7 @@ class HomeActivity : Activity() {
     private val worker = Worker("unione")
     private var waiting: ((List<Uri>) -> Unit)? = null
     private var all = false
+    private var query = ""
     private val joining = ArrayList<Pair<String, File>>()
 
     override fun onCreate(saved: Bundle?) {
@@ -47,22 +52,69 @@ class HomeActivity : Activity() {
         build()
     }
 
+    private class Item(val icon: Int, val name: String, val note: String, val words: String = "", val run: () -> Unit)
+    private class Family(val name: String, val items: List<Item>)
+
     private fun build() {
         ui.reload()
-        val wide = ui.wide
-        val left = ui.vbox().apply {
-            addView(hero())
-            drafts(this)
-            if (!wide) recents(this)
-            tools(this)
+        val side = if (ui.wide) 32 else 16
+        val width = resources.configuration.screenWidthDp - side * 2
+        val body = ui.vbox()
+        val found = ui.text("", 14f, ui.p.muted).apply {
+            setPadding(ui.dp(4), ui.dp(10), 0, 0)
+            visibility = View.GONE
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        val families = families()
+        fun fill() {
+            body.removeAllViews()
+            val words = query.lowercase().split(' ').filter(String::isNotEmpty)
+            found.visibility = if (words.isEmpty()) View.GONE else View.VISIBLE
+            if (words.isEmpty()) {
+                body.addView(hero(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(4), ui.dp(14), ui.dp(4), ui.dp(4)) })
+                body.addView(ui.grid(cards(), width, if (ui.wide) 160 else 140))
+                drafts(body)
+                recents(body, width)
+                families.forEach { family(body, it.name, it.items, width) }
+                return
+            }
+            var n = 0
+            for (f in families) {
+                val l = f.items.filter { i -> words.all { it in "${i.name} ${i.note} ${i.words} ${f.name}".lowercase() } }
+                n += l.size
+                if (l.isNotEmpty()) family(body, f.name, l, width)
+            }
+            found.text = when (n) {
+                0 -> "Nessuno strumento con queste parole"
+                1 -> "Un solo strumento trovato"
+                else -> "$n strumenti trovati"
+            }
+        }
+        val search = ui.field(query, "Cerca uno strumento").apply {
+            setCompoundDrawablesRelative(getDrawable(R.drawable.ic_search)!!.mutate().apply {
+                setTint(ui.p.muted)
+                setBounds(0, 0, ui.dp(20), ui.dp(20))
+            }, null, null, null)
+            compoundDrawablePadding = ui.dp(10)
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable) {
+                    query = s.toString()
+                    fill()
+                }
+            })
+        }
+        fill()
         val page = ui.vbox().apply {
-            setPadding(ui.dp(if (wide) 32 else 16), ui.dp(12), ui.dp(if (wide) 32 else 16), ui.dp(32))
+            // Tiene il fuoco all'avvio, altrimenti la ricerca aprirebbe subito la tastiera.
+            isFocusableInTouchMode = true
+            setPadding(ui.dp(side), ui.dp(12), ui.dp(side), ui.dp(32))
             addView(header())
-            if (wide) addView(ui.hbox().apply {
-                addView(left, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.15f))
-                addView(ui.vbox().apply { recents(this) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(32) })
-            }) else addView(left)
+            addView(search, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(4), 0, ui.dp(4), 0) })
+            addView(found)
+            addView(body)
         }
         val scroll = ScrollView(this).apply {
             setBackgroundColor(ui.p.bg)
@@ -80,54 +132,87 @@ class HomeActivity : Activity() {
             setImageDrawable(getDrawable(R.mipmap.ic_launcher))
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }.lp(ui.dp(40), ui.dp(40)))
-        addView(ui.heading("Pergamena", 24f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(12) })
+        addView(ui.heading("Cosa facciamo oggi?", 22f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(12) })
         addView(ui.iconButton(R.drawable.ic_settings, "Impostazioni") { settings(ui) { build() } })
         addView(ui.iconButton(R.drawable.ic_circle_help, "Informazioni") { about() })
     }
 
-    private fun hero() = ui.vbox(20).apply {
-        background = ui.box(ui.p.surface, 24, ui.p.border)
-        add(ui.heading("Che cosa vuoi leggere?", 21f), ui.text("PDF, documenti firmati .p7m, EPUB, XPS e fumetti CBZ. Restano sul dispositivo.", 15f, ui.p.muted)
-            .apply { setPadding(0, ui.dp(6), 0, ui.dp(16)) })
-        addView(ui.button("Apri un documento", true, R.drawable.ic_folder_open) { open(null) }.apply { minHeight = ui.dp(56) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        val stacked = resources.configuration.fontScale > 1.3f
-        addView((if (stacked) ui.vbox() else ui.hbox()).apply {
-            fun half(icon: Int, label: String, run: () -> Unit) = ui.button(label, icon = icon, click = run).apply { setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8)) }
-            fun size(first: Boolean) = if (stacked) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(if (first) 0 else 10) }
-                else LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply { marginStart = ui.dp(if (first) 0 else 10) }
-            addView(half(R.drawable.ic_camera, "Scansiona") { scan(false) }, size(true))
-            addView(half(R.drawable.ic_images, "Da foto") { scan(true) }, size(false))
-        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(10) })
+    /** La scheda piena: la cosa che si fa più spesso si vede per prima. */
+    private fun hero() = ui.hbox().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        background = ui.touch(ui.p.fill, 16)
+        minimumHeight = ui.dp(88)
+        setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(16))
+        addView(ui.icon(R.drawable.ic_folder_open, ui.p.onFill, 32))
+        addView(ui.vbox().apply {
+            addView(ui.text("Apri un documento", 18f, ui.p.onFill, 700))
+            addView(ui.text("PDF, .p7m firmati, EPUB, XPS e CBZ", 14f, ui.p.onFill))
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(16) })
+        isFocusable = true
+        ui.role(this, Button::class.java.name)
+        setOnClickListener { open(null) }
+    }
+
+    private fun cards(): List<View> {
+        fun t(icon: Int, label: String, hue: Hue, run: () -> Unit) = ui.card(icon, label, hue, run).apply { background = ui.touch(ui.p.surface, 16, ui.p.border) }
+        return listOf(
+            t(R.drawable.ic_camera, "Scansiona un foglio", Hue.READ) { scan(false) },
+            t(R.drawable.ic_file_type, "Converti in Word", Hue.CONVERT) { open("Documento Word") },
+            t(R.drawable.ic_scan_text, "Leggi una scansione", Hue.READ) { open("ocr") },
+            t(R.drawable.ic_merge, "Unisci file", Hue.PAGES) { join() },
+            t(R.drawable.ic_signature, "Firma un documento", Hue.SIGN) { open("sign") },
+            t(R.drawable.ic_images, "Da foto a PDF", Hue.CONVERT) { scan(true) },
+        )
     }
 
     private fun scan(gallery: Boolean) = startActivity(Intent(this, ScanActivity::class.java).putExtra(ScanActivity.GALLERY, gallery))
 
-    private fun tools(box: LinearLayout) {
-        fun t(icon: Int, label: String, run: () -> Unit) = ui.card(icon, label, run).apply { background = ui.touch(ui.p.surface, 18, ui.p.border) }
-        val groups = listOf(
-            "Compila e modifica" to listOf(
-                t(R.drawable.ic_signature, "Compila e firma") { open("sign") }, t(R.drawable.ic_text_cursor_input, "Modifica testo e immagini") { open("edit") },
-                t(R.drawable.ic_scan_text, "Riconosci il testo") { open("ocr") }),
-            "Pagine e lettura" to listOf(
-                t(R.drawable.ic_merge, "Unisci PDF e immagini") { join() }, t(R.drawable.ic_layout_grid, "Organizza le pagine") { open("organize") },
-                t(R.drawable.ic_volume_2, "Lettura facile e voce") { open("read") }),
-            "Proteggi e verifica" to listOf(
-                t(R.drawable.ic_shield_check, "Verifica le firme") { open("signatures") }, t(R.drawable.ic_badge_check, "Firma digitale") { open("sign-digital") },
-                t(R.drawable.ic_lock, "Metti o togli la password") { open("protect") }),
+    private fun families(): List<Family> {
+        fun i(icon: Int, name: String, note: String, words: String = "", action: String = name) = Item(icon, name, note, words) { open(action) }
+        return listOf(
+            Family("Leggi", listOf(
+                i(R.drawable.ic_volume_2, "Lettura facile e voce", "Testo grande, colori riposanti e ascolto", "dislessia ascolta", "read"),
+                i(R.drawable.ic_scan_text, "Riconosci il testo", "OCR in italiano e inglese, senza internet", "tesseract scansione", "ocr"),
+                Item(R.drawable.ic_camera, "Scansiona con la fotocamera", "Trova da sola i bordi del foglio", "scanner foto") { scan(false) })),
+            Family("Annota", listOf(
+                i(R.drawable.ic_highlighter, "Evidenzia, disegna e commenta", "Con il dito o con la penna", "annota note sottolinea", "Annota"))),
+            Family("Compila e firma", listOf(
+                i(R.drawable.ic_signature, "Compila e firma", "Moduli, firma col dito, data e timbri", "spunta", "sign"),
+                i(R.drawable.ic_badge_check, "Firma digitale", "Con il tuo certificato .p12", "pades", "sign-digital"),
+                i(R.drawable.ic_archive, "Firma in un .p7m", "Mette il documento in una busta firmata", "cades"))),
+            Family("Modifica", listOf(
+                i(R.drawable.ic_text_cursor_input, "Modifica testo e immagini", "Riscrivi, sposta e sostituisci nella pagina", "editor correggi", "edit"))),
+            Family("Pagine", listOf(
+                Item(R.drawable.ic_merge, "Unisci PDF e immagini", "Più file in uno solo", "aggiungi insieme") { join() },
+                i(R.drawable.ic_layout_grid, "Organizza le pagine", "Sposta, ruota, elimina ed estrai", "ordina", "organize"),
+                i(R.drawable.ic_scissors, "Dividi il documento", "Un file ogni tot pagine", "separa"),
+                i(R.drawable.ic_hash, "Numeri di pagina", "Con intestazione e piè di pagina", "numera"),
+                i(R.drawable.ic_droplets, "Filigrana", "Una scritta su ogni pagina", "bozza riservato"),
+                i(R.drawable.ic_grid_2x2, "Più pagine per foglio", "Per risparmiare carta, anche a opuscolo", "libretto"))),
+            Family("Converti ed esporta", listOf(
+                i(R.drawable.ic_file_type, "PDF in Word", "Un documento .docx da modificare", "converti docx", "Documento Word"),
+                i(R.drawable.ic_file_image, "PDF in immagini", "Una immagine PNG per pagina", "foto", "Pagine come immagini"),
+                Item(R.drawable.ic_images, "Da immagini a PDF", "Foto e scansioni in un documento", "galleria jpg png") { scan(true) },
+                i(R.drawable.ic_gauge, "Riduci il peso", "Per inviarlo per email o PEC", "comprimi leggero", "Copia più leggera"))),
+            Family("Proteggi e verifica", listOf(
+                i(R.drawable.ic_shield_check, "Verifica le firme", "Chi ha firmato, e se il file è cambiato dopo", "controlla p7m", "signatures"),
+                i(R.drawable.ic_lock, "Metti o togli la password", "Cifra il file con AES a 256 bit", "proteggi", "protect"),
+                i(R.drawable.ic_git_compare, "Confronta versioni", "Mostra che cosa è cambiato", "differenze", "Confronta con un altro"))),
         )
-        val dp = resources.configuration.screenWidthDp
-        val width = if (ui.wide) ((dp - 96) * .53f).toInt() else dp - 32
-        for ((name, items) in groups) {
-            box.addView(ui.section(name))
-            box.addView(ui.grid(items, width, most = 3))
-        }
+    }
+
+    private fun family(box: LinearLayout, name: String, items: List<Item>, width: Int) {
+        box.addView(ui.section(name))
+        box.addView(ui.grid(items.map { i ->
+            ui.row(i.icon, i.name, i.note, hue = hueOf(name), click = i.run).apply { background = ui.touch(ui.p.surface, 14, ui.p.border) }
+        }, width, 300, 3, 1))
     }
 
     private fun drafts(box: LinearLayout) {
         val list = ui.prefs.drafts()
         if (list.isEmpty()) return
         box.addView(ui.section("Modifiche non salvate"))
-        for (d in list) box.addView(ui.row(R.drawable.ic_history, d.name, "Riprendi da dove eri", ui.p.warn,
+        for (d in list) box.addView(ui.row(R.drawable.ic_history, d.name, "Da salvare: tocca per continuare", ui.p.warn,
             ui.iconButton(R.drawable.ic_trash_2, "Butta le modifiche di ${d.name}") {
                 ui.confirm("Buttare le modifiche?", "Le modifiche non salvate di «${d.name}» andranno perse. Il documento originale resta com'è.", "Butta") {
                     ui.prefs.removeDraft(d.file)
@@ -136,14 +221,14 @@ class HomeActivity : Activity() {
             }) {
             startActivity(reader().putExtra(ReaderActivity.DRAFT, d.file).putExtra(ReaderActivity.NAME, d.name).putExtra(ReaderActivity.PAGE, d.page)
                 .apply { if (d.uri.isNotEmpty()) putExtra(ReaderActivity.URI, d.uri) })
-        }.apply { background = ui.touch(ui.p.surface, 18, ui.p.warn) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ui.dp(8) })
+        }.apply { background = ui.touch(ui.p.surface, 18, ui.p.warn) }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(4), 0, ui.dp(4), ui.dp(8)) })
     }
 
-    private fun recents(box: LinearLayout) {
+    private fun recents(box: LinearLayout, width: Int) {
         val list = ui.prefs.recents()
         box.addView(ui.hbox().apply {
             gravity = Gravity.CENTER_VERTICAL
-            addView(ui.section("Recenti"), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(ui.section("Riprendi da dove eri"), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (list.isNotEmpty()) addView(ui.iconButton(R.drawable.ic_eraser, "Svuota l'elenco dei recenti") {
                 ui.confirm("Svuotare l'elenco?", "I documenti non vengono toccati.", "Svuota") {
                     ui.prefs.clearRecents()
@@ -152,17 +237,17 @@ class HomeActivity : Activity() {
             })
         })
         if (list.isEmpty()) return box.addView(ui.text("Qui compariranno i documenti che apri.", 15f, ui.p.muted).apply { setPadding(ui.dp(4), ui.dp(4), 0, 0) })
-        val shown = if (ui.wide || all) list else list.take(4)
-        val card = ui.vbox(4).apply { background = ui.box(ui.p.surface, 20, ui.p.border) }
-        for (r in shown) card.addView(ui.row(0, r.name, "Pagina ${r.page + 1} di ${r.pages}",
-            trailing = ui.iconButton(R.drawable.ic_x, "Togli ${r.name} dall'elenco", ui.p.muted) {
+        val shown = if (all) list else list.take(if (ui.wide) 6 else 4)
+        box.addView(ui.grid(shown.map { r ->
+            ui.row(0, r.name, "Pagina ${r.page + 1} di ${r.pages}", trailing = ui.iconButton(R.drawable.ic_x, "Togli ${r.name} dall'elenco", ui.p.muted) {
                 ui.prefs.removeRecent(r.uri)
                 build()
             }) { startActivity(reader().putExtra(ReaderActivity.URI, r.uri).putExtra(ReaderActivity.NAME, r.name)) }.apply {
-            addView(cover(r), 0, LinearLayout.LayoutParams(ui.dp(42), ui.dp(56)))
-            (getChildAt(1).layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(14)
-        })
-        box.addView(card, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                background = ui.touch(ui.p.surface, 14, ui.p.border)
+                addView(cover(r), 0, LinearLayout.LayoutParams(ui.dp(42), ui.dp(56)))
+                (getChildAt(1).layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(14)
+            }
+        }, width, 300, 3, 1))
         if (shown.size < list.size) box.addView(ui.button("Mostra tutti i ${list.size}") { all = true; build() }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)
             .apply { topMargin = ui.dp(8) })
     }
@@ -211,7 +296,7 @@ class HomeActivity : Activity() {
         if (list.isNotEmpty()) f?.invoke(list)
     }
 
-    private fun open(action: String?) = pick(if (action == null || action == "read" || action == "signatures") Files.DOCUMENTS else arrayOf(Engine.PDF), false) { l ->
+    private fun open(action: String?) = pick(if (action in ANY) Files.DOCUMENTS else arrayOf(Engine.PDF), false) { l ->
         val u = l.first()
         val both = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         // Alcune app di archiviazione danno solo la lettura: basta per ritrovare il file tra i recenti.
@@ -307,5 +392,10 @@ class HomeActivity : Activity() {
             addView(ui.row(R.drawable.ic_file_code, "github.com/KonjikiNoYami1991/pergamena") { openLink(ui, "https://github.com/KonjikiNoYami1991/pergamena") })
         }
         ui.sheet("Informazioni", box)
+    }
+
+    private companion object {
+        /** Gli strumenti che servono anche con i documenti che non sono PDF. */
+        val ANY = setOf(null, "read", "signatures", "Documento Word", "Pagine come immagini")
     }
 }

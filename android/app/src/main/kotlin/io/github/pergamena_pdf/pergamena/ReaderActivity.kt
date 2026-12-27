@@ -228,7 +228,8 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
             "sign" -> work(Job.SIGN)
             "edit" -> work(Job.EDIT)
             "ocr" -> readScans(true)
-            "sign-digital" -> signDigitally()
+            null -> Unit
+            else -> commands().firstOrNull { it.name == action }?.run?.invoke() ?: ui.toast("Questo strumento non si può usare con questo documento")
         }
         action = null
         if (state.signatures > 0 || envelope != null) invalidatePanel()
@@ -440,8 +441,8 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         fun task(j: Job, icon: Int, label: String, name: String) = item(icon, label, name, job == j) { work(if (job == j) Job.READ else j) }
         if (state.editable || state.sizes.isEmpty()) {
             task(Job.ANNOTATE, R.drawable.ic_highlighter, "Annota", "Annota")
-            task(Job.EDIT, R.drawable.ic_text_cursor_input, "Modifica", "Modifica testo e immagini")
             task(Job.SIGN, R.drawable.ic_signature, "Firma", "Compila e firma")
+            task(Job.EDIT, R.drawable.ic_text_cursor_input, "Modifica", "Modifica testo e immagini")
         }
         item(R.drawable.ic_files, "Pagine", "Pagine, indice, note e firme", ui.wide && panel?.visibility == View.VISIBLE) { if (ui.wide) togglePanel() else panel(SidePanel.Tab.PAGES) }
         item(R.drawable.ic_layout_grid, "Strumenti", "Tutti gli strumenti") { toolSheet() }

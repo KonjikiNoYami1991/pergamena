@@ -19,6 +19,16 @@ import java.io.IOException
 
 internal class Command(val group: String, val name: String, val icon: Int, val words: String, val run: () -> Unit)
 
+/** La tinta di ogni gruppo di comandi. */
+internal fun hueOf(group: String) = when (group) {
+    "Annota", "Modifica" -> Hue.EDIT
+    "Compila e firma" -> Hue.SIGN
+    "Pagine" -> Hue.PAGES
+    "Converti ed esporta" -> Hue.CONVERT
+    "Proteggi e verifica" -> Hue.PROTECT
+    else -> Hue.READ
+}
+
 internal fun ReaderActivity.commands(): List<Command> {
     val e = state.editable
     val list = ArrayList<Command>()
@@ -41,13 +51,17 @@ internal fun ReaderActivity.commands(): List<Command> {
         if (trimmed) ui.toast("Tolgo i margini bianchi dallo schermo: il documento non cambia")
     }
     c("Leggi", if (view.twoPages) "Una pagina per riga" else "Due pagine affiancate", R.drawable.ic_columns_2) { twoPages(!view.twoPages) }
+    c("Leggi", "Riconosci il testo", R.drawable.ic_scan_text, e, "ocr scansione tesseract") { readScans() }
     c("Leggi", "Elenco delle note", R.drawable.ic_message_square, words = "annotazioni commenti") { panel(SidePanel.Tab.NOTES) }
 
-    c("Annota, compila e modifica", "Annota", R.drawable.ic_highlighter, e, "evidenzia disegna") { toWork("ANNOTATE") }
-    c("Annota, compila e modifica", "Modifica testo e immagini", R.drawable.ic_text_cursor_input, e, "editor riscrivi") { toWork("EDIT") }
-    c("Annota, compila e modifica", "Compila e firma", R.drawable.ic_signature, e, "modulo timbro data") { toWork("SIGN") }
-    c("Annota, compila e modifica", "Riconosci il testo", R.drawable.ic_scan_text, e, "ocr scansione tesseract") { readScans() }
-    c("Annota, compila e modifica", "Fissa le annotazioni", R.drawable.ic_layers, e, "appiattisci moduli") { flattenAll() }
+    c("Annota", "Annota", R.drawable.ic_highlighter, e, "evidenzia disegna") { toWork("ANNOTATE") }
+    c("Annota", "Fissa le annotazioni", R.drawable.ic_layers, e, "appiattisci moduli") { flattenAll() }
+
+    c("Compila e firma", "Compila e firma", R.drawable.ic_signature, e, "modulo timbro data") { toWork("SIGN") }
+    c("Compila e firma", "Firma digitale", R.drawable.ic_badge_check, e, "certificato p12 pades") { signDigitally() }
+    c("Compila e firma", "Firma in un .p7m", R.drawable.ic_archive, e, "cades busta") { signEnvelope() }
+
+    c("Modifica", "Modifica testo e immagini", R.drawable.ic_text_cursor_input, e, "editor riscrivi") { toWork("EDIT") }
 
     c("Pagine", "Organizza le pagine", R.drawable.ic_layout_grid, e, "sposta ruota elimina estrai") { organize() }
     c("Pagine", "Aggiungi un PDF in fondo", R.drawable.ic_file_plus_2, e, "unisci inserisci") { insertFile(state.sizes.size) }
@@ -62,12 +76,10 @@ internal fun ReaderActivity.commands(): List<Command> {
     c("Converti ed esporta", "Pagine come immagini", R.drawable.ic_images, words = "png foto") { pictures() }
     c("Converti ed esporta", "Salva come PDF", R.drawable.ic_file_output, !e, "converti epub") { export("$stem.pdf", Engine.PDF) { x, f -> x.convert(f, "pdf") } }
     c("Converti ed esporta", "Copia più leggera", R.drawable.ic_minimize_2, e, "comprimi riduci") { lighter() }
-    c("Converti ed esporta", "Confronta con un altro", R.drawable.ic_git_compare, e, "differenze versioni") { compareWith() }
 
     c("Proteggi e verifica", "Verifica le firme", R.drawable.ic_shield_check, words = "digitale") { panel(SidePanel.Tab.SIGNATURES) }
-    c("Proteggi e verifica", "Firma digitale", R.drawable.ic_badge_check, e, "certificato p12 pades") { signDigitally() }
-    c("Proteggi e verifica", "Firma in un .p7m", R.drawable.ic_archive, e, "cades busta") { signEnvelope() }
     c("Proteggi e verifica", if (state.encrypted) "Togli la password" else "Metti una password", if (state.encrypted) R.drawable.ic_lock_open else R.drawable.ic_lock, e, "proteggi cifra") { protect() }
+    c("Proteggi e verifica", "Confronta con un altro", R.drawable.ic_git_compare, e, "differenze versioni") { compareWith() }
     c("Proteggi e verifica", "Oscura le aree segnate", R.drawable.ic_eraser, e, "censura redazione") { confirmRedact() }
 
     c("App", "Impostazioni", R.drawable.ic_settings) { settings(ui) { restyle() } }
@@ -88,7 +100,7 @@ internal fun ReaderActivity.toolSheet() {
         val found = all.filter { c -> words.all { it in "${c.name} ${c.group} ${c.words}".lowercase() } }
         for ((g, l) in found.groupBy { it.group }) {
             rows.addView(ui.section(g))
-            rows.addView(ui.grid(l.map { c -> ui.card(c.icon, c.name) { d.dismiss(); c.run() } }, width - 40))
+            rows.addView(ui.grid(l.map { c -> ui.card(c.icon, c.name, hueOf(g)) { d.dismiss(); c.run() } }, width - 40))
         }
         if (found.isEmpty()) rows.addView(ui.text("Nessuno strumento con queste parole", 15f, ui.p.muted).apply { setPadding(ui.dp(4), ui.dp(20), 0, ui.dp(20)) })
     }
