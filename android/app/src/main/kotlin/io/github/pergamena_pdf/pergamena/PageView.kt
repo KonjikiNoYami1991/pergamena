@@ -30,7 +30,16 @@ import kotlin.math.min
 /** Ciò che serve sapere di una pagina oltre all'immagine. */
 class PageInfo(val paragraphs: List<Paragraph>, val links: List<PageLink>, val notes: List<Note>, val fields: List<Field>)
 
-enum class Tool { READ, HIGHLIGHT, UNDERLINE, STRIKE, INK, TEXT, NOTE, RECT, ELLIPSE, LINE, ARROW, REDACT }
+enum class Tool { READ, HIGHLIGHT, UNDERLINE, STRIKE, INK, ERASER, TEXT, NOTE, RECT, ELLIPSE, LINE, ARROW, REDACT, EDIT, PLACE;
+    /** Agiscono con un tocco: un dito che trascina continua a scorrere le pagine. */
+    val taps get() = this == READ || this == TEXT || this == NOTE || this == EDIT || this == PLACE
+}
+
+/** Il riquadro con le maniglie attorno a ciò che si sposta o si ridimensiona. */
+class Target(val page: Int, val box: Box, val resizable: Boolean, val ratio: Boolean)
+
+/** Un pezzo di contenuto modificabile; [text] è vuoto per le immagini. */
+class Editable(val box: Box, val text: String)
 
 /** Le pagine una sotto l'altra: scorrimento, zoom, selezione, disegno e una descrizione completa per TalkBack. */
 @SuppressLint("ViewConstructor")
@@ -48,7 +57,9 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         fun onShape(page: Int, ax: Float, ay: Float, bx: Float, by: Float)
         fun onInk(page: Int, strokes: List<List<Pair<Float, Float>>>)
         fun onMark(s: Selection)
-        fun onMove(n: Note, dx: Float, dy: Float)
+        fun onFrame(t: Target, to: Box)
+        fun onEdit(page: Int, x: Float, y: Float)
+        fun onErase(page: Int, x: Float, y: Float)
         fun onError(e: Throwable)
     }
 
@@ -60,6 +71,8 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
 
     private var sizes: List<Pair<Float, Float>> = emptyList()
     private var boxes: Array<RectF> = emptyArray()
+    /** La parte di pagina che si vede: tutta, oppure senza i margini vuoti. */
+    private var crops: List<Box>? = null
     private var totalW = 0f
     private var totalH = 0f
     var twoPages = false
@@ -118,6 +131,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
             field = v
             clearSelection()
             note = null
+            target = null
             invalidate()
         }
     var inkColor = 0
@@ -134,6 +148,18 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     private var to = floatArrayOf(0f, 0f)
     var note: Note? = null
         private set
+    var target: Target? = null
+        set(v) {
+            field = v
+            live = null
+            invalidate()
+        }
+    /** Dove si trova ciò che si sta trascinando. */
+    private var live: Box? = null
+    private var grab = -1
+    private var grabAt = floatArrayOf(0f, 0f)
+    private var frames = HashMap<Int, Pair<Int, List<Editable>>>()
+    private val askedFrames = HashMap<Int, Int>()
     private var generation = 0
 
     private val strokes = ArrayList<ArrayList<Pair<Float, Float>>>()
@@ -144,7 +170,6 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     private var ghostVersion = 0
     private var draft: FloatArray? = null
     private var draftPage = -1
-    private var moving: FloatArray? = null
     private var handle = 0
     private var stylus = false
     private var dragBar = false
@@ -157,6 +182,20 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         colors = "original"
     }
 
+    private fun part(p: Int): Box = crops?.getOrNull(p) ?: whole(p)
+
+    private fun whole(p: Int) = Box(0f, 0f, sizes[p].first, sizes[p].second)
+
+    /** Pixel per punto con lo zoom attuale. */
+    private fun factor(p: Int) = boxes[p].width() / part(p).width * zoom
+
+    fun crop(list: List<Box>?) {
+        crops = list?.takeIf { it.size == sizes.size }
+        relayout()
+    }
+
+    val cropped get() = crops != null
+
     fun setDocument(pages: List<Pair<Float, Float>>, version: Int, keepPosition: Boolean) {
         val same = keepPosition && pages == sizes
         val at = page
@@ -168,10 +207,12 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
             shots.evictAll()
             details.clear()
             infos.clear()
+            crops = null
             relayout()
             if (keepPosition) goTo(min(at, pages.size - 1), 0f, false)
         }
         note = null
+        target = null
         clearSelection()
         settle()
         invalidate()
@@ -192,8 +233,9 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         while (i < sizes.size) {
             var row = 0f
             for (c in 0 until columns) {
-                val s = sizes.getOrNull(i + c) ?: break
-                val h = limit * s.second / s.first
+                if (i + c >= sizes.size) break
+                val s = part(i + c)
+                val h = limit * s.height / s.width
                 val x = left + c * (limit + side)
                 out[i + c].set(x, y, x + limit, y + h)
                 row = max(row, h)
@@ -235,8 +277,8 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     fun goTo(p: Int, y: Float = 0f, animate: Boolean = true) {
         if (p !in boxes.indices) return
         val b = boxes[p]
-        val k = b.width() / sizes[p].first
-        val target = ((b.top + y * k) * zoom - gap).coerceIn(0f, max(0f, totalH * zoom - height))
+        val k = factor(p) / zoom
+        val target = ((b.top + max(0f, y - part(p).y0) * k) * zoom - gap).coerceIn(0f, max(0f, totalH * zoom - height))
         scroller.forceFinished(true)
         if (animate && abs(target - sy) < height * 3 && android.animation.ValueAnimator.areAnimatorsEnabled()) {
             scroller.startScroll(sx.toInt(), sy.toInt(), 0, (target - sy).toInt(), 300)
@@ -253,8 +295,8 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         if (p !in boxes.indices) return
         val r = toScreen(p, b)
         if (r.top > ui.dp(24) && r.bottom < height - ui.dp(72) && r.left >= 0 && r.right <= width) return
-        val k = boxes[p].width() / sizes[p].first * zoom
-        sx = (boxes[p].left * zoom + (b.x0 + b.x1) / 2 * k) - width / 2f
+        val k = factor(p)
+        sx = (boxes[p].left * zoom + ((b.x0 + b.x1) / 2 - part(p).x0) * k) - width / 2f
         goTo(p, max(0f, b.y0 - height / 3f / k), false)
     }
 
@@ -270,9 +312,9 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
 
     private fun toScreen(p: Int, b: Box): RectF {
         val r = boxes[p]
-        val k = r.width() / sizes[p].first * zoom
-        val ox = r.left * zoom - sx
-        val oy = r.top * zoom - sy
+        val k = factor(p)
+        val ox = r.left * zoom - sx - part(p).x0 * k
+        val oy = r.top * zoom - sy - part(p).y0 * k
         return RectF(ox + b.x0 * k, oy + b.y0 * k, ox + b.x1 * k, oy + b.y1 * k)
     }
 
@@ -283,9 +325,9 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     }
 
     private fun toPage(p: Int, x: Float, y: Float): FloatArray {
-        val r = boxes[p]
-        val k = sizes[p].first / r.width()
-        return floatArrayOf((((x + sx) / zoom - r.left) * k).coerceIn(0f, sizes[p].first), (((y + sy) / zoom - r.top) * k).coerceIn(0f, sizes[p].second))
+        val r = toScreen(p, whole(p))
+        val k = factor(p)
+        return floatArrayOf(((x - r.left) / k).coerceIn(0f, sizes[p].first), ((y - r.top) / k).coerceIn(0f, sizes[p].second))
     }
 
     private fun visible(): IntRange {
@@ -299,7 +341,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
 
     // ---- disegno delle pagine
 
-    private fun baseWidth(p: Int) = min(boxes[p].width(), 1600f).toInt().coerceAtLeast(1)
+    private fun baseWidth(p: Int) = min(boxes[p].width() * sizes[p].first / part(p).width, 1600f).toInt().coerceAtLeast(1)
 
     private fun ask(p: Int, priority: Int) {
         val w = baseWidth(p)
@@ -346,19 +388,38 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         }
     }
 
+    private fun editable(p: Int): List<Editable>? {
+        if (askedFrames[p] != version) {
+            askedFrames[p] = version
+            val v = version
+            host.worker.run(Worker.INFO, {
+                host.engine?.takeIf { it.editable }?.let { e -> e.pieces(p).map { Editable(it.box, it.text) } + e.pictures(p).map { Editable(it.box, "") } }
+            }) { r ->
+                r.getOrNull()?.let {
+                    if (v == version) {
+                        frames[p] = v to it
+                        tell(event(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED))
+                        invalidate()
+                    }
+                }
+            }
+        }
+        return frames[p]?.second
+    }
+
     fun info(p: Int): PageInfo? = infos[p]?.second
 
     private val sharpen = Runnable {
         for (p in visible()) {
-            val b = boxes[p]
-            val scale = b.width() / sizes[p].first * zoom
-            val whole = RectF(b.left * zoom - sx, b.top * zoom - sy, b.right * zoom - sx, b.bottom * zoom - sy)
-            if (b.width() * zoom <= baseWidth(p) * 1.05f || !whole.intersect(0f, 0f, width.toFloat(), height.toFloat())) {
+            val scale = factor(p)
+            val origin = toScreen(p, whole(p))
+            val whole = toScreen(p, part(p))
+            if (scale * sizes[p].first <= baseWidth(p) * 1.05f || !whole.intersect(0f, 0f, width.toFloat(), height.toFloat())) {
                 details.remove(p)
                 continue
             }
-            val x = (whole.left - (b.left * zoom - sx)).toInt()
-            val y = (whole.top - (b.top * zoom - sy)).toInt()
+            val x = (whole.left - origin.left).toInt()
+            val y = (whole.top - origin.top).toInt()
             val w = whole.width().toInt()
             val h = whole.height().toInt()
             if (w < 1 || h < 1) continue
@@ -406,19 +467,25 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     }
 
     private fun drawPage(c: Canvas, p: Int) {
-        val dst = toScreen(p, Box(0f, 0f, sizes[p].first, sizes[p].second))
+        val dst = toScreen(p, part(p))
         fill.color = if (ui.p.dark) 0x66000000 else 0x1a1a2130
         c.drawRoundRect(dst.left - ui.dp(1), dst.top, dst.right + ui.dp(1), dst.bottom + ui.dp(3), ui.dpf(3f), ui.dpf(3f), fill)
         c.drawRect(dst, white)
+        c.save()
+        c.clipRect(dst)
+        dst.set(toScreen(p, whole(p)))
         shots.get(p)?.let { c.drawBitmap(it.bitmap, null, dst, picture) }
         details[p]?.let { d ->
-            val k = boxes[p].width() / sizes[p].first * zoom / d.scale
+            val k = factor(p) / d.scale
             val x = dst.left + d.x * k
             val y = dst.top + d.y * k
             c.drawBitmap(d.bitmap, null, RectF(x, y, x + d.bitmap.width * k, y + d.bitmap.height * k), picture)
         }
-        c.save()
-        c.clipRect(dst)
+        if (tool == Tool.EDIT) editable(p)?.let { l ->
+            pen.color = ui.p.focus and 0xffffff or 0x88000000.toInt()
+            pen.strokeWidth = ui.dpf(1f)
+            for (x in l) c.drawRoundRect(toScreen(p, x.box).apply { inset(-ui.dpf(2f), -ui.dpf(1f)) }, ui.dpf(3f), ui.dpf(3f), pen)
+        }
         info(p)?.fields?.forEach { f ->
             if (!f.readOnly && f.type != com.artifex.mupdf.fitz.PDFWidget.TYPE_BUTTON) {
                 fill.color = ui.p.focus and 0xffffff or 0x26000000
@@ -435,18 +502,11 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
             fill.color = 0x553f7ee8
             s.boxes.forEach { c.drawRect(toScreen(p, it), fill) }
         }
-        val k = boxes[p].width() / sizes[p].first * zoom
+        val k = factor(p)
         if (ghostPage == p) stroke(c, dst, k, ghosts)
         if (strokePage == p) stroke(c, dst, k, strokes)
         if (draftPage == p) draft?.let { drawDraft(c, dst, k, it) }
-        note?.takeIf { it.page == p }?.let { n ->
-            val m = moving
-            val r = toScreen(p, if (m == null) n.box else n.box.moved(m[0], m[1]))
-            r.inset(-ui.dpf(4f), -ui.dpf(4f))
-            pen.color = ui.p.focus
-            pen.strokeWidth = ui.dpf(2f)
-            c.drawRoundRect(r, ui.dpf(4f), ui.dpf(4f), pen)
-        }
+        target?.takeIf { it.page == p }?.let { drawTarget(c, p, it) }
         c.restore()
         if (selection?.page == p) handles().forEach { (x, y) ->
             fill.color = ui.p.focus
@@ -455,6 +515,30 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
             c.drawCircle(x, y + ui.dp(9), ui.dpf(4f), fill)
         }
     }
+
+    /** Mentre si trascina, l'immagine di ciò che si muove segue il dito. */
+    private fun drawTarget(c: Canvas, p: Int, t: Target) {
+        val now = live ?: t.box
+        val r = toScreen(p, now)
+        if (live != null) shots.get(p)?.let { s ->
+            val k = s.width / sizes[p].first
+            val from = Rect((t.box.x0 * k).toInt(), (t.box.y0 * k).toInt(), (t.box.x1 * k).toInt() + 1, (t.box.y1 * k).toInt() + 1)
+            picture.alpha = 170
+            c.drawBitmap(s.bitmap, from, r, picture)
+            picture.alpha = 255
+        }
+        r.inset(-ui.dpf(4f), -ui.dpf(4f))
+        pen.color = ui.p.focus
+        pen.strokeWidth = ui.dpf(2f)
+        c.drawRoundRect(r, ui.dpf(4f), ui.dpf(4f), pen)
+        if (t.resizable) for ((x, y) in corners(r)) {
+            fill.color = 0xffffffff.toInt()
+            c.drawCircle(x, y, ui.dpf(8f), fill)
+            c.drawCircle(x, y, ui.dpf(8f), pen)
+        }
+    }
+
+    private fun corners(r: RectF) = listOf(r.left to r.top, r.right to r.top, r.right to r.bottom, r.left to r.bottom)
 
     private fun stroke(c: Canvas, dst: RectF, k: Float, list: List<List<Pair<Float, Float>>>) {
         pen.color = inkColor
@@ -468,6 +552,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     }
 
     private fun drawDraft(c: Canvas, dst: RectF, k: Float, d: FloatArray) {
+        if (tool == Tool.ERASER) return
         val ax = dst.left + d[0] * k
         val ay = dst.top + d[1] * k
         val bx = dst.left + d[2] * k
@@ -566,7 +651,16 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         }
 
         override fun onDoubleTap(e: MotionEvent): Boolean {
-            zoomTo(if (zoom > 1.3f) 1f else 2.4f, e.x, e.y)
+            if (!tool.taps) return false
+            val p = pageAt(e.x, e.y)
+            // Su un testo l'ingrandimento porta la colonna a tutta larghezza, come nei lettori più comodi.
+            val column = if (p < 0) null else toPage(p, e.x, e.y).let { q -> info(p)?.paragraphs?.filter { it.box.contains(q[0], q[1], 4f) }?.minByOrNull { it.box.width } }
+            if (zoom > 1.3f) zoomTo(1f, e.x, e.y) else if (column == null) zoomTo(2.4f, e.x, e.y) else {
+                zoomTo(((width - ui.dpf(24f)) / (column.box.width * factor(p)) * zoom).coerceIn(1.4f, 4f), e.x, e.y)
+                val r = toScreen(p, column.box)
+                sx += if (r.width() <= width) r.centerX() - width / 2f else r.left - ui.dpf(12f)
+                clamp()
+            }
             return true
         }
 
@@ -597,7 +691,12 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         clearSelection()
         if (p >= 0) {
             val (px, py) = toPage(p, x, y)
-            val slack = ui.dpf(8f) * sizes[p].first / (boxes[p].width() * zoom)
+            when (tool) {
+                Tool.EDIT -> return host.onEdit(p, px, py)
+                Tool.TEXT, Tool.NOTE, Tool.PLACE -> return host.onPlace(p, px, py)
+                else -> Unit
+            }
+            val slack = ui.dpf(8f) / factor(p)
             val i = info(p)
             i?.fields?.lastOrNull { it.box.contains(px, py, slack / 2) }?.let { return host.onField(it) }
             i?.notes?.lastOrNull { it.box.contains(px, py, slack) }?.let { return pick(it) }
@@ -609,6 +708,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
 
     fun pick(n: Note?) {
         note = n
+        target = n?.takeIf { it.movable }?.let { Target(it.page, it.box, it.resizable, it.type == com.artifex.mupdf.fitz.PDFAnnotation.TYPE_STAMP) }
         host.onNote(n)
         invalidate()
     }
@@ -652,10 +752,11 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
 
     fun selectionBounds(out: Rect) {
         val s = selection
-        val n = note
+        val n = target
         val r = when {
             s != null -> toScreen(s.page, s.boxes.reduce(Box::union))
-            n != null -> toScreen(n.page, n.box)
+            n != null -> toScreen(n.page, live ?: n.box)
+            note != null -> note!!.let { toScreen(it.page, it.box) }
             else -> return
         }
         r.round(out)
@@ -670,16 +771,16 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
             scroller.forceFinished(true)
             handle = 0
             dragBar = barBox()?.let { it.contains(e.x, e.y) && System.currentTimeMillis() < barUntil } == true
-            if (!dragBar) handles().forEachIndexed { i, (x, y) -> if (hypot(e.x - x, e.y - y - ui.dp(9)) < ui.dp(26)) handle = i + 1 }
+            if (!dragBar && !(target != null && grabs(e.x, e.y) >= 0)) handles().forEachIndexed { i, (x, y) -> if (hypot(e.x - x, e.y - y - ui.dp(9)) < ui.dp(26)) handle = i + 1 }
         }
         if (dragBar) return dragBar(e)
         if (handle > 0 && selection != null || handle == 2) return dragHandle(e)
         if (e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) stylus = true
         pinch.onTouchEvent(e)
         // Con la penna in uso il dito serve a scorrere, così il palmo non lascia segni.
-        val draws = tool != Tool.READ && !(stylus && e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER && tool == Tool.INK)
+        val draws = !tool.taps && !(stylus && e.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER && tool == Tool.INK)
         if (draws && useTool(e)) return true
-        if (tool == Tool.READ && note?.movable == true && dragNote(e)) return true
+        if (tool.taps && target != null && dragTarget(e)) return true
         if (!pinch.isInProgress) taps.onTouchEvent(e)
         return true
     }
@@ -720,37 +821,75 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         return true
     }
 
-    private fun dragNote(e: MotionEvent): Boolean {
-        val n = note ?: return false
+    /** Quale maniglia c'è sotto il dito: 0-3 gli angoli, 4 il riquadro intero, -1 niente. */
+    private fun grabs(x: Float, y: Float): Int {
+        val t = target ?: return -1
+        val r = toScreen(t.page, t.box)
+        val at = if (t.resizable) corners(r).withIndex().minByOrNull { (_, c) -> hypot(x - c.first, y - c.second) } else null
+        if (at != null && hypot(x - at.value.first, y - at.value.second) < min(ui.dpf(26f), max(ui.dpf(14f), min(r.width(), r.height()) / 2))) return at.index
+        // Le cose piccole si prendono anche toccando appena fuori.
+        r.inset(-max(ui.dpf(4f), (ui.dpf(48f) - r.width()) / 2), -max(ui.dpf(4f), (ui.dpf(48f) - r.height()) / 2))
+        return if (r.contains(x, y)) 4 else if (at != null && hypot(x - at.value.first, y - at.value.second) < ui.dpf(26f)) at.index else -1
+    }
+
+    private fun dragTarget(e: MotionEvent): Boolean {
+        val t = target ?: return false
+        if (e.pointerCount > 1) {
+            grab = -1
+            live = null
+            invalidate()
+            return false
+        }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                if (pageAt(e.x, e.y) != n.page) return false
-                val q = toPage(n.page, e.x, e.y)
-                if (!n.box.contains(q[0], q[1], 6f)) return false
-                draft = q
-                draftPage = -1
-                moving = floatArrayOf(0f, 0f)
-                return true
+                grab = grabs(e.x, e.y)
+                grabAt = floatArrayOf(e.x, e.y)
+                // Il gesto si passa anche al riconoscitore dei tocchi: se il dito non si muove è un tocco normale.
+                return false
             }
             MotionEvent.ACTION_MOVE -> {
-                val m = moving ?: return false
-                val q = toPage(n.page, e.x, e.y)
-                val s = draft ?: return false
-                m[0] = q[0] - s[0]
-                m[1] = q[1] - s[1]
+                if (grab < 0) return false
+                if (live == null) {
+                    if (hypot(e.x - grabAt[0], e.y - grabAt[1]) < ui.dpf(8f)) return true
+                    val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+                    taps.onTouchEvent(cancel)
+                    cancel.recycle()
+                }
+                val k = factor(t.page)
+                live = drag(t, grab, (e.x - grabAt[0]) / k, (e.y - grabAt[1]) / k)
                 invalidate()
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val m = moving ?: return false
-                moving = null
-                draft = null
-                if (e.actionMasked == MotionEvent.ACTION_UP && hypot(m[0], m[1]) > 3) host.onMove(n, m[0], m[1])
-                invalidate()
+            MotionEvent.ACTION_UP -> {
+                val to = live
+                if (grab < 0 || to == null) return false
+                grab = -1
+                host.onFrame(t, to)
                 return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                grab = -1
+                live = null
+                invalidate()
             }
         }
         return false
+    }
+
+    private fun drag(t: Target, g: Int, dx: Float, dy: Float): Box {
+        val b = t.box
+        val (w, h) = sizes[t.page]
+        if (g == 4) return b.moved(dx.coerceIn(-b.x0, max(-b.x0, w - b.x1)), dy.coerceIn(-b.y0, max(-b.y0, h - b.y1)))
+        val left = g == 0 || g == 3
+        val top = g < 2
+        var nw = max(8f, b.width + if (left) -dx else dx)
+        var nh = max(8f, b.height + if (top) -dy else dy)
+        if (t.ratio) {
+            val f = max(nw / b.width, nh / b.height)
+            nw = b.width * f
+            nh = b.height * f
+        }
+        return Box(if (left) b.x1 - nw else b.x0, if (top) b.y1 - nh else b.y0, if (left) b.x1 else b.x0 + nw, if (top) b.y1 else b.y0 + nh)
     }
 
     private val commit = Runnable { flushInk() }
@@ -824,7 +963,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
                     select(p)
                 }
             }
-            Tool.TEXT, Tool.NOTE -> if (up) host.onPlace(p, d[0], d[1])
+            Tool.ERASER -> host.onErase(p, q[0], q[1])
             else -> if (up && (abs(d[2] - d[0]) > 4 || abs(d[3] - d[1]) > 4)) host.onShape(p, d[0], d[1], d[2], d[3])
         }
         if (up || e.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -871,6 +1010,13 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     private fun items(p: Int): List<Item> {
         val i = info(p) ?: return listOf(Item("Pagina ${p + 1}, caricamento", Box(0f, 0f, sizes[p].first, sizes[p].second), "android.view.View"))
         val out = ArrayList<Item>()
+        if (tool == Tool.EDIT) editable(p)?.let { l ->
+            out += Item("Pagina ${p + 1} di ${sizes.size}, in modifica", Box(0f, 0f, sizes[p].first, min(24f, sizes[p].second)), "heading")
+            l.sortedBy { it.box.y0 }.mapTo(out) {
+                Item(it.text.ifEmpty { "Immagine" }, it.box, "android.widget.Button", "modifica", { host.onEdit(p, (it.box.x0 + it.box.x1) / 2, (it.box.y0 + it.box.y1) / 2) })
+            }
+            return out
+        }
         out += Item("Pagina ${p + 1} di ${sizes.size}" + if (i.paragraphs.isEmpty()) ", senza testo leggibile" else "",
             Box(0f, 0f, sizes[p].first, min(24f, sizes[p].second)), "heading")
         i.paragraphs.mapTo(out) { Item(it.text, it.box, "android.widget.TextView") }

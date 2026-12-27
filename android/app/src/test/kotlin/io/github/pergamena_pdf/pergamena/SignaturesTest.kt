@@ -28,16 +28,16 @@ class SignaturesTest {
             Instant.ofEpochSecond((expected["now"] as Number).toLong()))
         val wrong = ArrayList<String>()
         for ((name, want) in expected["files"] as Map<*, *>) {
-            val f = File(tmp.root, "$name.pdf").apply { writeBytes(res("$name.pdf")) }
-            val got = Engine.open(f).use { verifier.verify(f, it.pdf!!) }
+            val f = File(tmp.root, name.toString()).apply { writeBytes(res(name.toString())) }
+            val got = if (f.extension == "pdf") Engine.open(f).use { verifier.verify(f, it.pdf!!) } else verifier.verify(f.readBytes()).signatures
             fun line(m: Any?) = m.toString()
             val a = (want as List<*>).map { w ->
                 val m = w as Map<*, *>
                 // La revoca non si controlla mai e P7MReader, configurato allo stesso modo, la dà come informativa.
-                line(listOf(m["field"], m["signer"], m["state"], m["indication"], m["sub"], m["value"], (m["checks"] as Map<*, *>).toSortedMap(compareBy { it.toString() })))
+                line(listOf(m["field"], m["kind"], m["signer"], m["state"], m["indication"], m["sub"], m["value"], (m["checks"] as Map<*, *>).toSortedMap(compareBy { it.toString() })))
             }
             val b = got.map { r ->
-                line(listOf(r.field, r.signer, r.state.name.lowercase(), r.indication, r.subIndication, r.qualification,
+                line(listOf(if (f.extension == "pdf") r.field else "", r.kind, r.signer, r.state.name.lowercase(), r.indication, r.subIndication, r.qualification,
                     r.checks.associate { it.code to it.state.name.lowercase() }.toSortedMap()))
             }
             if (a != b) wrong += "$name\n  atteso   $a\n  ottenuto $b\n  ${got.map { it.outcome }}"

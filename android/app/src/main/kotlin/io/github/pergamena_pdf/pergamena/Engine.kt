@@ -5,11 +5,11 @@ import com.artifex.mupdf.fitz.ColorSpace
 import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.DrawDevice
 import com.artifex.mupdf.fitz.Image
-import com.artifex.mupdf.fitz.Link
 import com.artifex.mupdf.fitz.Matrix
 import com.artifex.mupdf.fitz.Outline
 import com.artifex.mupdf.fitz.PDFAnnotation
 import com.artifex.mupdf.fitz.PDFDocument
+import com.artifex.mupdf.fitz.PDFObject
 import com.artifex.mupdf.fitz.PDFPage
 import com.artifex.mupdf.fitz.PDFWidget
 import com.artifex.mupdf.fitz.Page
@@ -20,7 +20,17 @@ import com.artifex.mupdf.fitz.Rect
 import com.artifex.mupdf.fitz.StructuredText
 import java.io.Closeable
 import java.io.File
+import java.io.RandomAccessFile
 import java.util.Locale
+
+/** In coda MuPDF vuole -1: le versioni prima della 1.25 rifiutano il numero di pagine come posizione. */
+internal fun PDFDocument.place(at: Int, page: PDFObject) = insertPage(if (at >= countPages()) -1 else at, page)
+
+/** push(PDFObject) di MuPDF 1.24 libera l'oggetto una volta di troppo e prima o poi l'app cade: put in coda fa lo stesso senza danni. */
+internal fun PDFObject.append(o: PDFObject) = put(size(), o)
+
+/** Anche addObject ha lo stesso difetto, e in più non restituisce il riferimento al nuovo oggetto. */
+internal fun PDFDocument.register(o: PDFObject): PDFObject = createObject().also { it.writeObject(o) }
 
 /** Rettangolo in punti, con l'origine nell'angolo in alto a sinistra della pagina. */
 data class Box(val x0: Float, val y0: Float, val x1: Float, val y1: Float) {
@@ -51,7 +61,7 @@ class Selection(val page: Int, val boxes: List<Box>, val text: String)
 
 class Note(
     val page: Int, val index: Int, val type: Int, val box: Box, val text: String, val color: Int,
-    val movable: Boolean,
+    val movable: Boolean, val resizable: Boolean = false,
 )
 
 class Field(
@@ -70,7 +80,7 @@ class PasswordNeeded(val wrong: Boolean) : Exception()
 /**
  * Un documento aperto con MuPDF. Non è pensata per più thread: tutte le chiamate devono arrivare dallo stesso.
  */
-class Engine private constructor(private val doc: Document, val file: File) : Closeable {
+class Engine private constructor(internal val doc: Document, val file: File) : Closeable {
     val pdf: PDFDocument? = doc as? PDFDocument
     val editable get() = pdf != null
     var pageCount = doc.countPages()
@@ -83,9 +93,9 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
     val dirty get() = version != savedVersion
 
     /** Con dati oscurati o password cambiata il file va riscritto per intero: niente deve restare nelle revisioni. */
-    private var rewrite = false
+    internal var rewrite = false
 
-    private class Loaded(val page: Page) {
+    internal class Loaded(val page: Page) {
         var text: StructuredText? = null
         var annots: List<PDFAnnotation>? = null
         var widgets: List<PDFWidget>? = null
@@ -111,9 +121,9 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         }
     }
 
-    private fun loaded(i: Int): Loaded = pages.getOrPut(i) { Loaded(doc.loadPage(i)) }
+    internal fun loaded(i: Int): Loaded = pages.getOrPut(i) { Loaded(doc.loadPage(i)) }
 
-    private fun forget() {
+    internal fun forget() {
         pages.values.forEach { it.free() }
         pages.clear()
         pageCount = doc.countPages()
@@ -146,11 +156,11 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
 
     fun size(i: Int): Pair<Float, Float> = bounds(i).let { it.x1 - it.x0 to it.y1 - it.y0 }
 
-    private fun bounds(i: Int): Rect = loaded(i).page.bounds
+    internal fun bounds(i: Int): Rect = loaded(i).page.bounds
 
-    private fun Rect.box(o: Rect) = Box(x0 - o.x0, y0 - o.y0, x1 - o.x0, y1 - o.y0)
+    internal fun Rect.box(o: Rect) = Box(x0 - o.x0, y0 - o.y0, x1 - o.x0, y1 - o.y0)
 
-    private fun Quad.box(o: Rect) = toRect().box(o)
+    internal fun Quad.box(o: Rect) = toRect().box(o)
 
     /** Disegna un riquadro della pagina; le coordinate sono pixel alla scala indicata. Restituisce pixel ARGB. */
     fun render(i: Int, scale: Float, x: Int, y: Int, w: Int, h: Int): IntArray {
@@ -182,7 +192,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         }
     }
 
-    private fun text(i: Int): StructuredText = loaded(i).let { l -> l.text ?: l.page.toStructuredText("").also { l.text = it } }
+    internal fun text(i: Int): StructuredText = loaded(i).let { l -> l.text ?: l.page.toStructuredText("").also { l.text = it } }
 
     fun paragraphs(i: Int): List<Paragraph> {
         val o = bounds(i)
@@ -227,10 +237,12 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         val o = bounds(i)
         return loaded(i).page.links.orEmpty().map { l ->
             val uri = l.uri.orEmpty()
-            val (page, y) = if (Link.isExternal(uri)) -1 to 0f else target(uri)
+            val (page, y) = if (external(uri)) -1 to 0f else target(uri)
             PageLink(l.bounds.box(o), uri, page, y)
         }
     }
+
+    private fun external(uri: String) = Regex("^[A-Za-z][A-Za-z0-9+.-]*:").containsMatchIn(uri) && !uri.startsWith("file:")
 
     private fun target(uri: String): Pair<Int, Float> = try {
         val d = doc.resolveLinkDestination(uri)
@@ -244,7 +256,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         fun walk(items: Array<Outline>?, level: Int) {
             for (e in items.orEmpty()) {
                 val uri = e.uri.orEmpty()
-                val (page, y) = if (uri.isEmpty() || Link.isExternal(uri)) -1 to 0f else target(uri)
+                val (page, y) = if (uri.isEmpty() || external(uri)) -1 to 0f else target(uri)
                 out += Entry(e.title?.trim().orEmpty().ifEmpty { "Senza titolo" }, level, page, y, uri)
                 if (level < 12) walk(e.down, level + 1)
             }
@@ -267,7 +279,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
 
     // ---- annotazioni
 
-    private fun annots(i: Int): List<PDFAnnotation> = loaded(i).let { l ->
+    internal fun annots(i: Int): List<PDFAnnotation> = loaded(i).let { l ->
         l.annots ?: (l.page as? PDFPage)?.annotations.orEmpty().toList().also { l.annots = it }
     }
 
@@ -278,7 +290,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
             if (type == PDFAnnotation.TYPE_POPUP || type == PDFAnnotation.TYPE_LINK || a.flags and PDFAnnotation.IS_HIDDEN != 0) {
                 null
             } else {
-                Note(i, n, type, a.bounds.box(o), a.contents.orEmpty(), argb(a), type in MOVABLE)
+                Note(i, n, type, a.bounds.box(o), a.contents.orEmpty(), argb(a), type in MOVABLE, type in RESIZABLE)
             }
         }
     }
@@ -297,11 +309,11 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         }
     }
 
-    private fun rgb(color: Int) =
+    internal fun rgb(color: Int) =
         floatArrayOf((color shr 16 and 255) / 255f, (color shr 8 and 255) / 255f, (color and 255) / 255f)
 
     /** Una modifica annullabile per intero; se fallisce il documento resta com'era. */
-    private fun <T> edit(name: String, page: Int?, block: (PDFDocument) -> T): T {
+    internal fun <T> edit(name: String, page: Int?, block: (PDFDocument) -> T): T {
         val d = pdf ?: throw IllegalStateException("Solo i PDF si possono modificare")
         d.beginOperation(name)
         val out = try {
@@ -316,9 +328,9 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         return out
     }
 
-    private fun pdfPage(i: Int) = loaded(i).page as PDFPage
+    internal fun pdfPage(i: Int) = loaded(i).page as PDFPage
 
-    private fun create(i: Int, type: Int, name: String, block: (PDFAnnotation, Rect) -> Unit) = edit(name, i) {
+    internal fun create(i: Int, type: Int, name: String, block: (PDFAnnotation, Rect) -> Unit) = edit(name, i) {
         val page = pdfPage(i)
         val o = page.bounds
         val a = page.createAnnotation(type)
@@ -419,14 +431,28 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         }
     }
 
-    fun move(n: Note, dx: Float, dy: Float) = change(n, "Sposta") { a ->
+    /** Sposta e ridimensiona: i punti dei disegni si riportano nel nuovo riquadro. */
+    fun place(n: Note, to: Box) = change(n, "Sposta") { a ->
+        val o = pdfPage(n.page).bounds
+        val from = n.box
+        val fx = if (from.width > 1) to.width / from.width else 1f
+        val fy = if (from.height > 1) to.height / from.height else 1f
+        fun at(p: Point) = Point(o.x0 + to.x0 + (p.x - o.x0 - from.x0) * fx, o.y0 + to.y0 + (p.y - o.y0 - from.y0) * fy)
         when (a.type) {
-            PDFAnnotation.TYPE_INK -> a.inkList = a.inkList.map { s ->
-                s.map { Point(it.x + dx, it.y + dy) }.toTypedArray()
-            }.toTypedArray()
-            PDFAnnotation.TYPE_LINE -> a.line.let { (p, q) -> a.setLine(Point(p.x + dx, p.y + dy), Point(q.x + dx, q.y + dy)) }
-            else -> a.rect = a.rect.let { Rect(it.x0 + dx, it.y0 + dy, it.x1 + dx, it.y1 + dy) }
+            PDFAnnotation.TYPE_INK -> a.inkList = a.inkList.map { s -> s.map(::at).toTypedArray() }.toTypedArray()
+            PDFAnnotation.TYPE_LINE -> a.line.let { (p, q) -> a.setLine(at(p), at(q)) }
+            PDFAnnotation.TYPE_STAMP -> frame(a, pdfPage(n.page), Rect(to.x0 + o.x0, to.y0 + o.y0, to.x1 + o.x0, to.y1 + o.y0))
+            else -> a.rect = a.rect.let { r -> at(Point(r.x0, r.y0)).let { p -> at(Point(r.x1, r.y1)).let { q -> Rect(p.x, p.y, q.x, q.y) } } }
         }
+    }
+
+    /** I timbri tengono il loro disegno: si cambia solo il riquadro, senza che MuPDF lo rifaccia da capo. */
+    internal fun frame(a: PDFAnnotation, page: PDFPage, r: Rect) {
+        val m = page.transform.invert()
+        val q = r.transform(m)
+        val list = pdf!!.newArray()
+        for (v in floatArrayOf(minOf(q.x0, q.x1), minOf(q.y0, q.y1), maxOf(q.x0, q.x1), maxOf(q.y0, q.y1))) list.push(v)
+        a.`object`.put("Rect", list)
     }
 
     fun delete(n: Note) = edit("Elimina annotazione", n.page) {
@@ -512,10 +538,10 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
     }
 
     fun duplicate(list: Collection<Int>) = edit("Duplica pagine", null) { d ->
-        for (i in list.sortedDescending()) d.insertPage(i + 1, d.addObject(copyPage(d, d.findPage(i))))
+        for (i in list.sortedDescending()) d.place(i + 1, d.register(copyPage(d, d.findPage(i))))
     }
 
-    private fun copyPage(d: PDFDocument, src: com.artifex.mupdf.fitz.PDFObject) = d.newDictionary().also { out ->
+    internal fun copyPage(d: PDFDocument, src: com.artifex.mupdf.fitz.PDFObject) = d.newDictionary().also { out ->
         out.put("Type", d.newName("Page"))
         for (k in listOf("Resources", "MediaBox", "CropBox", "Rotate")) {
             src.getInheritable(k)?.takeIf { !it.isNull }?.let { out.put(k, it) }
@@ -525,7 +551,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
 
     fun insertBlank(at: Int) {
         val (w, h) = size((at - 1).coerceIn(0, pageCount - 1))
-        edit("Pagina vuota", null) { d -> d.insertPage(at, d.addPage(Rect(0f, 0f, w, h), 0, d.newDictionary(), "")) }
+        edit("Pagina vuota", null) { d -> d.place(at, d.addPage(Rect(0f, 0f, w, h), 0, d.newDictionary(), "")) }
     }
 
     /** Inserisce un PDF o un'immagine prima della pagina [at]; restituisce quante pagine sono state aggiunte. */
@@ -580,16 +606,63 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         }
         if (!rewrite && !d.isRedacted && d.canBeSavedIncrementally()) {
             file.copyTo(out, overwrite = true)
-            if (d.hasUnsavedChanges()) d.save(out.path, "incremental")
+            if (d.hasUnsavedChanges()) {
+                d.save(out.path, "incremental")
+                chain(out)
+            }
         } else {
-            d.save(out.path, CLEAN)
+            compact(d, out, CLEAN)
         }
         verify(out, password)
     }
 
+    /**
+     * Dopo il primo salvataggio MuPDF 1.24 indica come tabella precedente quella del file che ha scritto lui, ma le modifiche si
+     * aggiungono sempre all'originale: il secondo file risulterebbe illeggibile. Qui si rimette l'indirizzo giusto.
+     */
+    private fun chain(out: File) {
+        val at = file.length()
+        val start = RandomAccessFile(file, "r").use { f ->
+            val b = ByteArray(minOf(2048, at).toInt())
+            f.seek(at - b.size)
+            f.readFully(b)
+            Regex("startxref\\s+(\\d+)").findAll(String(b, Charsets.ISO_8859_1)).lastOrNull()?.groupValues?.get(1) ?: return
+        }
+        RandomAccessFile(out, "rw").use { f ->
+            val b = ByteArray((f.length() - at).toInt())
+            f.seek(at)
+            f.readFully(b)
+            val m = Regex("/Prev (\\d+)").findAll(String(b, Charsets.ISO_8859_1)).lastOrNull()?.groups?.get(1) ?: return
+            if (m.value == start) return
+            f.seek(at + m.range.first)
+            f.write(start.toByteArray())
+            f.write(b, m.range.last + 1, b.size - m.range.last - 1)
+            f.setLength(f.filePointer)
+        }
+    }
+
+    /**
+     * Riscrive il file da capo passando da una copia: la pulizia rinumera gli oggetti, e farla sul documento aperto
+     * lascerebbe la cronologia di annulla e ripeti con riferimenti sbagliati.
+     */
+    private fun compact(d: PDFDocument, out: File, options: String) {
+        val plain = File(out.path + ".intero.pdf")
+        try {
+            d.save(plain.path, "decrypt")
+            val copy = Document.openDocument(plain.path) as PDFDocument
+            try {
+                copy.save(out.path, options)
+            } finally {
+                copy.destroy()
+            }
+        } finally {
+            plain.delete()
+        }
+    }
+
     /** Copia riscritta per intero, più leggera e senza residui delle versioni precedenti. */
     fun saveClean(out: File, password: String? = null) {
-        (pdf ?: throw IllegalStateException("Solo i PDF")).save(out.path, CLEAN)
+        compact(pdf ?: throw IllegalStateException("Solo i PDF"), out, CLEAN)
         verify(out, password)
     }
 
@@ -597,7 +670,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
     fun saveProtected(out: File, user: String, owner: String, allowPrint: Boolean, allowCopy: Boolean, allowEdit: Boolean) {
         val d = pdf ?: throw IllegalStateException("Solo i PDF")
         if (user.isEmpty()) {
-            d.save(out.path, "$CLEAN,decrypt")
+            compact(d, out, "$CLEAN,decrypt")
             verify(out, null)
             return
         }
@@ -607,7 +680,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
         if (!allowPrint) p = p and (4 or 2048).inv()
         if (!allowCopy) p = p and 16.inv()
         if (!allowEdit) p = p and (8 or 32 or 256 or 1024).inv()
-        d.save(out.path, "$CLEAN,encrypt=aes-256,user-password=$user,owner-password=$owner,permissions=$p")
+        compact(d, out, "$ENCRYPTED,encrypt=aes-256,user-password=$user,owner-password=$owner,permissions=$p")
         verify(out, user)
     }
 
@@ -635,11 +708,17 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
 
     companion object {
         const val PDF = "application/pdf"
-        private const val CLEAN = "garbage=3,compress,compress-fonts,objstms"
+        internal const val CLEAN = "garbage=3,compress,compress-fonts,objstms"
+
+        /** Senza i flussi di oggetti: MuPDF 1.24 cifra male i file che li usano. */
+        private const val ENCRYPTED = "garbage=3,compress,compress-fonts"
         private val MOVABLE = setOf(
             PDFAnnotation.TYPE_TEXT, PDFAnnotation.TYPE_FREE_TEXT, PDFAnnotation.TYPE_SQUARE, PDFAnnotation.TYPE_CIRCLE,
             PDFAnnotation.TYPE_LINE, PDFAnnotation.TYPE_INK, PDFAnnotation.TYPE_STAMP,
         )
+
+        private val RESIZABLE = setOf(PDFAnnotation.TYPE_FREE_TEXT, PDFAnnotation.TYPE_SQUARE, PDFAnnotation.TYPE_CIRCLE, PDFAnnotation.TYPE_STAMP, PDFAnnotation.TYPE_INK,
+            PDFAnnotation.TYPE_LINE)
 
         fun typeName(type: Int) = when (type) {
             PDFAnnotation.TYPE_TEXT -> "Nota"
@@ -724,7 +803,7 @@ class Engine private constructor(private val doc: Document, val file: File) : Cl
             res.put("XObject", xo)
             val rotate = if (o in 1..8) (o - 1) % 4 * 90 else 0          // gradi in senso antiorario, come li indica MuPDF
             val content = String.format(Locale.ROOT, "q %.3f 0 0 %.3f 0 0 cm /Im0 Do Q", w, h)
-            d.insertPage(d.countPages(), d.addPage(Rect(0f, 0f, w, h), (360 - rotate) % 360, res, Buffer().apply { writeLine(content) }))
+            d.place(d.countPages(), d.addPage(Rect(0f, 0f, w, h), (360 - rotate) % 360, res, Buffer().apply { writeLine(content) }))
         }
     }
 }

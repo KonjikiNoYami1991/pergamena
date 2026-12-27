@@ -17,10 +17,10 @@ os.environ.update(QT_QPA_PLATFORM="offscreen", P7MREADER_LANG="it")
 sys.path.insert(0, sys.argv[1])
 os.chdir(sys.argv[1])
 import P7MReader as P  # noqa: E402
-from asn1crypto import core as ac, keys as ak, x509 as ax  # noqa: E402
+from asn1crypto import cms as ac_cms, core as ac, keys as ak, x509 as ax  # noqa: E402
 from cryptography import x509  # noqa: E402
 from cryptography.hazmat.primitives import hashes, serialization as ser  # noqa: E402
-from cryptography.hazmat.primitives.asymmetric import ec, rsa  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa  # noqa: E402
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID, ObjectIdentifier  # noqa: E402
 from pyhanko.pdf_utils import generic, writer  # noqa: E402
 from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter  # noqa: E402
@@ -220,14 +220,51 @@ CASES = {
         IncrementalPdfFileWriter(io.BytesIO(one)), "sha256")).getvalue(),
     "certificazione": sign(plain, signer(user, sub), certify=True, docmdp_permissions=fields.MDPPerm.NO_CHANGES),
 }
+CASES["marca_ignota_scaduto"] = sign(plain, signer(expired, root), stamper=stamper(issue("TSA inventata", x, tsa=True), x))
 form = sign(with_field(plain), signer(user, sub))
 CASES["modulo_compilato"] = later(form, fill)
 CASES["modulo_certificato"] = later(sign(with_field(plain), signer(user, sub), certify=True, docmdp_permissions=fields.MDPPerm.NO_CHANGES), fill)
+CASES["modulo_ammesso"] = later(sign(with_field(plain), signer(user, sub), certify=True, docmdp_permissions=fields.MDPPerm.FILL_FORMS), fill)
+CASES["certificazione_firmata"] = sign(sign(plain, signer(user, sub), certify=True, docmdp_permissions=fields.MDPPerm.FILL_FORMS), signer(qualified, qca), "Firma2")
+CASES["certificazione_marca"] = asyncio.run(signers.PdfTimeStamper(stamper(tsa, root)).async_timestamp_pdf(
+    IncrementalPdfFileWriter(io.BytesIO(CASES["certificazione"])), "sha256")).getvalue()
 CASES["annotazioni_permesse"] = later(sign(plain, signer(user, sub), certify=True, docmdp_permissions=fields.MDPPerm.ANNOTATE), add_note)
 CASES["annotazioni_permesse_testo"] = later(sign(plain, signer(user, sub), certify=True, docmdp_permissions=fields.MDPPerm.ANNOTATE), rewrite_text)
 CASES["carattere_cambiato"] = later(one, change_font)
 CASES["pagina_aggiunta"] = later(one, add_page)
 CASES["certificazione_nota"] = later(CASES["certificazione"], add_note)
+
+
+
+def envelope(data, who, detached=False, tst=None):
+    return asyncio.run(who.async_sign_general_data(data, "sha256", detached=detached, timestamper=tst)).dump()
+
+
+def counter(data, who, key):
+    """Aggiunge una controfirma alla prima firma della busta. Per RFC 5652 non contiene l'attributo content-type."""
+    ci = ac_cms.ContentInfo.load(data)
+    si = ci["content"]["signer_infos"][0]
+    inner = ac_cms.ContentInfo.load(envelope(si["signature"].native, who, True))["content"]["signer_infos"][0]
+    inner["signed_attrs"] = [a for a in inner["signed_attrs"] if a["type"].native != "content_type"]
+    signed = b"\x31" + inner["signed_attrs"].dump(force=True)[1:]
+    inner["signature"] = key.sign(signed, padding.PKCS1v15(), hashes.SHA256())
+    si["unsigned_attrs"] = [{"type": "1.2.840.113549.1.9.6", "values": [inner]}]
+    known = {c.dump() for c in ci["content"]["certificates"]}
+    for c in [who.signing_cert, *who.cert_registry]:
+        if c.dump() not in known:
+            ci["content"]["certificates"].append(ac_cms.CertificateChoices("certificate", c))
+    return ci.dump(force=True)
+
+
+ENVELOPES = {
+    "busta": envelope(plain, signer(qualified, qca)),
+    "busta_doppia": envelope(envelope(plain, signer(user, sub)), signer(qualified, qca)),
+    "busta_base64": base64.encodebytes(envelope(plain, signer(user, sub))),
+    "busta_marcata": envelope(plain, signer(user, sub), tst=stamper(tsa, root)),
+    "busta_alterata": envelope(b"Paga 100 euro", signer(user, sub)).replace(b"Paga 100", b"Paga 900"),
+    "busta_staccata": envelope(plain, signer(user, sub), True),
+    "busta_controfirmata": counter(envelope(plain, signer(user, sub)), signer(qualified, qca), qualified[1]),
+}
 
 P.IMP.d["revoca"] = False
 A = P.ARCHIVIO
@@ -239,17 +276,17 @@ A.ricarica()
 OUT.mkdir(parents=True, exist_ok=True)
 expected = {"now": int(NOW.timestamp()) + 60, "files": {}}
 names = P._per_nome()
-for name, data in CASES.items():
+for name, data in {**{f"{k}.pdf": v for k, v in CASES.items()}, **{f"{k}.p7m": v for k, v in ENVELOPES.items()}}.items():
     if data is None:
         raise SystemExit(f"caso {name} non costruito")
-    path = OUT / f"{name}.pdf"
+    path = OUT / name
     path.write_bytes(data)
     res = P.RisultatoDoc(percorso=str(path))
-    asyncio.run(P.analizza_pdf(res))
+    asyncio.run(P.analizza_pdf(res) if name.endswith(".pdf") else P.analizza_p7m(res))
     if res.errore:
         raise SystemExit(f"{name}: {res.errore}")
     expected["files"][name] = [{
-        "field": f.campo, "signer": f.firmatario, "state": f.stato, "indication": f.indicazione, "sub": f.sotto_indicazione,
+        "field": f.campo, "kind": f.tipo, "level": f.livello, "signer": f.firmatario, "state": f.stato, "indication": f.indicazione, "sub": f.sotto_indicazione,
         "checks": {(c.codice or names.get(c.nome, c.nome)): c.stato for c in f.controlli},
         "value": next((c.valore for c in f.controlli if c.codice == "qualificazione"), ""), "outcome": f.esito} for f in res.firme]
     print(name, [(f["state"], f["sub"], f["value"], f["outcome"][:90]) for f in expected["files"][name]])

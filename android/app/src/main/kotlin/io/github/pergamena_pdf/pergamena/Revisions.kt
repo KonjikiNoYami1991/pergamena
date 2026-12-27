@@ -8,12 +8,13 @@ import com.artifex.mupdf.fitz.PDFObject
  * si possono solo aggiungere firme, marche temporali e dati di convalida, o compilare campi che la firma non blocca.
  * È lo stesso criterio di pyHanko, usato da P7MReader e dalla versione per computer.
  */
-class Revisions(private val old: PDFDocument, private val new: PDFDocument, private val signature: PDFObject) {
-    enum class Result { SAME, ALLOWED, CHANGED }
+class Revisions(private val old: PDFDocument, private val new: PDFDocument, private val signature: PDFObject, private val permission: Int?) {
+    /** In ordine di peso, come i livelli di pyHanko; [FORBIDDEN]: modifiche lecite in sé, ma vietate dal firmatario (DocMDP). */
+    enum class Result { SAME, VALIDATION, FORMS, FORBIDDEN, CHANGED }
 
     private class Changed : Exception()
 
-    private var added = false
+    private var level = Result.SAME
     private val seen = HashSet<Long>()
 
     /** Pagine, annotazioni e campi si confrontano a parte: altrove basta che il rimando sia lo stesso. */
@@ -32,10 +33,11 @@ class Revisions(private val old: PDFDocument, private val new: PDFDocument, priv
         for (k in keys(a) + keys(b)) when (k) {
             "Pages" -> pages()
             "AcroForm" -> form(a.get(k), b.get(k))
-            "DSS", "Extensions", "Version", "Metadata" -> if (!equal(a.get(k), b.get(k))) added = true
+            "DSS", "Extensions", "Version", "Metadata" -> if (!equal(a.get(k), b.get(k))) raise(Result.VALIDATION)
             else -> same(a.get(k), b.get(k))
         }
-        if (added) Result.ALLOWED else Result.SAME
+        // P=1 ammette solo i dati di convalida, P=2 e P=3 anche i moduli.
+        if (permission == 1 && level == Result.FORMS) Result.FORBIDDEN else level
     } catch (_: Changed) {
         Result.CHANGED
     }
@@ -47,6 +49,10 @@ class Revisions(private val old: PDFDocument, private val new: PDFDocument, priv
             val params = ref.get("TransformParams") ?: continue
             locks += name(params.get("Action")) to items(params.get("Fields")).map { it.asString() }.toSet()
         }
+    }
+
+    private fun raise(to: Result) {
+        if (to > level) level = to
     }
 
     private fun name(o: PDFObject?) = if (o != null && o.isName) o.asName() else ""
@@ -121,7 +127,7 @@ class Revisions(private val old: PDFDocument, private val new: PDFDocument, priv
         }
         for (y in left) {
             if (!widget(y) || !isSignature(y)) fail()
-            added = true
+            created(y)
         }
     }
 
@@ -151,7 +157,32 @@ class Revisions(private val old: PDFDocument, private val new: PDFDocument, priv
             if (at < 0) fail()
             field(x, left.removeAt(at))
         }
-        for (y in left) if (isSignature(y)) added = true else fail()
+        for (y in left) if (isSignature(y)) created(y) else fail()
+    }
+
+    private fun visible(o: PDFObject): Boolean {
+        val r = items(o.getInheritable("Rect"))
+        return r.size == 4 && r[0].asFloat() != r[2].asFloat() && r[1].asFloat() != r[3].asFloat()
+    }
+
+    /** Un campo firma nuovo: se si vede non è ammesso dopo una certificazione né dove i campi sono bloccati. */
+    private fun created(y: PDFObject) {
+        val seen = visible(y) || items(y.get("Kids")).any(::visible)
+        if (seen && (permission != null || locked(fullName(y)))) fail()
+        raise(if (seen) Result.FORMS else Result.VALIDATION)
+        signed(y)
+    }
+
+    /** Una marca temporale invisibile è un dato di convalida, una firma è compilazione di un campo. */
+    private fun signed(y: PDFObject) {
+        val v = y.getInheritable("V")
+        if (missing(v)) return
+        if (name(v!!.get("Type")) == "DocTimeStamp" && !visible(y)) {
+            raise(Result.VALIDATION)
+        } else {
+            if (locked(fullName(y))) fail()
+            raise(Result.FORMS)
+        }
     }
 
     private fun fullName(o: PDFObject): String {
@@ -183,8 +214,14 @@ class Revisions(private val old: PDFDocument, private val new: PDFDocument, priv
             }
             "Parent", "P" -> Unit
             "V", "AP", "AS", "M", "MK" -> if (!equal(x.get(k), y.get(k))) {
-                if (isSignature(x) && !missing(x.get("V")) || locked(fullName(x))) fail()
-                added = true
+                if (isSignature(x)) {
+                    if (!missing(x.get("V"))) fail()
+                    signed(y)
+                    if (k == "AP" && visible(y)) raise(Result.FORMS)
+                } else {
+                    if (locked(fullName(x))) fail()
+                    raise(Result.FORMS)
+                }
             }
             else -> same(x.get(k), y.get(k))
         }

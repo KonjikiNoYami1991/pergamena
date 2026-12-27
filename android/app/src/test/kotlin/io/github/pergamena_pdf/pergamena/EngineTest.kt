@@ -86,7 +86,7 @@ class EngineTest {
     fun sposta_modifica_ed_elimina_annotazioni(): Unit = Engine.open(sample()).use { e ->
         e.shape(0, Shape.RECT, 100f, 100f, 200f, 150f, 0xff00ff00.toInt(), 2f)
         val before = e.notes(0)[0].box
-        e.move(e.notes(0)[0], 30f, 40f)
+        e.place(e.notes(0)[0], e.notes(0)[0].box.moved(30f, 40f))
         assertEquals(before.x0 + 30, e.notes(0)[0].box.x0, 1f)
         e.textBox(0, 60f, 60f, "corto", 0xff000000.toInt(), 12f)
         e.setText(e.notes(0)[1], "un testo molto più lungo di prima, che deve starci")

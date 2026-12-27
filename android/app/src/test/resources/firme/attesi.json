@@ -1,9 +1,11 @@
 {
- "now": 1798293683,
+ "now": 1798410095,
  "files": {
-  "catena": [
+  "catena.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -25,9 +27,11 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "autofirmato": [
+  "autofirmato.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Sola",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -45,9 +49,11 @@
     "outcome": "Catena di fiducia: certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità"
    }
   ],
-  "radice_ignota": [
+  "radice_ignota.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Ignota",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -65,9 +71,11 @@
     "outcome": "Catena di fiducia: catena completa fino a «Radice ignota», radice non presente tra quelle attendibili (si può aggiungere in Impostazioni)"
    }
   ],
-  "emittente_assente": [
+  "emittente_assente.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Orfana",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -85,9 +93,11 @@
     "outcome": "Catena di fiducia: l'emittente «Radice ignota» non è tra le autorità attendibili (Trusted List AgID, archivio di sistema, CA aggiunte)"
    }
   ],
-  "alterato": [
+  "alterato.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "TOTAL-FAILED",
@@ -108,9 +118,11 @@
     "outcome": "Integrità del documento: impronta o firma crittografica non valide: documento alterato o firma corrotta"
    }
   ],
-  "nota_aggiunta": [
+  "nota_aggiunta.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -132,9 +144,11 @@
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
    }
   ],
-  "testo_cambiato": [
+  "testo_cambiato.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -156,9 +170,11 @@
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
    }
   ],
-  "due_firme": [
+  "due_firme.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -181,6 +197,8 @@
    },
    {
     "field": "Firma2",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Qualificata",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -202,9 +220,11 @@
     "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
    }
   ],
-  "qualificata": [
+  "qualificata.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Qualificata",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -226,9 +246,11 @@
     "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
    }
   ],
-  "ca_ritirata": [
+  "ca_ritirata.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Ritirata",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -247,12 +269,14 @@
      "uso_chiave": "ok"
     },
     "value": "AdES",
-    "outcome": "Trusted List AgID: «Prestatore di prova»: al 26/12/2026 il servizio CA/QC risultava ritirato (dal 16/12/2026)"
+    "outcome": "Trusted List AgID: «Prestatore di prova»: al 27/12/2026 il servizio CA/QC risultava ritirato (dal 17/12/2026)"
    }
   ],
-  "non_qualificata": [
+  "non_qualificata.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Avanzata",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -274,9 +298,11 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "scaduto": [
+  "scaduto.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Scaduta",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -292,12 +318,14 @@
      "data": "warn"
     },
     "value": "",
-    "outcome": "Validità del certificato: scaduto il 17/09/2026, nessuna data utile per valutarlo"
+    "outcome": "Validità del certificato: scaduto il 18/09/2026, nessuna data utile per valutarlo"
    }
   ],
-  "marca": [
+  "marca.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -319,9 +347,11 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "marca_qualificata": [
+  "marca_qualificata.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Qualificata",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -343,18 +373,20 @@
     "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
    }
   ],
-  "marca_ignota": [
+  "marca_ignota.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
-    "state": "ok",
+    "state": "warn",
     "indication": "INDETERMINATE",
     "sub": "TRY_LATER",
     "checks": {
      "integrita": "ok",
      "modifiche": "ok",
      "legame": "ok",
-     "marca": "ok",
+     "marca": "warn",
      "validita": "ok",
      "catena": "ok",
      "tl": "none",
@@ -364,12 +396,14 @@
      "uso_chiave": "ok"
     },
     "value": "AdES",
-    "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
+    "outcome": "Marca temporale: certificato TSA non attendibile: catena completa fino a «Radice ignota», radice non presente tra quelle attendibili (si può aggiungere in Impostazioni)"
    }
   ],
-  "ecdsa": [
+  "ecdsa.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Curva",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -391,9 +425,11 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "pss": [
+  "pss.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -415,9 +451,11 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "sha1": [
+  "sha1.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -439,9 +477,11 @@
     "outcome": "Algoritmi: algoritmi oggi considerati deboli: impronta SHA1"
    }
   ],
-  "uso_errato": [
+  "uso_errato.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Cifra",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -463,9 +503,11 @@
     "outcome": "Uso della chiave: il certificato non è abilitato alla firma (usi: key_encipherment)"
    }
   ],
-  "marca_documento": [
+  "marca_documento.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -487,7 +529,9 @@
     "outcome": "Modifiche dopo la firma: Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)"
    },
    {
-    "field": "Timestamp-56947808-34f7-4a13-ba83-877c9ce55ca0",
+    "field": "Timestamp-b284c4cc-431d-465b-bd6a-ef15b5cf01f3",
+    "kind": "Marca temporale del documento",
+    "level": 0,
     "signer": "TSA di prova",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -507,9 +551,11 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "certificazione": [
+  "certificazione.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "ok",
     "indication": "INDETERMINATE",
@@ -531,9 +577,34 @@
     "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
    }
   ],
-  "modulo_compilato": [
+  "marca_ignota_scaduto.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Scaduta",
+    "state": "error",
+    "indication": "INDETERMINATE",
+    "sub": "OUT_OF_BOUNDS_NO_POE",
+    "checks": {
+     "integrita": "ok",
+     "modifiche": "ok",
+     "legame": "ok",
+     "marca": "warn",
+     "validita": "error",
+     "algoritmi": "ok",
+     "uso_chiave": "ok",
+     "data": "warn"
+    },
+    "value": "",
+    "outcome": "Validità del certificato: scaduto il 18/09/2026, nessuna data utile per valutarlo"
+   }
+  ],
+  "modulo_compilato.pdf": [
+   {
+    "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -555,9 +626,37 @@
     "outcome": "Modifiche dopo la firma: Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)"
    }
   ],
-  "modulo_certificato": [
+  "modulo_certificato.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "error",
+    "indication": "INDETERMINATE",
+    "sub": "SIG_CONSTRAINTS_FAILURE",
+    "checks": {
+     "integrita": "ok",
+     "modifiche": "error",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Modifiche dopo la firma: Il documento contiene modifiche che il firmatario non ha ammesso"
+   }
+  ],
+  "modulo_ammesso.pdf": [
+   {
+    "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "warn",
     "indication": "INDETERMINATE",
@@ -579,9 +678,109 @@
     "outcome": "Modifiche dopo la firma: Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)"
    }
   ],
-  "annotazioni_permesse": [
+  "certificazione_firmata.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "error",
+    "indication": "INDETERMINATE",
+    "sub": "SIG_CONSTRAINTS_FAILURE",
+    "checks": {
+     "integrita": "ok",
+     "modifiche": "error",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
+   },
+   {
+    "field": "Firma2",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Qualificata",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "modifiche": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "ok",
+     "qualificazione": "ok",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "QESig",
+    "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
+   }
+  ],
+  "certificazione_marca.pdf": [
+   {
+    "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "warn",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "modifiche": "warn",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Modifiche dopo la firma: Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)"
+   },
+   {
+    "field": "Timestamp-2ef09b5b-96ba-464e-8071-f999f8c42fb9",
+    "kind": "Marca temporale del documento",
+    "level": 0,
+    "signer": "TSA di prova",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "modifiche": "ok",
+     "marca": "ok",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok"
+    },
+    "value": "TST",
+    "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
+   }
+  ],
+  "annotazioni_permesse.pdf": [
+   {
+    "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -603,9 +802,11 @@
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
    }
   ],
-  "annotazioni_permesse_testo": [
+  "annotazioni_permesse_testo.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -627,9 +828,11 @@
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
    }
   ],
-  "carattere_cambiato": [
+  "carattere_cambiato.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -651,9 +854,11 @@
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
    }
   ],
-  "pagina_aggiunta": [
+  "pagina_aggiunta.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -675,9 +880,11 @@
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
    }
   ],
-  "certificazione_nota": [
+  "certificazione_nota.pdf": [
    {
     "field": "Firma1",
+    "kind": "Firma",
+    "level": 0,
     "signer": "Ada Prova",
     "state": "error",
     "indication": "INDETERMINATE",
@@ -697,6 +904,227 @@
     },
     "value": "AdES",
     "outcome": "Modifiche dopo la firma: Il documento risulta MODIFICATO dopo la firma"
+   }
+  ],
+  "busta.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Qualificata",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "ok",
+     "qualificazione": "ok",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "QESig",
+    "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
+   }
+  ],
+  "busta_doppia.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Qualificata",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "ok",
+     "qualificazione": "ok",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "QESig",
+    "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
+   },
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 1,
+    "signer": "Ada Prova",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
+   }
+  ],
+  "busta_base64.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
+   }
+  ],
+  "busta_marcata.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "ok",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
+   }
+  ],
+  "busta_alterata.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "error",
+    "indication": "TOTAL-FAILED",
+    "sub": "HASH_FAILURE",
+    "checks": {
+     "integrita": "error",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Integrità del documento: l'impronta del contenuto non corrisponde: documento alterato dopo la firma"
+   }
+  ],
+  "busta_staccata.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "warn",
+    "indication": "INDETERMINATE",
+    "sub": "SIGNED_DATA_NOT_FOUND",
+    "checks": {
+     "integrita": "warn",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Integrità del documento: firma detached: documento originale non disponibile"
+   }
+  ],
+  "busta_controfirmata.p7m": [
+   {
+    "field": "",
+    "kind": "Firma",
+    "level": 0,
+    "signer": "Ada Prova",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "none",
+     "qualificazione": "none",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "AdES",
+    "outcome": "Firma valida: integrità, certificato e catena di fiducia verificati"
+   },
+   {
+    "field": "",
+    "kind": "Controfirma",
+    "level": 0,
+    "signer": "Ada Qualificata",
+    "state": "ok",
+    "indication": "INDETERMINATE",
+    "sub": "TRY_LATER",
+    "checks": {
+     "integrita": "ok",
+     "legame": "ok",
+     "marca": "none",
+     "validita": "ok",
+     "catena": "ok",
+     "tl": "ok",
+     "qualificazione": "ok",
+     "revoca": "none",
+     "algoritmi": "ok",
+     "uso_chiave": "ok"
+    },
+    "value": "QESig",
+    "outcome": "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
    }
   ]
  }

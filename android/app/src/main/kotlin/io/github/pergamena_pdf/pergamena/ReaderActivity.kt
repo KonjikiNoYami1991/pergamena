@@ -979,7 +979,11 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         edit(false, { it.mark(s, m, c) })
     }
 
-    override fun onMove(n: Note, dx: Float, dy: Float) = edit(false, { it.move(n, dx, dy) })
+    override fun onFrame(t: Target, to: Box) { val n = view.note ?: return; edit(false, { it.place(n, to) }) }
+
+    override fun onEdit(page: Int, x: Float, y: Float) = Unit
+
+    override fun onErase(page: Int, x: Float, y: Float) = Unit
 
     override fun onSelection(s: Selection?) {
         if (s == null) return finishMode()
