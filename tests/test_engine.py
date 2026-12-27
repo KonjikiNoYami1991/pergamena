@@ -128,7 +128,7 @@ def test_pages(sample, tmp_path):
     with pytest.raises(PdfError):
         pdf.delete_pages([0, 1, 2])
     assert pdf.insert_files([sample], pdf.count) == 3 and pdf.count == 6
-    parts = pdf.split(str(tmp_path), 4)
+    parts = pdf.split(str(tmp_path), pdf.parts_every(4))
     assert [PdfDoc.open(p).count for p in parts] == [4, 2]
     merged = PdfDoc.from_bytes(merge_files([sample, parts[1]]), "x")
     assert merged.count == 5 and [t[1] for t in merged.toc()][0] == "campione"

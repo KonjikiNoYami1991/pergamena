@@ -88,7 +88,11 @@ class DocTab(QWidget):
         self.center.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.view = PageView(pdf, settings)
         self.grid = ThumbList(pdf, theme.px(180), grid=True)
-        self.center.addWidget(self.view)
+        self.pair = QSplitter(Qt.Orientation.Horizontal)     # la vista e, se richiesta, una seconda
+        self.pair.setChildrenCollapsible(False)
+        self.pair.addWidget(self.view)
+        self.second: PageView | None = None
+        self.center.addWidget(self.pair)
         self.center.addWidget(self.grid)
         self.splitter.addWidget(self.center)
         self.reader = ReaderPanel(pdf, settings)
@@ -220,8 +224,22 @@ class DocTab(QWidget):
         else:
             self.reader.stop()
 
+    def show_second(self, on: bool) -> None:
+        """Lo stesso documento due volte: la seconda vista serve a guardare, si modifica nella prima."""
+        if on and self.second is None:
+            self.second = PageView(self.pdf, self.settings)
+            self.second.setAccessibleName("Seconda vista del documento")
+            self.second.set_tool("hand")
+            self.second.linkActivated.connect(
+                lambda link: link.get("page", -1) >= 0 and self.second.go_to(link["page"]))
+            self.pair.addWidget(self.second)
+            QTimer.singleShot(0, lambda: self.second.go_to(self.view.page))
+        if self.second:
+            self.second.setVisible(on)
+            self.pair.setSizes([1000, 1000])
+
     def show_grid(self, on: bool) -> None:
-        self.center.setCurrentWidget(self.grid if on else self.view)
+        self.center.setCurrentWidget(self.grid if on else self.pair)
         self.rail.setVisible(not on)
         self.sidebar.setVisible(not on and bool(self.panel))
         if on:
@@ -247,4 +265,5 @@ class DocTab(QWidget):
         self.reader.stop()
         self.search.timer.stop()
         self.view.close_editor(save=False)
+        self.view.set_auto(False)
         self.pdf.close()

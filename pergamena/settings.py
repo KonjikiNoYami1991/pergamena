@@ -14,7 +14,7 @@ DEFAULTS: dict[str, Any] = {
     "reader_font": "Atkinson Hyperlegible Next", "reader_size": 18, "reader_spacing": 160,
     "speech_rate": 0, "speech_lang": "auto", "ocr_langs": "ita+eng", "convert_kind": "docx",
     "annot_color": "#ffd43b", "text_size": 12, "ruler": False, "side_panel": True,
-    "verify_online": True,
+    "verify_online": True, "reopen_session": False, "measure_ratio": "1", "measure_unit": "cm", "tsa_url": "",
 }
 
 
@@ -65,6 +65,7 @@ class Settings(QObject):
     def clear_recents(self) -> None:
         self._q.setValue("recents", "[]")
         self._q.setValue("positions", "{}")
+        self._q.setValue("session", "[]")
         self.changed.emit("recents")
 
     def position(self, path: str) -> int:
@@ -78,6 +79,25 @@ class Settings(QObject):
         while len(data) > 100:
             data.pop(next(iter(data)))
         self._q.setValue("positions", json.dumps(data))
+
+    # --- documenti aperti alla chiusura
+    def session(self) -> list[str]:
+        return [p for p in self._json("session", []) if isinstance(p, str)]
+
+    def set_session(self, paths: list[str]) -> None:
+        self._q.setValue("session", json.dumps(paths))
+
+    # --- firme a mano che l'utente ha chiesto di ricordare
+    def seal(self, what: str) -> dict:
+        data = self._json("seals", {}).get(what)
+        return data if isinstance(data, dict) else {}
+
+    def set_seal(self, what: str, data: dict | None) -> None:
+        seals = self._json("seals", {})
+        seals.pop(what, None)
+        if data:
+            seals[what] = data
+        self._q.setValue("seals", json.dumps(seals))
 
     # --- certificati di CA scelti dall'utente per verificare le firme
     def trusted_certs(self) -> list[str]:

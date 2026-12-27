@@ -312,5 +312,5 @@ theme = Theme()
 
 
 def load_fonts() -> None:
-    for name in ("Inter.ttf", "AtkinsonHyperlegibleNext.ttf"):
+    for name in ("Inter.ttf", "AtkinsonHyperlegibleNext.ttf", "Caveat.ttf", "GreatVibes.ttf"):
         QFontDatabase.addApplicationFont(str(ASSETS / name))

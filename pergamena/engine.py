@@ -15,7 +15,7 @@ import sys
 import tempfile
 import warnings
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import pymupdf
@@ -81,11 +81,14 @@ class AnnotInfo:
     text: str
     author: str
     color: tuple | None
-    stamp: bool = False
+    subject: str = ""
+    date: str = ""
+    state: str = ""                 # Accepted, Rejected, Completed, Cancelled oppure niente
+    replies: list = field(default_factory=list)
 
     @property
     def name(self) -> str:
-        return "Timbro" if self.stamp else ANNOT_NAMES.get(self.kind, self.kind)
+        return {"Stamp": "Timbro", "Firma": "Firma a mano"}.get(self.subject) or ANNOT_NAMES.get(self.kind, self.kind)
 
 
 ANNOT_NAMES = {
@@ -95,8 +98,9 @@ ANNOT_NAMES = {
     "Redact": "Oscuramento da applicare", "PolyLine": "Linea spezzata", "Polygon": "Poligono",
     "FileAttachment": "Allegato", "Caret": "Inserimento",
 }
-MOVABLE = {"FreeText", "Square", "Circle", "Stamp", "Text", "FileAttachment", "Redact"}
-RESIZABLE = {"FreeText", "Square", "Circle", "Stamp", "Redact"}
+DRAWN = {"Ink": "InkList", "Line": "L", "PolyLine": "Vertices", "Polygon": "Vertices"}   # forme fatte di punti
+MOVABLE = {"FreeText", "Square", "Circle", "Stamp", "Text", "FileAttachment", "Redact", *DRAWN}
+RESIZABLE = {"FreeText", "Square", "Circle", "Stamp", "Redact", *DRAWN}
 
 
 BULLET = re.compile(r"\s*(?:[•◦▪‣·*–—-]\s|\(?\w{1,3}[.)]\s)")
@@ -563,19 +567,42 @@ class PdfDoc(QObject):
 
     # ------------------------------------------------------------ annotazioni
     def annots(self, i: int) -> list[AnnotInfo]:
-        out = []
+        out: list[AnnotInfo] = []
+        answers = []
         page = self.doc[i]
         for a in page.annots() or ():
             kind = a.type[1]
             if kind in ("Popup", "Link", "Widget"):
                 continue
             info, colors = a.info, a.colors
-            text = info.get("content", "")
             color = colors.get("stroke") or colors.get("fill")
-            out.append(AnnotInfo(i, a.xref, kind, pymupdf.Rect(a.rect), text,
-                                 info.get("title", ""), tuple(color) if color else None,
-                                 info.get("subject") == "Stamp"))
+            item = AnnotInfo(i, a.xref, kind, pymupdf.Rect(a.rect), info.get("content", ""), info.get("title", ""),
+                             tuple(color) if color else None, info.get("subject", ""),
+                             info.get("modDate") or info.get("creationDate") or "")
+            if a.irt_xref and self.doc.xref_get_key(a.xref, "RT")[1] != "/Group":
+                answers.append((a.irt_xref, item))
+            else:
+                out.append(item)
+        self._thread(out, answers)
         return out
+
+    def _thread(self, out: list[AnnotInfo], answers: list) -> None:
+        """Mette risposte e stati sotto il commento a cui si riferiscono, anche se sono risposte a risposte."""
+        parent = {item.xref: to for to, item in answers}
+        by_xref = {a.xref: a for a in out}
+        for to, item in sorted(answers, key=lambda v: v[1].date):
+            for _ in range(20):
+                if to in by_xref or to not in parent:
+                    break
+                to = parent[to]
+            root = by_xref.get(to)
+            if root is None:
+                out.append(item)
+            elif self.doc.xref_get_key(item.xref, "StateModel")[1] == "Review":
+                state = self.doc.xref_get_key(item.xref, "State")[1]
+                root.state = "" if state == "None" else state
+            elif self.doc.xref_get_key(item.xref, "State")[0] == "null":
+                root.replies.append(item)
 
     def annot_at(self, i: int, p: pymupdf.Point) -> AnnotInfo | None:
         best = None
@@ -686,6 +713,12 @@ class PdfDoc(QObject):
             else:
                 annot.set_colors(stroke=color)
                 annot.update()
+                self._relabel(i, xref)
+
+    def _relabel(self, i: int, xref: int) -> None:
+        from . import marks
+        if marks.is_measure(self, xref):
+            marks.refresh_measure(self, i, xref)
 
     def set_annot_rect(self, i: int, xref: int, rect) -> None:
         with self.edit("Sposta annotazione", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
@@ -693,8 +726,30 @@ class PdfDoc(QObject):
             if annot.type[1] not in MOVABLE:
                 raise PdfError("Questo tipo di annotazione resta legato al testo: "
                                "eliminala e ricreala nel punto giusto.")
+            key = DRAWN.get(annot.type[1])
+            if key:
+                self._place_drawing(_page, annot, key, pymupdf.Rect(rect))
+                self._relabel(i, xref)
+                return
             annot.set_rect(pymupdf.Rect(rect))
-            annot.update()
+            if annot.info.get("subject") != "Firma":        # il suo aspetto è disegnato da noi
+                annot.update()
+
+    def _place_drawing(self, page, annot, key: str, rect: pymupdf.Rect) -> None:
+        """Linee e disegni non hanno un riquadro da spostare: si spostano i loro punti."""
+        to_pdf = ~page.transformation_matrix
+        old, new = (pymupdf.Rect(annot.rect) * to_pdf).normalize(), (rect * to_pdf).normalize()
+        sx = new.width / old.width if old.width > 1 and abs(new.width - old.width) > .01 else 1
+        sy = new.height / old.height if old.height > 1 and abs(new.height - old.height) > .01 else 1
+        n = 0
+
+        def moved(m) -> str:
+            nonlocal n
+            v, n = float(m[0]), n + 1
+            return f"{new.x0 + (v - old.x0) * sx:.3f}" if n % 2 else f"{new.y0 + (v - old.y0) * sy:.3f}"
+        text = re.sub(r"-?\d*\.?\d+", moved, self.doc.xref_get_key(annot.xref, key)[1])
+        self.doc.xref_set_key(annot.xref, key, text)
+        annot.update()
 
     # ------------------------------------------------------------ oscuramento
     def add_redaction(self, i: int, rects: list) -> None:
@@ -808,23 +863,73 @@ class PdfDoc(QObject):
         finally:
             out.close()
 
-    def split(self, folder: str, every: int) -> list[str]:
-        stem = Path(self.title).stem
-        written = []
-        digits = len(str(self.count))
-        for first in range(0, self.count, every):
-            pages = list(range(first, min(first + every, self.count)))
-            name = f"{stem}_{pages[0] + 1:0{digits}d}"
-            if len(pages) > 1:
-                name += f"-{pages[-1] + 1:0{digits}d}"
-            target = Path(folder) / f"{name}.pdf"
-            n = 2
+    def split(self, folder: str, parts: list[tuple[list[int], str]]) -> list[str]:
+        """Un file per ogni parte: pagine e, se c'è, un nome."""
+        stem, digits, written = Path(self.title).stem, len(str(self.count)), []
+        for n, (pages, title) in enumerate(parts):
+            clean = " ".join(re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", title).split())[:80].rstrip(" .")
+            if clean:
+                name = f"{stem}_{n + 1:0{len(str(len(parts)))}d} {clean}"
+            else:
+                name = f"{stem}_{pages[0] + 1:0{digits}d}"
+                if len(pages) > 1:
+                    name += f"-{pages[-1] + 1:0{digits}d}"
+            target, k = Path(folder) / f"{name}.pdf", 2
             while target.exists():
-                target = Path(folder) / f"{name} ({n}).pdf"
-                n += 1
+                target = Path(folder) / f"{name} ({k}).pdf"
+                k += 1
             atomic_write(target, self.extract(pages))
             written.append(str(target))
         return written
+
+    def parts_every(self, every: int) -> list[tuple[list[int], str]]:
+        return [(list(range(a, min(a + every, self.count))), "") for a in range(0, self.count, every)]
+
+    def parts_bookmarks(self) -> list[tuple[list[int], str]]:
+        starts: dict[int, str] = {}
+        for level, title, page in self.toc():
+            if level == 1 and page >= 0:
+                starts.setdefault(page, title)
+        if not starts:
+            raise PdfError("I segnalibri di questo documento non portano a nessuna pagina.")
+        starts.setdefault(0, "Inizio")
+        order = sorted(starts)
+        return [(list(range(a, b)), starts[a]) for a, b in zip(order, [*order[1:], self.count], strict=True)]
+
+    def is_blank(self, i: int) -> bool:
+        """Pagina senza segni: tollera la polvere delle scansioni."""
+        if self.has_text(i):
+            return False
+        pix = self.doc[i].get_pixmap(dpi=36, colorspace=pymupdf.csGRAY)
+        light = sum(v > 200 for v in pix.samples)
+        return light > .997 * len(pix.samples)
+
+    def parts_blank(self) -> list[tuple[list[int], str]]:
+        out: list[list[int]] = [[]]
+        for i in range(self.count):
+            if self.is_blank(i):
+                out.append([])
+            else:
+                out[-1].append(i)
+        parts = [(p, "") for p in out if p]
+        if len(parts) < 2:
+            raise PdfError("Non ci sono pagine vuote che separano i documenti.")
+        return parts
+
+    def parts_size(self, limit: int) -> list[tuple[list[int], str]]:
+        """Il maggior numero di pagine che sta sotto `limit` byte. Una pagina sola troppo pesante resta sola."""
+        parts, first = [], 0
+        while first < self.count:
+            low, high = 1, self.count - first
+            while low < high:
+                middle = (low + high + 1) // 2
+                if len(self.extract(list(range(first, first + middle)))) <= limit:
+                    low = middle
+                else:
+                    high = middle - 1
+            parts.append((list(range(first, first + low)), ""))
+            first += low
+        return parts
 
     def crop(self, pages: list[int], margins: tuple[float, float, float, float]) -> None:
         """Ritaglia i margini (sinistra, alto, destra, basso) in punti, come si vedono."""
@@ -882,14 +987,62 @@ class PdfDoc(QObject):
             toc.insert(pos, [1, title, page + 1])
             self.doc.set_toc(toc)
 
+    @staticmethod
+    def _branch(toc: list, index: int) -> int:
+        """Primo segnalibro dopo `index` e tutti i suoi figli."""
+        end = index + 1
+        while end < len(toc) and toc[end][0] > toc[index][0]:
+            end += 1
+        return end
+
     def delete_bookmark(self, index: int) -> None:
         with self.edit("Elimina segnalibro", None):
             toc = self.doc.get_toc(simple=False)
-            level = toc[index][0]
-            end = index + 1
-            while end < len(toc) and toc[end][0] > level:
-                end += 1
+            del toc[index:self._branch(toc, index)]
+            self.doc.set_toc(toc)
+
+    def edit_bookmark(self, index: int, *, title: str = "", page: int | None = None) -> None:
+        with self.edit("Modifica segnalibro", None, at=page):
+            toc = self.doc.get_toc(simple=False)
+            if title:
+                toc[index][1] = title
+            if page is not None:
+                toc[index] = [*toc[index][:2], page + 1]
+            self.doc.set_toc(toc)
+
+    def move_bookmark(self, index: int, step: int) -> int:
+        """Scambia il segnalibro, figli compresi, col vicino dello stesso livello. Restituisce il nuovo indice."""
+        toc = self.doc.get_toc(simple=False)
+        end, level = self._branch(toc, index), toc[index][0]
+        if step < 0:
+            at = next((k for k in range(index - 1, -1, -1) if toc[k][0] <= level), -1)
+            if at < 0 or toc[at][0] < level:
+                return index
+        else:
+            if end >= len(toc) or toc[end][0] < level:
+                return index
+            at = index + self._branch(toc, end) - end
+        with self.edit("Sposta segnalibro", None):
+            part = toc[index:end]
             del toc[index:end]
+            toc[at:at] = part
+            self.doc.set_toc(toc)
+        return at
+
+    def nest_bookmark(self, index: int, by: int) -> bool:
+        """`by` 1 lo mette sotto il precedente, -1 lo riporta fuori di un livello."""
+        toc = self.doc.get_toc(simple=False)
+        level = toc[index][0]
+        if by > 0 and (index == 0 or toc[index - 1][0] < level) or by < 0 and level == 1:
+            return False
+        with self.edit("Sposta segnalibro", None):
+            for k in range(index, self._branch(toc, index)):
+                toc[k][0] += by
+            self.doc.set_toc(toc)
+        return True
+
+    def replace_bookmarks(self, toc: list) -> None:
+        with self.edit("Crea segnalibri dai titoli", None):
             self.doc.set_toc(toc)
 
     def metadata(self) -> dict:
@@ -987,31 +1140,40 @@ class PdfDoc(QObject):
                 log.info("ricalcolo del modulo non riuscito", exc_info=True)
 
     def add_field(self, i: int, kind: str, rect, name: str, choices: list[str] | None = None) -> None:
-        with self.edit("Aggiungi campo", {i}):
-            page = self.doc[i]
-            used = {w.field_name for k in range(self.count) for w in self.doc[k].widgets()}
-            base, n = name, 2
-            while name in used:
-                name = f"{base}_{n}"
-                n += 1
-            w = pymupdf.Widget()
-            w.field_name = w.field_label = name
-            w.rect = pymupdf.Rect(rect).normalize()
-            w.border_color, w.border_width = (.45, .48, .55), 1
-            w.text_fontsize = 0 if kind != "text" else max(8, min(14, w.rect.height * .6))
-            if kind == "check":
-                w.field_type, w.field_value = pymupdf.PDF_WIDGET_TYPE_CHECKBOX, False
-            elif kind == "combo":
-                w.field_type = pymupdf.PDF_WIDGET_TYPE_COMBOBOX
-                w.choice_values = choices or ["Opzione 1"]
-                w.field_value = w.choice_values[0]
-                w.text_fontsize = max(8, min(14, w.rect.height * .6))
-            else:
-                w.field_type, w.field_value = pymupdf.PDF_WIDGET_TYPE_TEXT, ""
-                if w.rect.height > 40:
-                    w.field_flags = pymupdf.PDF_TX_FIELD_IS_MULTILINE
-                    w.text_fontsize = 11
-            page.add_widget(w)
+        self.add_fields([(i, kind, rect, name)], "Aggiungi campo", choices)
+
+    def add_fields(self, fields: list[tuple], label: str, choices: list[str] | None = None) -> None:
+        """Campi nuovi come (pagina, tipo, riquadro, nome): i nomi doppi ricevono un numero."""
+        used = {w.field_name for k in range(self.count) for w in self.doc[k].widgets()}
+        with self.edit(label, {f[0] for f in fields}):
+            for field_ in fields:
+                self._put_field(*field_, used, choices)
+
+    def _put_field(self, i: int, kind: str, rect, name: str, used: set, choices: list[str] | None) -> None:
+        page = self.doc[i]
+        base, n = name, 2
+        while name in used:
+            name = f"{base}_{n}"
+            n += 1
+        used.add(name)
+        w = pymupdf.Widget()
+        w.field_name = w.field_label = name
+        w.rect = pymupdf.Rect(rect).normalize()
+        w.border_color, w.border_width = (.45, .48, .55), 1
+        w.text_fontsize = 0 if kind != "text" else max(8, min(14, w.rect.height * .6))
+        if kind == "check":
+            w.field_type, w.field_value = pymupdf.PDF_WIDGET_TYPE_CHECKBOX, False
+        elif kind == "combo":
+            w.field_type = pymupdf.PDF_WIDGET_TYPE_COMBOBOX
+            w.choice_values = choices or ["Opzione 1"]
+            w.field_value = w.choice_values[0]
+            w.text_fontsize = max(8, min(14, w.rect.height * .6))
+        else:
+            w.field_type, w.field_value = pymupdf.PDF_WIDGET_TYPE_TEXT, ""
+            if w.rect.height > 40:
+                w.field_flags = pymupdf.PDF_TX_FIELD_IS_MULTILINE
+                w.text_fontsize = 11
+        page.add_widget(w)
 
     def delete_field(self, i: int, xref: int) -> None:
         with self.edit("Elimina campo", {i}):

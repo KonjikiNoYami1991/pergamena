@@ -65,23 +65,23 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.3.0/pergamena_0.3.0_amd64.deb
-sudo apt install ./pergamena_0.3.0_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.4.0/pergamena_0.4.0_amd64.deb
+sudo apt install ./pergamena_0.4.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.3.0/pergamena-0.3.0-1.x86_64.rpm
-sudo dnf install ./pergamena-0.3.0-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.4.0/pergamena-0.4.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.4.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.3.0/pergamena-0.3.0-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.3.0-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.4.0/pergamena-0.4.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.4.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.3.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.4.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Android (telefoni e tablet, da Android 8)
 
@@ -106,18 +106,26 @@ Su Arch voce e PDF/A si aggiungono con:
 
 ## Cosa fa
 
-- **Leggi**: schede, miniature, segnalibri, ricerca anche con errori di battitura, una o due pagine, stampa.
-- **Annota**: evidenzia, sottolinea, barra, note, caselle di testo, timbri, penna, forme.
-- **Modifica**: riscrive righe e paragrafi, sposta, ridimensiona, sostituisce ed elimina immagini.
-- **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, divide, unisce, ritaglia, filigrana, numeri,
-  intestazioni, carta intestata, più pagine per foglio, opuscolo, poster, pagine doppie, cambio formato.
-- **Moduli**: compila con Tab e Spazio, crea campi, rende definitivi i dati.
-- **Proteggi e firma**: oscuramento reale, pulizia dei dati nascosti, AES-256, firma PKCS#12.
+- **Leggi**: schede, miniature, ricerca anche con errori di battitura e in un'intera cartella, una o due pagine, due
+  viste dello stesso documento, avanti e indietro fra i punti visitati, scorrimento automatico, stampa.
+- **Segnalibri**: si rinominano, si riordinano, si annidano o si creano da soli dai titoli.
+- **Annota**: evidenzia testo o aree, note, richiami, timbri, penna, forme, nuvole di revisione, misure in scala.
+  I commenti hanno risposte, stato, filtro e un riepilogo in HTML, CSV o testo.
+- **Compila e firma**: campi con Tab e Spazio, spunte, croci e data dove i campi non ci sono, firma e sigla a mano,
+  firma digitale PKCS#12 con marca temporale. Crea campi, anche riconoscendo da sola righe e caselle.
+- **Modifica**: riscrive i paragrafi andando a capo da sola, con stile, colore, allineamento ed elenchi; trova e
+  sostituisce; sposta, ridimensiona, allinea e cambia le immagini; crea e corregge i collegamenti.
+- **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, unisce, ritaglia, filigrana, numeri, intestazioni,
+  carta intestata, più pagine per foglio, opuscolo, poster, pagine doppie. Divide per pagine, intervalli, segnalibri,
+  pagine vuote o peso.
+- **Converti**: da PDF a Word, ODT, RTF, Excel, HTML, Markdown, testo e immagini rispettando lo stile; da Word, Excel,
+  PowerPoint, immagini, testo e Markdown a PDF; OCR, raddrizzamento, scala di grigi, PDF/A-2b, riduzione del peso.
+  La stessa operazione si può fare su molti file insieme.
+- **Fatture elettroniche**: apre XML e `.p7m` della FatturaPA in forma leggibile, con gli allegati.
+- **Proteggi**: oscuramento reale, pulizia dei dati nascosti, AES-256.
 - **Verifica le firme** di PDF, `.p7m`, `.p7s` e XML con il motore di
   [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader): integrità, catena di fiducia, Trusted List AgID, revoche,
   marche temporali, requisiti eIDAS, rapporto da salvare.
-- **Converti**: OCR, raddrizzamento scansioni, da PDF a Word, Excel, HTML, Markdown, testo e immagini, da Word, Excel
-  e PowerPoint a PDF, scala di grigi, PDF/A-2b, riduzione del peso.
 - **Confronta**: due versioni affiancate con l'elenco delle differenze di testo e grafica.
 
 ![Confronto tra due versioni](docs/confronto.png)
@@ -128,30 +136,36 @@ Su Arch voce e PDF/A si aggiungono con:
 
 Quattro temi con contrasto WCAG AA verificato dai test, interfaccia fino al 200%, colori della pagina a scelta,
 righello di lettura, pannello **Lettura facile** (F7) con testo ingrandibile, lettura ad alta voce (F8) e nomi
-dei controlli esposti agli screen reader.
+dei controlli esposti agli screen reader. Ciò che si trascina si può fare anche con due tocchi, e gli strumenti di
+disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 
 ## Limiti noti
 
 - La modifica del testo lavora su testo orizzontale. Se servono lettere che il carattere incorporato non contiene,
-  usa il più simile installato e lo segnala. Un paragrafo riscritto ha un solo stile. Il testo che segue non scorre.
-- Immagini dentro blocchi composti (Form XObject) non sono modificabili.
-- Firma: niente smart card, chiavette, firma remota o marca temporale.
+  usa il più simile installato e lo segnala. Bordi di tabella e immagini non si spostano con il testo.
+- Firma digitale: niente smart card, chiavette o firma remota. La firma a mano è solo un segno grafico.
 - La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
   Un commento aggiunto dopo la firma lascia intatti i byte firmati ma viene segnalato come modifica.
 - macOS e Windows sono nuovi: vedi «Stato delle prove».
-- Moduli XFA e pulsanti con JavaScript non sono supportati.
+- Moduli XFA e pulsanti con JavaScript non sono supportati. Manca una stampante virtuale.
+- I campi e i segnalibri creati da soli sono dedotti dall'aspetto della pagina: vanno controllati.
+- La copia leggibile di una fattura è una comodità: fa fede l'XML.
 - Un ritaglio nasconde soltanto: per eliminare dati usa l'oscuramento.
-- Word, HTML e Markdown ricostruiscono testo, stili, tabelle con bordi e immagini (Markdown senza immagini):
-  l'impaginazione non è identica.
-  Le grafiche vettoriali non vengono esportate.
+- La conversione ricostruisce testo, stili, colonne, tabelle e immagini. I caratteri non installati vengono sostituiti,
+  i grafici diventano immagini, nelle scansioni grassetto e corsivo possono perdersi. ODT e RTF richiedono LibreOffice.
 - Il raddrizzamento e l'impaginazione creano un documento nuovo, senza collegamenti.
 - L'interfaccia è solo in italiano.
 
 ## Rete
 
-L'unica funzione che usa la rete è la verifica delle firme: scarica la Trusted List da AgID e dalla Commissione europea
-e chiede ai server delle CA se un certificato è revocato (OCSP, CRL) o chi lo ha emesso. Il documento non parte mai.
-Si spegne in Impostazioni; allora vale l'ultima lista scaricata o quella inclusa.
+La rete serve solo a tre cose, e il documento non parte mai:
+
+- la verifica delle firme scarica la Trusted List da AgID e dalla Commissione europea e chiede ai server delle CA se un
+  certificato è revocato (OCSP, CRL) o chi lo ha emesso;
+- la marca temporale, se indichi un servizio, riceve l'impronta della firma;
+- le lingue dell'OCR si scaricano da GitHub quando le chiedi.
+
+La verifica in rete si spegne in Impostazioni; allora vale l'ultima lista scaricata o quella inclusa.
 
 ## Stato delle prove
 

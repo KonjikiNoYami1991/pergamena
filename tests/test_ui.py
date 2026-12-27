@@ -602,3 +602,209 @@ def test_generated_password(win):
     d._generate()
     d.check()
     assert len(d.values()[0]) == 23 and d.values()[0] == d.again.text()
+
+
+# ---------------------------------------------------------------- strumenti nuovi
+def paper(win, pages=3):
+    doc = pymupdf.open()
+    for n in range(pages):
+        doc.new_page(width=600, height=800).insert_text((72, 72), f"Capitolo {n + 1} con parole")
+    tab = win._add_new(doc.tobytes(), "prova.pdf")
+    settle(120)
+    return tab, tab.view, tab.pdf
+
+
+def test_back_and_forward(win):
+    tab, view, _ = paper(win, 9)
+    view.go_to(6)
+    assert win.acts["back"].isEnabled() and not win.acts["forward"].isEnabled()
+    win.acts["back"].trigger()
+    assert view.page == 0
+    win.acts["forward"].trigger()
+    assert view.page == 6
+
+
+def test_two_taps_instead_of_dragging(win):
+    """WCAG 2.5.7: tutto ciò che si trascina si fa anche con due tocchi."""
+    tab, view, pdf = paper(win)
+    vp = view.viewport()
+    win.use_tool("rect")
+    a, b = at(view, 0, 100, 150), at(view, 0, 220, 240)
+    QTest.mouseClick(vp, LEFT, pos=a)
+    QTest.mouseMove(vp, b)
+    QTest.mouseClick(vp, LEFT, pos=b)
+    box, = pdf.annots(0)
+    assert box.kind == "Square" and abs(box.rect.width - 120) < 8
+    win.use_tool("polygon")
+    for x, y in ((300, 150), (400, 150), (400, 250)):
+        QTest.mouseClick(vp, LEFT, pos=at(view, 0, x, y))
+        settle(5)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert [a.kind for a in pdf.annots(0)] == ["Square", "Polygon"]
+    win.use_tool("line")
+    QTest.mouseClick(vp, LEFT, pos=a)
+    QTest.keyClick(view, Qt.Key.Key_Escape)
+    assert not view._drag and len(pdf.annots(0)) == 2
+
+
+def test_draw_with_the_keyboard(win):
+    tab, view, pdf = paper(win)
+    win.use_tool("measure")
+    view.setFocus()
+    QTest.keyClick(view, Qt.Key.Key_Left)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    for _ in range(10):
+        QTest.keyClick(view, Qt.Key.Key_Down)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    a, = pdf.annots(0)
+    assert a.kind == "Line" and a.text.endswith(" cm")
+    win.use_tool("check")
+    QTest.keyClick(view, Qt.Key.Key_Up)
+    QTest.keyClick(view, Qt.Key.Key_Return)
+    assert pdf.annots(0)[-1].kind == "Ink"
+
+
+def test_comments_panel(win, monkeypatch):
+    tab, view, pdf = paper(win)
+    pdf.add_note(0, (100, 100), "controllare", (1, .8, 0), "Ada")
+    pdf.add_note(1, (100, 100), "ok così", (1, .8, 0), "Ugo")
+    monkeypatch.setattr(dialogs.TextDialog, "get", classmethod(lambda cls, *a, **k: "già fatto"))
+    panel = tab.comments
+    win.panel("comments")
+    panel.list.setCurrentRow(0)
+    panel.reply.click()
+    panel.refresh()
+    assert "già fatto" in panel.list.item(0).text()
+    panel.list.setCurrentRow(0)
+    panel.state.click()
+    settle(300)
+    panel.show_.setCurrentIndex(panel.show_.findData("open"))
+    assert panel.list.count() == 1 and "Ugo" in panel.list.item(0).text()
+    panel.show_.setCurrentIndex(0)
+    panel.find.setText("fatto")
+    assert panel.list.count() == 1 and "✓" in panel.list.item(0).text()
+
+
+def test_bookmarks_panel(win):
+    tab, view, pdf = paper(win)
+    for n in range(3):
+        pdf.add_bookmark(f"S{n}", n)
+    win.panel("toc")
+    settle(300)
+    tree = tab.toc.tree
+    tree.setFocus()
+    tree.setCurrentItem(tree.topLevelItem(1))
+    tab.toc.changes[4].trigger()        # dentro il precedente
+    assert [t[0] for t in pdf.toc()] == [1, 2, 1] and tab.toc.index() == 1
+    QTest.keyClick(tree, Qt.Key.Key_Delete)
+    assert [t[1] for t in pdf.toc()] == ["S0", "S2"]
+
+
+def test_seal_dialog_and_placing(win, monkeypatch):
+    tab, view, pdf = paper(win)
+
+    def fill(self):
+        self.text.setText("Anna B.")
+        self.keep.setChecked(True)
+        self.check()
+        return True
+    monkeypatch.setattr(mainwindow.SealDialog, "exec", fill)
+    win.acts["seal"].trigger()
+    assert win.tool == "seal"
+    QTest.mouseClick(view.viewport(), LEFT, pos=at(view, 0, 300, 400))
+    settle()
+    a, = pdf.annots(0)
+    assert a.subject == "Firma" and win.tool == "select" and view.selected.xref == a.xref
+    c = (a.rect.tl + a.rect.br) / 2
+    assert abs(c.x - 300) < 3 and abs(c.y - 400) < 3
+    monkeypatch.setattr(mainwindow.SealDialog, "exec", lambda self: pytest.fail("la firma era ricordata"))
+    win.acts["seal"].trigger()
+    assert win.tool == "seal"
+    win.settings.set_seal("Firma", None)
+
+
+def test_snapshot_link_and_second_view(win, monkeypatch):
+    tab, view, pdf = paper(win)
+    win.use_tool("snapshot")
+    drag(view, at(view, 0, 60, 50), at(view, 0, 260, 90))
+    image = QApplication.clipboard().image()
+    assert image.width() > 600
+    monkeypatch.setattr(dialogs.LinkDialog, "exec", lambda self: self.page.setValue(3) or True)
+    win.use_tool("link")
+    drag(view, at(view, 0, 60, 50), at(view, 0, 260, 90))
+    assert pdf.links(0)[0]["page"] == 2
+    win.use_tool("hand")
+    QTest.mouseClick(view.viewport(), LEFT, pos=at(view, 0, 100, 70))
+    assert view.page == 2
+    win.acts["split_view"].trigger()
+    settle(100)
+    assert tab.second.isVisible() and tab.second.width() > 200
+    tab.second.go_to(0)
+    pdf.add_note(0, (100, 100), "x", (1, .8, 0))
+    win.acts["split_view"].trigger()
+    assert not tab.second.isVisible()
+
+
+def test_open_invoice(win, tmp_path):
+    from tests.test_marks import INVOICE
+    path = tmp_path / "IT01.xml"
+    path.write_text(INVOICE, encoding="utf-8")
+    tab = win.open_path(str(path))
+    assert "Nota di credito" in "".join(c.c for c in tab.pdf.chars(0)) and not tab.envelope
+
+
+def wait(check, seconds=60):
+    for _ in range(seconds * 10):
+        if check():
+            return
+        settle(100)
+    raise AssertionError("tempo scaduto")
+
+
+def test_batch_and_folder_search(win, tmp_path):
+    from pergamena.batch import BatchDialog, FindDialog
+    build_pdf(str(tmp_path / "uno.pdf"))
+    (tmp_path / "rotto.pdf").write_bytes(b"niente")
+    out = tmp_path / "esito"
+    out.mkdir()
+    d = BatchDialog(win, "ita")
+    d.job.setCurrentIndex(d.job.findData("lock"))
+    d.password.setText("segreto")
+    d.add([str(tmp_path / "rotto.pdf"), str(tmp_path / "uno.pdf"), str(tmp_path / "no.txt")])
+    assert d.list.count() == 2
+    d.begin(str(out))
+    wait(lambda: d.ok.text() == "Chiudi")
+    assert d.bad == 1 and "✕ rotto.pdf" in d.list.item(0).text()
+    locked = pymupdf.open(out / "uno.pdf")
+    assert locked.needs_pass and locked.authenticate("segreto")
+    d.close()
+    word = pymupdf.open(tmp_path / "uno.pdf")[0].get_text().split()[0]
+    f = FindDialog(win, str(tmp_path))
+    f.needle.setText(word.upper())
+    f._submit()
+    wait(lambda: f.proc is None)
+    assert f.list.count() >= 1 and "2 file non" in f.state.text()
+    f.close()
+
+
+def test_bookmarks_from_titles(win):
+    doc = pymupdf.open()
+    for n in range(2):
+        page = doc.new_page()
+        page.insert_text((72, 80), f"Parte {n + 1}", fontsize=20, fontname="hebo")
+        for k in range(12):
+            page.insert_text((72, 120 + 14 * k), "Testo normale che riempie la riga del documento di prova.")
+    tab = win._add_new(doc.tobytes(), "t.pdf")
+    win.bookmarks_from_titles()
+    wait(lambda: win.job is None)
+    assert [t[1] for t in tab.pdf.toc()] == ["Parte 1", "Parte 2"]
+
+
+def test_reopen_closed(win, tmp_path):
+    path = tmp_path / "x.pdf"
+    build_pdf(str(path))
+    win.open_path(str(path))
+    win.close_tab(win.tabs.currentIndex())
+    assert not win.all_tabs()
+    win.acts["reopen"].trigger()
+    assert len(win.all_tabs()) == 1

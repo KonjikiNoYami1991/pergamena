@@ -23,10 +23,38 @@ def _allow_direct_encrypt(writer) -> None:
         writer._encrypt = DirectEncrypt(dict(enc))
 
 
+def _stamper(url: str):
+    """Chiede la marca temporale (RFC 3161). Al servizio arriva solo l'impronta, mai il documento."""
+    import asyncio
+    import urllib.request
+
+    from asn1crypto import tsp
+    from pyhanko.sign.timestamps import TimeStamper
+
+    from . import __version__
+
+    class Service(TimeStamper):
+        async def async_request_tsa_response(self, req):
+            def ask() -> bytes:
+                question = urllib.request.Request(url, data=req.dump(), headers={
+                    "Content-Type": "application/timestamp-query", "User-Agent": f"Pergamena/{__version__}"})
+                with urllib.request.urlopen(question, timeout=20) as answer:
+                    return answer.read(1_000_000)
+            try:
+                return tsp.TimeStampResp.load(await asyncio.to_thread(ask))
+            except (OSError, ValueError) as exc:
+                raise PdfError(f"Il servizio di marca temporale non risponde come previsto: {exc}") from exc
+    return Service()
+
+
 def sign_file(pdf_bytes: bytes, out_path: str, p12_path: str, p12_password: str, *,
               reason: str = "", location: str = "", page: int = 0,
-              box: tuple[float, float, float, float] | None = None, pdf_password: str = "") -> str:
-    """Firma i byte indicati e scrive il risultato. `box` è in coordinate PDF."""
+              box: tuple[float, float, float, float] | None = None, pdf_password: str = "", tsa: str = "",
+              picture: str = "", stamper=None) -> str:
+    """Firma i byte indicati e scrive il risultato. `box` è in coordinate PDF.
+
+    `tsa`: indirizzo di un servizio di marca temporale RFC 3161. `picture`: PDF di una pagina, sfondo del
+    riquadro."""
     from pyhanko import stamp
     from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
     from pyhanko.sign import fields, signers
@@ -55,10 +83,19 @@ def sign_file(pdf_bytes: bytes, out_path: str, p12_path: str, p12_password: str,
         spec = fields.SigFieldSpec(name, on_page=page, box=tuple(int(v) for v in box) if box else None)
         style = None
         if box:
-            style = stamp.TextStampStyle(
-                stamp_text="Firmato digitalmente da\n%(signer)s\n%(ts)s",
-                timestamp_format="%d/%m/%Y %H:%M:%S", border_width=1, background_opacity=0)
-        out = signers.PdfSigner(meta, signer=signer, stamp_style=style, new_field_spec=spec).sign_pdf(writer)
+            back = {}
+            if picture:
+                from pyhanko.pdf_utils import content, layout
+                middle = layout.AxisAlignment.ALIGN_MID
+                back = {"background": content.ImportedPdfPage(picture), "background_opacity": .4,
+                        "background_layout": layout.SimpleBoxLayoutRule(x_align=middle, y_align=middle)}
+            style = stamp.TextStampStyle(**{
+                "stamp_text": "Firmato digitalmente da\n%(signer)s\n%(ts)s",
+                "timestamp_format": "%d/%m/%Y %H:%M:%S", "border_width": 1, "background_opacity": 0, **back})
+        if tsa and stamper is None:
+            stamper = _stamper(tsa)
+        out = signers.PdfSigner(meta, signer=signer, timestamper=stamper, stamp_style=style,
+                                new_field_spec=spec).sign_pdf(writer)
         data = out.getbuffer().tobytes() if hasattr(out, "getbuffer") else out.read()
     except PdfError:
         raise

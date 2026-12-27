@@ -141,9 +141,16 @@ class Home(QScrollArea):
             ("save_images", "download", "Estrai le foto", "Salva le immagini del documento", ""),
             ("compress", "gauge", "Riduci il peso", "Per inviarlo per email o PEC", "comprimi leggero"),
             ("pdfa", "archive", "PDF/A", "Il formato per la conservazione", "archivio"),
-            ("gray", "blend", "Scala di grigi", "Per stampare senza colore", "bianco nero toner"))),
+            ("gray", "blend", "Scala di grigi", "Per stampare senza colore", "bianco nero toner"),
+            ("batch", "files", "Molti file insieme", "La stessa operazione su un gruppo", "lotto serie cartella"))),
+        ("Compila e firma", "sign", (
+            ("seal", "pen-line", "Firma a mano", "Scritta, disegnata o da una foto", "autografa sigla"),
+            ("auto_fields", "wand-sparkles", "Modulo compilabile", "Trova da solo righe e caselle", "campi"),
+            ("find_folder", "folder-search", "Cerca in una cartella", "Dentro tutti i PDF insieme", "trova parole"),
+            ("measure_scale", "ruler-dimension-line", "Misura un disegno", "Distanze e superfici in scala",
+             "pianta planimetria"))),
         ("Pagine", "pages", (
-            ("split", "scissors", "Dividi", "Un file ogni tot pagine", "separa"),
+            ("split", "scissors", "Dividi", "Per pagine, segnalibri o peso", "separa"),
             ("numbers", "hash", "Numera le pagine", "Con intestazione e piè di pagina", "testata"),
             ("watermark", "droplets", "Filigrana", "Una scritta su ogni pagina", "bozza"),
             ("overlay", "layers", "Carta intestata", "Sovrappone un PDF a un altro", "sfondo"),

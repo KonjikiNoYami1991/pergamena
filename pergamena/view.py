@@ -13,6 +13,7 @@ from PySide6.QtGui import (
     QColor,
     QCursor,
     QGuiApplication,
+    QMouseEvent,
     QPainter,
     QPainterPath,
     QPen,
@@ -31,8 +32,10 @@ CACHE_PIXELS = 90_000_000
 ZOOM_MIN, ZOOM_MAX = .1, 16.0
 
 DRAG_RECT = {"rect", "circle", "freetext", "stamp", "redact", "field_text", "field_check", "field_combo", "image_new",
-             "qr_new"}
-DRAG_LINE = {"line", "arrow"}
+             "qr_new", "area", "snapshot", "link", "seal"}
+DRAG_LINE = {"line", "arrow", "callout", "measure"}
+PATH = {"polyline", "polygon", "cloud", "measure_path", "measure_area"}     # un punto a ogni tocco
+CLICK = {"note", "check", "cross", "dot", "date"}
 MARKUP = {"highlight", "underline", "strikeout", "squiggly"}
 TEXT_TOOLS = MARKUP | {"select", "redact_text"}
 
@@ -48,6 +51,9 @@ class PageView(QAbstractScrollArea):
     zoomChanged = Signal(float)
     linkActivated = Signal(dict)
     message = Signal(str, str)              # testo, livello
+    pointsDrawn = Signal(str, int, list)    # strumento, pagina, punti
+    historyChanged = Signal()
+    autoStopped = Signal()
     toolFinished = Signal()
     regionDrawn = Signal(str, int, object)  # strumento, pagina, rettangolo modello
     pointPicked = Signal(str, int, object)
@@ -78,6 +84,15 @@ class PageView(QAbstractScrollArea):
         self._press: tuple | None = None
         self._drag: dict | None = None
         self._stroke: list[QPointF] = []
+        self._points: dict | None = None    # disegno a più punti in corso: pagina, punti
+        self._cross: QPointF | None = None  # puntatore mosso con le frecce
+        self.measure = lambda _tool, _points: ""        # testo del valore mentre si disegna
+        self.seal: dict | None = None
+        self._back: list[tuple[int, float]] = []
+        self._ahead: list[tuple[int, float]] = []
+        self._auto = QTimer(self, interval=30)
+        self._auto.timeout.connect(self._auto_step)
+        self._auto_speed, self._auto_rest = 40.0, 0.0
         self._editor = None
         self._by_key = False
         self.blocks = BlockEditor(self, settings)
@@ -200,6 +215,8 @@ class PageView(QAbstractScrollArea):
         if not self._rects:
             return
         i = max(0, min(len(self._rects) - 1, i))
+        if abs(i - self._page) > (1 if self.columns == 1 else 2):
+            self._remember()
         r = self._rects[i]
         top = r.top() - GAP if y is None else r.top() + y * self.zoom * self._unit() - self.viewport().height() * .3
         self.verticalScrollBar().setValue(round(top))
@@ -207,6 +224,50 @@ class PageView(QAbstractScrollArea):
         if self.fit == "page" and self.columns == 1:
             self._layout()
             self.verticalScrollBar().setValue(round(self._rects[i].top() - GAP))
+
+    # --- avanti e indietro fra i punti visitati, come in un browser
+    def _here(self) -> tuple[int, float]:
+        r = self._rects[self._page]
+        return self._page, (self.verticalScrollBar().value() - r.top()) / max(1.0, r.height())
+
+    def _remember(self) -> None:
+        self._back = [*self._back, self._here()][-50:]
+        self._ahead.clear()
+        self.historyChanged.emit()
+
+    def can_travel(self) -> tuple[bool, bool]:
+        return bool(self._back), bool(self._ahead)
+
+    def travel(self, back: bool = True) -> None:
+        source, other = (self._back, self._ahead) if back else (self._ahead, self._back)
+        if not source or not self._rects:
+            return
+        other.append(self._here())
+        i, k = source.pop()
+        i = min(i, len(self._rects) - 1)
+        self.verticalScrollBar().setValue(round(self._rects[i].top() + k * self._rects[i].height()))
+        self._set_page(i)
+        self.historyChanged.emit()
+
+    # --- scorrimento automatico: parte solo se lo si chiede, si ferma con Spazio o Esc
+    def set_auto(self, on: bool) -> None:
+        if on == self._auto.isActive():
+            return
+        if on:
+            self._auto.start()
+            self.setFocus()
+        else:
+            self._auto.stop()
+            self.autoStopped.emit()
+
+    def _auto_step(self) -> None:
+        bar = self.verticalScrollBar()
+        self._auto_rest += self._auto_speed * self._auto.interval() / 1000
+        whole = int(self._auto_rest)
+        self._auto_rest -= whole
+        bar.setValue(bar.value() + whole)
+        if bar.value() >= bar.maximum():
+            self.set_auto(False)
 
     def show_rect(self, i: int, rect) -> None:
         r = self.pdf.to_display(i, rect)
@@ -456,6 +517,11 @@ class PageView(QAbstractScrollArea):
                     p.setPen(QPen(QColor("#b34700"), 2))
                     p.setBrush(Qt.BrushStyle.NoBrush)
                     p.drawRect(r)
+        if self.tool == "link":
+            p.setBrush(QColor(28, 110, 232, 30))
+            p.setPen(QPen(QColor("#1c6ee8"), 1.5, Qt.PenStyle.DashLine))
+            for ln in self.pdf.links(i):
+                p.drawRect(self._to_view(i, pymupdf.Rect(ln["from"])))
         if self.reading and self.reading[0] == i:
             for rect in self.reading[1]:
                 p.fillRect(self.model_to_view(i, rect), QColor(70, 150, 255, 70))
@@ -478,17 +544,56 @@ class PageView(QAbstractScrollArea):
             p.setPen(QPen(QColor(self.color), self.line_width * self.zoom * self._unit(),
                           Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             p.drawPath(path)
+        if self._points and self._points["page"] == i:
+            self._paint_points(p)
+        if self._cross and self.hasFocus():
+            for color, width in (("#ffffff", 4), ("#1c6ee8", 2)):       # si vede su qualunque sfondo
+                p.setPen(QPen(QColor(color), width))
+                p.drawLine(self._cross - QPointF(12, 0), self._cross + QPointF(12, 0))
+                p.drawLine(self._cross - QPointF(0, 12), self._cross + QPointF(0, 12))
+
+    def _paint_points(self, p: QPainter) -> None:
+        d = self._points
+        i = d["page"]
+        shown = [self._to_view(i, self.pdf.to_display(i, pymupdf.Rect(*pt, *pt))).topLeft() for pt in d["points"]]
+        shown.append(d["end"])
+        p.setPen(QPen(QColor(self.color if QColor(self.color).lightness() < 200 else "#1c6ee8"), 2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPolyline(shown)
+        if self.tool in ("polygon", "cloud", "measure_area") and len(shown) > 2:
+            p.setPen(QPen(QColor("#1c6ee8"), 1, Qt.PenStyle.DashLine))
+            p.drawLine(shown[-1], shown[0])
+        p.setPen(QPen(QColor("#1c6ee8"), 2))
+        p.setBrush(QColor("#ffffff"))
+        for q in shown[:-1]:
+            p.drawEllipse(q, 4, 4)
+        end = self._locate(d["end"], clamp=i)[1]
+        self._paint_value(p, d["end"], self.measure(self.tool, [*d["points"], tuple(end)]))
+
+    def _paint_value(self, p: QPainter, at: QPointF, text: str) -> None:
+        if not text:
+            return
+        box = QRectF(p.fontMetrics().boundingRect(text)).adjusted(-7, -4, 7, 4)
+        box.moveTopLeft(at + QPointF(14, 14))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#1a2130"))
+        p.drawRoundedRect(box, 5, 5)
+        p.setPen(QColor("#ffffff"))
+        p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
     def _paint_drag(self, p: QPainter) -> None:
         a, b = self._drag["start"], self._drag["end"]
         color = QColor("#111111" if self.tool.startswith("redact") else
-                       self.color if self.tool in ("rect", "circle", "line", "arrow") else "#1c6ee8")
+                       self.color if self.tool in ("rect", "circle", "line", "arrow", "area") else "#1c6ee8")
         p.setPen(QPen(color, 2))
         fill = QColor(color)
         fill.setAlpha(40)
         p.setBrush(fill)
         if self.tool in DRAG_LINE:
             p.drawLine(a, b)
+            if self.tool == "measure":
+                i = self._drag["page"]
+                self._paint_value(p, b, self.measure(self.tool, [tuple(self._locate(v, clamp=i)[1]) for v in (a, b)]))
         elif self.tool == "circle":
             p.drawEllipse(QRectF(a, b).normalized())
         else:
@@ -496,6 +601,9 @@ class PageView(QAbstractScrollArea):
 
     def _selected_rect(self):
         return self.selected.rect if isinstance(self.selected, AnnotInfo) else self.selected.bbox
+
+    def _keeps_shape(self) -> bool:
+        return isinstance(self.selected, edit_ops.ImageTarget) or self.selected.subject == "Firma"
 
     def _resizable(self) -> bool:
         return isinstance(self.selected, edit_ops.ImageTarget) or (
@@ -598,7 +706,7 @@ class PageView(QAbstractScrollArea):
     def set_tool(self, tool: str) -> None:
         self.tool = tool
         self._later_settle()
-        self._hover = self._drag = None
+        self._hover = self._drag = self._points = self._cross = None
         self._stroke = []
         self.close_editor()
         if tool not in ("select", "image"):
@@ -674,8 +782,11 @@ class PageView(QAbstractScrollArea):
         if self.tool == "text_new":
             self.blocks.open_new(i, tuple(pt))
             return
-        if self.tool == "note":
+        if self.tool in CLICK:
             self.pointPicked.emit(self.tool, i, pt)
+            return
+        if self.tool in PATH:
+            self._add_point(i, pt, pos)
             return
         if self.tool == "eraser":
             a = self.pdf.annot_at(i, pt)
@@ -687,6 +798,12 @@ class PageView(QAbstractScrollArea):
             self._stroke = [pos]
             return
         if self.tool in DRAG_RECT | DRAG_LINE:
+            if self._drag:                  # secondo tocco: chiude ciò che il primo ha iniziato
+                self._drag["end"] = pos
+                return
+            if self.tool == "link" and (link := self._link_at(i, pt)):
+                self.contextRequested.emit("link", (i, link))
+                return
             self._drag = {"page": i, "start": pos, "end": pos}
             return
         if self.tool == "select":
@@ -732,7 +849,7 @@ class PageView(QAbstractScrollArea):
             d = pos - start
             if resize:
                 new = QRectF(r)
-                if isinstance(self.selected, edit_ops.ImageTarget):
+                if self._keeps_shape():
                     k = max(.05, (r.width() + d.x()) / r.width())
                     new.setSize(r.size() * k)
                 else:
@@ -758,8 +875,8 @@ class PageView(QAbstractScrollArea):
             self._stroke.append(QPointF(min(max(pos.x(), box.left()), box.right()),
                                         min(max(pos.y(), box.top()), box.bottom())))
             self.viewport().update()
-        elif self._drag:
-            self._drag["end"] = pos
+        elif self._drag or self._points:
+            (self._drag or self._points)["end"] = pos
             self.viewport().update()
         else:
             self._hover_at(e, pos)
@@ -789,6 +906,24 @@ class PageView(QAbstractScrollArea):
                 QToolTip.showText(e.globalPosition().toPoint(), tip[:500], self.viewport())
             else:
                 QToolTip.hideText()
+
+    def _add_point(self, i: int, pt, pos: QPointF) -> None:
+        if self._points is None:
+            self._points = {"page": i, "points": [], "end": pos}
+            self.message.emit("Tocca gli altri punti. Doppio clic o Invio per finire, Backspace toglie l'ultimo, "
+                              "Esc lascia perdere.", "info")
+        page = self._points["page"]
+        pt = tuple(self._locate(pos, clamp=page)[1])
+        if not self._points["points"] or math.dist(pt, self._points["points"][-1]) > 1:
+            self._points["points"].append(pt)
+        self._points["end"] = pos
+        self.viewport().update()
+
+    def _end_points(self) -> None:
+        d, self._points = self._points, None
+        self.viewport().update()
+        if d and d["points"]:
+            self.pointsDrawn.emit(self.tool, d["page"], d["points"])
 
     def mouseReleaseEvent(self, e) -> None:
         self._released(e)
@@ -841,13 +976,23 @@ class PageView(QAbstractScrollArea):
         elif self._try(lambda: self.pdf.set_annot_rect(i, sel.xref, rect)):
             self.selected = next((a for a in self.pdf.annots(i) if a.xref == sel.xref), None)
 
+    def _wait_second(self, d: dict) -> None:
+        """Chi non può trascinare tocca due volte: un angolo, poi quello opposto."""
+        if not d.get("armed"):
+            self._drag = {**d, "armed": True}
+            self.message.emit("Ora tocca l'altro capo. Esc per lasciar perdere.", "info")
+
     def _commit_drag(self) -> None:
         d, self._drag = self._drag, None
         i = d["page"]
         a, b = self._locate(d["start"], clamp=i)[1], self._locate(d["end"], clamp=i)[1]
         size = QRectF(d["start"], d["end"]).normalized().size()
         if self.tool in DRAG_LINE:
-            if size.width() + size.height() > 6:
+            if size.width() + size.height() <= 6:
+                self._wait_second(d)
+            elif self.tool in ("callout", "measure"):
+                self.pointsDrawn.emit(self.tool, i, [tuple(a), tuple(b)])
+            else:
                 self._try(lambda: self.pdf.add_shape(i, self.tool, tuple(a), tuple(b), _rgb(self.color),
                                                      self.line_width, self.settings.get("author")))
             return
@@ -855,11 +1000,16 @@ class PageView(QAbstractScrollArea):
         if size.width() < 6 or size.height() < 6:
             # un clic senza trascinare usa una misura comoda
             w, h = {"field_check": (14, 14), "stamp": (170, 44)}.get(self.tool, (180, 24))
-            if self.tool in ("rect", "circle", "redact", "image_new", "qr_new"):
+            if self.tool in ("rect", "circle", "redact", "image_new", "qr_new", "area", "snapshot", "link"):
+                self._wait_second(d)
                 return
-            start = a * self.pdf.page(i).rotation_matrix
+            if self.tool == "seal" and self.seal:
+                k = min(self.seal["width"] / self.seal["w"], 90 / self.seal["h"])
+                w, h = self.seal["w"] * k, self.seal["h"] * k
+            start = a * self.pdf.page(i).rotation_matrix - (
+                (w / 2, h / 2) if self.tool in ("seal", "field_check") else (0, 0))
             pw, ph = self.pdf.size(i)
-            x, y = min(start.x, pw - w), min(start.y, ph - h)
+            x, y = max(0, min(start.x, pw - w)), max(0, min(start.y, ph - h))
             rect = (pymupdf.Rect(x, y, x + w, y + h) * self.pdf.page(i).derotation_matrix).normalize()
         if self.tool in ("rect", "circle"):
             self._try(lambda: self.pdf.add_shape(i, self.tool, tuple(rect.tl), tuple(rect.br), _rgb(self.color),
@@ -898,6 +1048,12 @@ class PageView(QAbstractScrollArea):
 
     def mouseDoubleClickEvent(self, e) -> None:
         here = self._locate(e.position())
+        if self._points:
+            self._end_points()
+            return
+        if self.tool in CLICK | DRAG_RECT | DRAG_LINE | PATH:   # due tocchi svelti restano due tocchi
+            self.mousePressEvent(e)
+            return
         if self.tool != "select" or not here or e.button() != Qt.MouseButton.LeftButton:
             return
         i, pt = here
@@ -917,6 +1073,9 @@ class PageView(QAbstractScrollArea):
             if a:
                 self.selected = a
                 self.viewport().update()
+        if self._points:
+            self._end_points()
+            return
         self.contextRequested.emit("menu", e.globalPos())
 
     def leaveEvent(self, _e) -> None:
@@ -955,10 +1114,57 @@ class PageView(QAbstractScrollArea):
             self.set_zoom(self.zoom * pinch.scaleFactor(), at)
         return True
 
+    def _draw_key(self, e) -> bool:
+        """Disegnare senza mouse: le frecce muovono un puntatore, Invio tocca."""
+        k = e.key()
+        if k in ARROWS:
+            if self._cross is None:
+                r = self._rects[self._page].translated(-self.offset()).intersected(QRectF(self.viewport().rect()))
+                self._cross = r.center()
+            n = 1 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 12
+            dx, dy = ARROWS[k]
+            area = QRectF(self.viewport().rect()).adjusted(2, 2, -2, -2)
+            self._cross = QPointF(min(max(self._cross.x() + dx * n, area.left()), area.right()),
+                                  min(max(self._cross.y() + dy * n, area.top()), area.bottom()))
+            if self._drag or self._points:
+                (self._drag or self._points)["end"] = self._cross
+            self.viewport().update()
+            return True
+        if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            points = self._points and self._points["points"]
+            here = self._locate(self._cross) if self._cross else None
+            if points and (not here or math.dist(here[1], points[-1]) < 2):
+                self._end_points()          # Invio due volte nello stesso punto: finito
+            elif self._cross:
+                left, none = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier
+                spot, place = self._cross, self.viewport().mapToGlobal(self._cross)
+                for kind, call in ((QEvent.Type.MouseButtonPress, self.mousePressEvent),
+                                   (QEvent.Type.MouseButtonRelease, self.mouseReleaseEvent)):
+                    call(QMouseEvent(kind, spot, place, left, left, none))
+            else:
+                return False
+            return True
+        if k == Qt.Key.Key_Backspace and self._points:
+            self._points["points"].pop()
+            if not self._points["points"]:
+                self._points = None
+            self.viewport().update()
+            return True
+        return False
+
     def keyPressEvent(self, e) -> None:
         bar, k = self.verticalScrollBar(), e.key()
         plain = not e.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier)
         step = self.viewport().height() - 60
+        if self._auto.isActive() and plain:
+            if k in (Qt.Key.Key_Space, Qt.Key.Key_Escape):
+                self.set_auto(False)
+                return
+            if k in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+                self._auto_speed = max(10.0, min(400.0, self._auto_speed * (1.25 if k == Qt.Key.Key_Down else .8)))
+                return
+        if self.tool in DRAG_RECT | DRAG_LINE | PATH | CLICK | {"text_new", "eraser"} and plain and self._draw_key(e):
+            return
         if k in (Qt.Key.Key_PageDown, Qt.Key.Key_PageUp) and plain:
             down = k == Qt.Key.Key_PageDown
             if self.fit == "page":
@@ -973,8 +1179,8 @@ class PageView(QAbstractScrollArea):
         elif k == Qt.Key.Key_End:
             self.go_to(self.pdf.count - 1)
         elif k == Qt.Key.Key_Escape:
-            if self._drag or self._stroke or self.selection or self.selected:
-                self._drag, self._stroke, self._press = None, [], None
+            if self._drag or self._points or self._stroke or self.selection or self.selected:
+                self._drag, self._points, self._stroke, self._press = None, None, [], None
                 self.clear_selection()
             else:
                 self.toolFinished.emit()

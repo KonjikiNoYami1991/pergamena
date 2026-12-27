@@ -1,8 +1,8 @@
 """Pannelli laterali: segnalibri, ricerca, commenti, firme, allegati, lettura facile."""
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFont, QKeySequence, QTextBlockFormat, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -11,17 +11,19 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QScrollArea,
     QSizePolicy,
     QSlider,
     QTextEdit,
     QTreeWidget,
     QTreeWidgetItem,
+    QTreeWidgetItemIterator,
     QVBoxLayout,
     QWidget,
 )
 
-from . import verifica
+from . import marks, verifica
 from .engine import PdfDoc
 from .speech import Speaker, guess_language, sentences
 from .theme import theme
@@ -38,31 +40,89 @@ def _column(w: QWidget, title: str) -> QVBoxLayout:
     return box
 
 
+def _filler() -> QWidget:
+    """Spazio che tiene in alto l'avviso quando l'elenco è vuoto."""
+    w = QWidget()
+    w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+    return w
+
+
 class TocPanel(QWidget):
     goTo = Signal(int)
     addRequested = Signal()
+    renameRequested = Signal(int, str)
+    fromTitles = Signal()
     failed = Signal(object)
 
     def __init__(self, pdf: PdfDoc) -> None:
         super().__init__()
         self.pdf = pdf
+        self.page = lambda: 0           # la pagina che si sta guardando, la dà la scheda
         box = _column(self, "Segnalibri")
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
         self.tree.setAccessibleName("Segnalibri")
-        self.empty = label("Nessun segnalibro. Aggiungine uno per ritrovare subito la pagina che stai leggendo.",
-                           "muted", True)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.empty = label("Nessun segnalibro. Aggiungine uno per ritrovare subito la pagina che stai leggendo, "
+                           "oppure falli creare dai titoli del documento.", "muted", True)
         box.addWidget(self.empty)
+        self.auto = button("Crea dai titoli", icon="wand-sparkles", slot=self.fromTitles.emit,
+                           tip="Riconosce titoli e sottotitoli e ne fa un indice")
+        box.addWidget(self.auto)
+        self.filler = _filler()
+        box.addWidget(self.filler)
         box.addWidget(self.tree, 1)
-        self.remove = button("Elimina", icon="trash-2", slot=self._delete, tip="Elimina il segnalibro scelto")
+        self.remove = button("Elimina", icon="trash-2", slot=self._delete, tip="Elimina il segnalibro scelto (Canc)")
+        self.more = button("Cambia", icon="pencil", tip="Rinomina, sposta, metti dentro o fuori")
+        menu = QMenu(self)
+        actions = (
+            ("Rinomina…", "pencil", self._rename),
+            ("Punta alla pagina che vedo", "bookmark", lambda: self._change(
+                lambda k: self.pdf.edit_bookmark(k, page=self.page()))),
+            ("Sposta su", "arrow-up", lambda: self._change(lambda k: self.pdf.move_bookmark(k, -1))),
+            ("Sposta giù", "arrow-down", lambda: self._change(lambda k: self.pdf.move_bookmark(k, 1))),
+            ("Metti dentro il precedente", "chevrons-right", lambda: self._change(
+                lambda k: self.pdf.nest_bookmark(k, 1))),
+            ("Porta fuori di un livello", "chevrons-left", lambda: self._change(
+                lambda k: self.pdf.nest_bookmark(k, -1))))
+        self.changes = [menu.addAction(text, slot) for text, _, slot in actions]
+        for a, (_, icon, _) in zip(self.changes, actions, strict=True):
+            theme.set_icon(a, icon)
+        menu.addSeparator()
+        theme.set_icon(menu.addAction("Crea dai titoli", self.fromTitles.emit), "wand-sparkles")
+        self.more.setMenu(menu)
+        for keys, action in (("F2", 0), ("Ctrl+Up", 2), ("Ctrl+Down", 3), ("Ctrl+Right", 4), ("Ctrl+Left", 5)):
+            self.changes[action].setShortcut(QKeySequence(keys))
+            self.changes[action].setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
+            self.tree.addAction(self.changes[action])
+        self.tree.customContextMenuRequested.connect(
+            lambda pos: self.tree.currentItem() and menu.exec(self.tree.viewport().mapToGlobal(pos)))
         box.addWidget(flow(button("Aggiungi", icon="plus", slot=self.addRequested.emit,
-                                  tip="Aggiunge un segnalibro alla pagina corrente"), self.remove))
+                                  tip="Aggiunge un segnalibro alla pagina corrente"), self.more, self.remove))
         self.tree.itemClicked.connect(lambda it: self.goTo.emit(it.data(0, ROLE)))
         self.tree.itemActivated.connect(lambda it: self.goTo.emit(it.data(0, ROLE)))
-        self.tree.currentItemChanged.connect(lambda it, _old: self.remove.setEnabled(it is not None))
+        self.tree.currentItemChanged.connect(lambda it, _old: self._enable(it is not None))
+        self.tree.installEventFilter(self)
         self.refresh()
 
-    def refresh(self) -> None:
+    def _enable(self, on: bool) -> None:
+        self.remove.setEnabled(on)
+        for a in self.changes:
+            a.setEnabled(on)
+
+    def eventFilter(self, _w, e) -> bool:
+        if e.type() == QEvent.Type.KeyPress and e.key() == Qt.Key.Key_Delete and self.tree.currentItem():
+            self._delete()
+            return True
+        return False
+
+    def index(self) -> int:
+        item = self.tree.currentItem()
+        return item.data(0, ROLE + 1) if item else -1
+
+    def refresh(self, keep: int = -1) -> None:
+        keep = self.index() if keep < 0 else keep
+        opened = {it.text(0): it.isExpanded() for it in self._items()}
         self.tree.clear()
         stack: list[tuple[int, object]] = [(0, self.tree.invisibleRootItem())]
         toc = self.pdf.toc()
@@ -73,19 +133,40 @@ class TocPanel(QWidget):
             item.setData(0, ROLE, page)
             item.setData(0, ROLE + 1, index)
             item.setToolTip(0, f"{title}, pagina {page + 1}")
-            item.setExpanded(level == 1 and len(toc) < 60)
             stack.append((level, item))
+            if index == keep:
+                self.tree.setCurrentItem(item)
+        for item in self._items():
+            item.setExpanded(opened.get(item.text(0), item.parent() is None and len(toc) < 60))
         self.empty.setVisible(not toc)
+        self.auto.setVisible(not toc)
+        self.filler.setVisible(not toc)
         self.tree.setVisible(bool(toc))
-        self.remove.setEnabled(False)
+        self._enable(self.tree.currentItem() is not None)
+
+    def _items(self) -> list:
+        it, out = QTreeWidgetItemIterator(self.tree), []
+        while it.value():
+            out.append(it.value())
+            it += 1
+        return out
+
+    def _change(self, fn) -> None:
+        k = self.index()
+        if k < 0:
+            return
+        try:
+            to = fn(k)
+            self.refresh(to if isinstance(to, int) and not isinstance(to, bool) else k)
+        except Exception as exc:
+            self.failed.emit(exc)
+
+    def _rename(self) -> None:
+        if self.index() >= 0:
+            self.renameRequested.emit(self.index(), self.tree.currentItem().text(0))
 
     def _delete(self) -> None:
-        item = self.tree.currentItem()
-        if item:
-            try:
-                self.pdf.delete_bookmark(item.data(0, ROLE + 1))
-            except Exception as exc:
-                self.failed.emit(exc)
+        self._change(lambda k: self.pdf.delete_bookmark(k))
 
 
 class SearchPanel(QWidget):
@@ -272,48 +353,101 @@ class CommentsPanel(QWidget):
     picked = Signal(object)
     editRequested = Signal(object)
     deleteRequested = Signal(object)
+    replyRequested = Signal(object)
+    stateRequested = Signal(object, str)
+    exportRequested = Signal()
+    SHOW = (("Tutti", "all"), ("Da chiudere", "open"), ("Chiusi", "closed"), ("Solo con testo", "text"))
 
     def __init__(self, pdf: PdfDoc) -> None:
         super().__init__()
         self.pdf = pdf
         box = _column(self, "Commenti")
-        self.empty = label("Ancora nessun commento. Apri Annota per evidenziare, scrivere note o disegnare.",
-                           "muted", True)
+        self.empty = label("", "muted", True)
+        self.find = QLineEdit(placeholderText="Cerca nei commenti")
+        self.find.setAccessibleName("Cerca nei commenti")
+        self.find.setClearButtonEnabled(True)
+        self.show_ = QComboBox()
+        self.show_.setAccessibleName("Quali commenti mostrare")
+        for text, key in self.SHOW:
+            self.show_.addItem(text, key)
+        box.addWidget(self.find)
+        box.addWidget(self.show_)
         box.addWidget(self.empty)
+        self.filler = _filler()
+        box.addWidget(self.filler)
         self.list = QListWidget()
         self.list.setWordWrap(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setAccessibleName("Commenti e annotazioni")
         box.addWidget(self.list, 1)
+        self.reply = button("Rispondi", icon="reply", slot=lambda: self._emit(self.replyRequested))
+        self.state = button("Segna chiuso", icon="circle-check", slot=self._toggle,
+                            tip="Chiude il commento, o lo riapre. Lo vede anche Acrobat")
         self.edit = button("Modifica", icon="pencil", slot=lambda: self._emit(self.editRequested))
         self.remove = button("Elimina", icon="trash-2", slot=lambda: self._emit(self.deleteRequested))
-        box.addWidget(flow(self.edit, self.remove))
+        self.actions_ = flow(self.reply, self.state, self.edit, self.remove)
+        box.addWidget(self.actions_)
+        self.export = button("Riepilogo…", icon="clipboard-list", slot=self.exportRequested.emit,
+                             tip="Tutti i commenti in un file da leggere, stampare o aprire con Excel")
+        box.addWidget(self.export)
         self.list.itemClicked.connect(lambda _i: self._emit(self.picked))
         self.list.itemActivated.connect(lambda _i: self._emit(self.picked))
         self.list.currentRowChanged.connect(self._enable)
+        self.find.textChanged.connect(lambda _t: self.refresh())
+        self.show_.currentIndexChanged.connect(lambda _i: self.refresh())
 
     def _enable(self, row: int) -> None:
-        self.edit.setEnabled(row >= 0)
-        self.remove.setEnabled(row >= 0)
+        for b in (self.edit, self.remove, self.reply, self.state):
+            b.setEnabled(row >= 0)
+        a = self.list.item(row).data(ROLE) if row >= 0 else None
+        self.state.setText("Riapri" if a and a.state else "Segna chiuso")
 
     def _emit(self, signal) -> None:
         item = self.list.currentItem()
         if item:
             signal.emit(item.data(ROLE))
 
+    def _toggle(self) -> None:
+        item = self.list.currentItem()
+        if item:
+            self.stateRequested.emit(item.data(ROLE), "" if item.data(ROLE).state else "Completed")
+
+    def _wanted(self, a) -> bool:
+        key, needle = self.show_.currentData(), self.find.text().strip().casefold()
+        everything = " ".join([a.name, a.author, a.text, *(f"{r.author} {r.text}" for r in a.replies)]).casefold()
+        return needle in everything and (key == "all" or key == "text" and bool(a.text.strip() or a.replies)
+                                         or key == ("closed" if a.state else "open"))
+
     def refresh(self) -> None:
+        old = self.list.currentItem()
+        old = old.data(ROLE).xref if old else 0
         self.list.clear()
+        total = 0
         for i in range(self.pdf.count):
             for a in self.pdf.annots(i):
+                total += 1
+                if not self._wanted(a):
+                    continue
                 text = " ".join(a.text.split())
-                head = f"{a.name}, pagina {i + 1}" + (f", {a.author}" if a.author else "")
-                item = QListWidgetItem(f"{head}\n{text}" if text else head)
+                parts = [f"{a.name}, pagina {i + 1}" + (f", {a.author}" if a.author else "")]
+                if a.state:
+                    parts[0] = f"✓ {marks.STATES.get(a.state, 'Chiuso')}: {parts[0]}"
+                parts += [text] * bool(text)
+                parts += [f"↳ {r.author + ': ' if r.author else ''}{' '.join(r.text.split())}" for r in a.replies]
+                item = QListWidgetItem("\n".join(parts))
                 item.setData(ROLE, a)
                 self.list.addItem(item)
+                if a.xref == old:
+                    self.list.setCurrentItem(item)
         has = self.list.count() > 0
+        self.empty.setText("Nessun commento corrisponde a questa scelta." if total else
+                           "Ancora nessun commento. Apri Annota per evidenziare, scrivere note o disegnare.")
         self.empty.setVisible(not has)
+        self.filler.setVisible(not has)
         self.list.setVisible(has)
-        self._enable(-1)
+        for w in (self.find, self.show_, self.export, self.actions_):
+            w.setVisible(total > 0)
+        self._enable(self.list.currentRow())
 
 
 class SignaturesPanel(QWidget):

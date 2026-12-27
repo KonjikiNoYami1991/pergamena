@@ -1715,6 +1715,12 @@ def _running(raws: list[Raw]) -> tuple[list[list[Line]], list[list[Line]]]:
                 seen[(ln.base < raw.area.height / 2, *_signature(ln, raw.area.height))].add(n)
     need = max(2, .6 * (len(raws) - 1))
     keys = {k for k, pages in seen.items() if len(pages) >= need}
+    body = Counter(round(ln.size) for raw in raws for ln in raw.lines).most_common(1)
+    body = body[0][0] if body else 10
+
+    def chapter(ln: Line) -> bool:
+        """«Capitolo 1», «Capitolo 2» in grande in cima alle pagine sono titoli, non intestazioni."""
+        return ln.size > 1.35 * body and bool(re.search(r"\d", ln.text))
     # un titolo ripetuto non basta: tutto ciò che sta più fuori deve ripetersi anch'esso
     for n, raw in enumerate(raws):
         for high, target in ((True, tops), (False, ends)):
@@ -1722,7 +1728,8 @@ def _running(raws: list[Raw]) -> tuple[list[list[Line]], list[list[Line]]]:
             after = None                        # la prima riga che non si ripete
             for row in _level(raw.lines, not high):
                 signs = [_signature(ln, raw.area.height) for ln in row]
-                if not all(any((high, text, place + d) in keys for d in (-1, 0, 1)) for text, place in signs):
+                if not all(any((high, text, place + d) in keys for d in (-1, 0, 1)) for text, place in signs) or any(
+                        map(chapter, row)):
                     after = row
                     break
                 taken.append(row)

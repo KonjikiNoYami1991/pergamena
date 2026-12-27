@@ -14,6 +14,7 @@
 | [tessdata_fast 4.1.0](https://github.com/tesseract-ocr/tessdata_fast) | Apache-2.0 | lingue per l'OCR: italiano e inglese inclusi |
 | [Lucide](https://lucide.dev) | ISC | icone |
 | [Inter](https://github.com/rsms/inter), [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) | OFL-1.1 | caratteri |
+| [Caveat](https://github.com/googlefonts/caveat), [Great Vibes](https://github.com/googlefonts/great-vibes) | OFL-1.1 | firma scritta (sottoinsieme latino) |
 | [PyInstaller](https://pyinstaller.org) | GPL-2.0 con eccezione | creazione del programma autonomo |
 
 Ghostscript, LibreOffice, speech-dispatcher ed espeak-ng, se presenti, sono programmi separati del sistema.

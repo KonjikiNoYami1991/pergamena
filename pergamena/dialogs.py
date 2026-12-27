@@ -38,9 +38,9 @@ from .widgets import ColorButton, IconTile, button, label
 PDF_FILTER = "PDF (*.pdf);;Tutti i file (*)"
 OFFICE_FILTER = f"Documenti da ufficio ({' '.join('*' + e for e in OFFICE)})"
 OPEN_FILTER = ("Documenti (*.pdf *.xps *.epub *.mobi *.fb2 *.cbz *.svg *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp "
-               "*.p7m *.p7s *.xml);;"
+               "*.p7m *.p7s *.xml *.txt *.md);;"
                "PDF (*.pdf);;Tutti i file (*)")
-ANY_FILTER = OPEN_FILTER.replace(" *.xml)", f" *.xml {' '.join('*' + e for e in OFFICE)})", 1)
+ANY_FILTER = OPEN_FILTER.replace(" *.md)", f" *.md {' '.join('*' + e for e in OFFICE)})", 1)
 IMAGE_FILTER = "Immagini (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)"
 
 
@@ -291,7 +291,7 @@ class SignDialog(FormDialog):
     PLACES = (("In basso a destra", (1, 1)), ("In basso a sinistra", (0, 1)), ("In alto a destra", (1, 0)),
               ("In alto a sinistra", (0, 0)), ("Firma invisibile", None))
 
-    def __init__(self, parent, page: int, count: int) -> None:
+    def __init__(self, parent, page: int, count: int, *, tsa: str = "", has_hand: bool = False) -> None:
         super().__init__(parent, "Firma digitale", "Firma con un certificato personale in un file .p12 o .pfx. "
                          "La password serve solo per questa firma e non viene salvata.", "Firma e salva copia")
         self.file = FilePick("Certificato", "Certificati (*.p12 *.pfx);;Tutti i file (*)")
@@ -307,12 +307,20 @@ class SignDialog(FormDialog):
         self.page.setRange(1, count)
         self.page.setValue(page + 1)
         self.row("Pagina", self.page)
+        self.hand = QCheckBox("Metti nel riquadro la mia firma a mano")
+        self.hand.setVisible(has_hand)
+        self.form.addRow(self.hand)
+        self.tsa = self.row("Marca temporale (facoltativa)", QLineEdit(tsa),
+                            "Indirizzo di un servizio RFC 3161: attesta data e ora della firma")
+        self.tsa.setPlaceholderText("Indirizzo del servizio, se ne hai uno")
         self.note("Smart card, chiavette USB e firma remota non sono ancora supportate. "
                   "Il valore legale dipende dal tuo certificato.")
 
     def check(self) -> None:
         if not os.path.isfile(self.file.edit.text()):
             raise PdfError("Scegli il file del certificato (.p12 o .pfx).")
+        if self.tsa.text().strip() and not self.tsa.text().strip().lower().startswith(("http://", "https://")):
+            raise PdfError("L'indirizzo della marca temporale deve iniziare con http:// o https://.")
 
 
 class ConvertDialog(FormDialog):
@@ -701,14 +709,141 @@ class ImagesDialog(FormDialog):
 
 class SplitDialog(FormDialog):
     ICON = ("scissors", "pages")
+    WAYS = (("Un file ogni tot pagine", "every"), ("Agli intervalli che scrivo", "ranges"),
+            ("A ogni segnalibro principale", "bookmarks"), ("Alle pagine vuote", "blank"),
+            ("Quando supera un peso", "size"))
 
-    def __init__(self, parent, count: int) -> None:
+    def __init__(self, parent, count: int, bookmarks: int) -> None:
         super().__init__(parent, "Dividi documento", f"Il documento ha {count} pagine. L'originale non cambia.",
                          "Scegli cartella")
+        self.count = count
+        self.way = QComboBox()
+        for text, key in self.WAYS:
+            if key != "bookmarks" or bookmarks > 1:
+                self.way.addItem(text, key)
+        self.row("Dove dividere", self.way)
         self.every = QSpinBox()
         self.every.setRange(1, max(1, count - 1))
         self.every.setSuffix(" pagine per file")
         self.row("Un file ogni", self.every)
+        self.ranges = self.row("Intervalli", QLineEdit(), "Un file per ogni intervallo")
+        self.ranges.setPlaceholderText("Esempio: 1-3; 4-10; 11, 15-")
+        self.size = QSpinBox()
+        self.size.setRange(1, 2000)
+        self.size.setValue(10)
+        self.size.setSuffix(" MB al massimo")
+        self.row("Peso di ogni file", self.size)
+        self.way.currentIndexChanged.connect(self._sync)
+        self._sync()
+
+    def _sync(self) -> None:
+        for w, key in ((self.every, "every"), (self.ranges, "ranges"), (self.size, "size")):
+            self.form.setRowVisible(w, self.way.currentData() == key)
+
+    def check(self) -> None:
+        if self.way.currentData() == "ranges":
+            self.parts()
+
+    def parts(self) -> list[list[int]]:
+        out = [parse_ranges(p, self.count) for p in self.ranges.text().split(";") if p.strip()]
+        if not out:
+            raise PdfError("Scrivi almeno un intervallo, per esempio 1-3; 4-10.")
+        return out
+
+
+class LinkDialog(FormDialog):
+    ICON = ("link-2", "edit")
+
+    def __init__(self, parent, count: int, old: dict | None = None) -> None:
+        super().__init__(parent, "Modifica collegamento" if old else "Nuovo collegamento",
+                         "Chi tocca l'area viene portato dove decidi tu.", "Salva" if old else "Crea collegamento")
+        self.kind = QComboBox()
+        self.kind.addItem("A una pagina di questo documento", "page")
+        self.kind.addItem("A un indirizzo web o di posta", "uri")
+        self.row("Porta", self.kind)
+        self.page = QSpinBox()
+        self.page.setRange(1, count)
+        self.row("Pagina", self.page)
+        self.uri = self.row("Indirizzo", QLineEdit())
+        self.uri.setPlaceholderText("www.esempio.it oppure nome@esempio.it")
+        self.kind.currentIndexChanged.connect(self._sync)
+        self.dropped = False
+        if old:
+            uri = old.get("uri") or ""
+            self.kind.setCurrentIndex(1 if uri else 0)
+            self.uri.setText(uri)
+            self.page.setValue(max(0, old.get("page", 0)) + 1)
+            self.form.addRow(button("Elimina questo collegamento", icon="trash-2", slot=self._drop))
+        self._sync()
+
+    def _sync(self) -> None:
+        self.form.setRowVisible(self.page, self.kind.currentData() == "page")
+        self.form.setRowVisible(self.uri, self.kind.currentData() == "uri")
+
+    def _drop(self) -> None:
+        self.dropped = True
+        self.accept()
+
+    def check(self) -> None:
+        if self.kind.currentData() == "uri" and not self.uri.text().strip():
+            raise PdfError("Scrivi l'indirizzo.")
+
+    def target(self) -> dict:
+        if self.kind.currentData() == "uri":
+            return {"uri": self.uri.text().strip()}
+        return {"page": self.page.value() - 1}
+
+
+class ScaleDialog(FormDialog):
+    """Quanto vale davvero ciò che si misura sul disegno."""
+    ICON = ("ruler-dimension-line", "edit")
+    RATIOS = ("1", "10", "20", "50", "100", "200", "500", "1000", "2000", "5000", "10000")
+
+    def __init__(self, parent, ratio: str, unit: str, known: float = 0) -> None:
+        """`known`: lunghezza sulla carta, in punti, della misura scelta: serve per tarare."""
+        super().__init__(parent, "Scala delle misure", "Per piante e disegni tecnici: 1:100 vuol dire che un "
+                         "centimetro sulla carta è un metro nella realtà.", "Usa questa scala")
+        self.known = known
+        self.ratio = QComboBox()
+        self.ratio.setEditable(True)
+        self.ratio.addItems([f"1:{r}" for r in self.RATIOS])
+        self.ratio.setCurrentText(f"1:{ratio}")
+        self.row("Scala", self.ratio)
+        self.unit = QComboBox()
+        for name, value in (("millimetri", "mm"), ("centimetri", "cm"), ("metri", "m"), ("chilometri", "km"),
+                            ("pollici", "in"), ("piedi", "ft")):
+            self.unit.addItem(name, value)
+        self.unit.setCurrentIndex(max(0, self.unit.findData(unit)))
+        self.row("Unità", self.unit)
+        self.real = QLineEdit()
+        self.real.setPlaceholderText("Esempio: 3,5")
+        if known:
+            self.row("La misura scelta vale davvero", self.real, "Lascia vuoto per usare la scala qui sopra")
+        else:
+            self.note("Non conosci la scala? Misura una distanza nota, scegli quella misura e torna qui: "
+                      "calcolo la scala da lì.")
+
+    @staticmethod
+    def _number(text: str) -> float:
+        try:
+            value = float(text.replace(",", "."))
+        except ValueError:
+            value = 0
+        if not 0 < value < 1e9:
+            raise PdfError("Scrivi un numero maggiore di zero.")
+        return value
+
+    def check(self) -> None:
+        self.value()
+
+    def value(self) -> tuple[str, str]:
+        from .marks import UNITS
+        unit = self.unit.currentData()
+        if self.known and self.real.text().strip():
+            ratio = self._number(self.real.text()) * UNITS[unit] / self.known
+        else:
+            ratio = self._number(self.ratio.currentText().split(":")[-1].strip())
+        return f"{ratio:.6g}", unit
 
 
 class MergeDialog(FormDialog):
@@ -806,6 +941,7 @@ class SettingsDialog(FormDialog):
         author.editingFinished.connect(lambda: settings.set("author", author.text().strip()))
         self.row("Nome nei commenti", author)
         for text, key in (("Riapri i documenti alla pagina dove li ho lasciati", "restore_position"),
+                          ("All'avvio riapri i documenti dell'ultima volta", "reopen_session"),
                           ("Righello di lettura: scurisce tutto tranne la riga sotto il puntatore", "ruler"),
                           ("Verifica le firme anche in rete: Trusted List, revoche (OCSP e CRL)", "verify_online")):
             box = QCheckBox(text)

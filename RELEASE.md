@@ -8,7 +8,13 @@ Windows e macOS: vedi il [README](https://github.com/KonjikiNoYami1991/pergamena
 
 ## Novità
 
-- Anche per macOS e Windows, con installazione dai sorgenti
-- Verifica delle firme con il motore di P7MReader: Trusted List AgID, revoche, marche temporali, requisiti eIDAS
-- Apre e controlla i `.p7m`, i `.p7s` e gli XML firmati, anche con buste una dentro l'altra
-- Rapporto di verifica in HTML o testo
+- Interfaccia nuova: tavolozza calda, strumenti in gruppi con nome, comandi accanto a ciò che scegli
+- Editor dei testi rifatto: il paragrafo va a capo da solo, con stile, colore ed elenchi
+- Da PDF a Word, Excel, HTML con titoli, colonne, tabelle, caratteri e colori dell'originale
+- OCR con Tesseract già incluso, altre lingue da scaricare con un clic
+- Firma e sigla a mano, spunte, croci e data sui moduli; campi trovati da soli
+- Misure in scala, linee spezzate, poligoni, nuvole, richiami, istantanea
+- Commenti con risposte, stato, filtro e riepilogo; segnalibri da riordinare o creare dai titoli
+- Fatture elettroniche leggibili, lavori su molti file, ricerca in una cartella, divisione per segnalibri
+- Vista doppia, avanti e indietro, scorrimento automatico, disegno anche da tastiera e con due tocchi
+- Marca temporale RFC 3161 e correzioni al motore di verifica delle firme

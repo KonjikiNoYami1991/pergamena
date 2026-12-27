@@ -31,12 +31,28 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import APP_NAME, dialogs, edit_ops, ocr, paths, reflow, signing, tools, verifica, worker
+from . import (
+    APP_NAME,
+    autofields,
+    create,
+    dialogs,
+    edit_ops,
+    marks,
+    ocr,
+    paths,
+    reflow,
+    signing,
+    tools,
+    verifica,
+    worker,
+)
+from .batch import BatchDialog, FindDialog
 from .dialogs import ANY_FILTER, IMAGE_FILTER, OFFICE_FILTER, OPEN_FILTER, PDF_FILTER, ask, tell
 from .engine import PasswordNeeded, PdfDoc, PdfError, atomic_write, merge_files, parse_ranges
 from .home import Home
 from .paths import log_file
 from .quickbar import QuickBar
+from .seal import SealDialog, pack, unpack
 from .speech import Speaker, guess_language, sentences
 from .tab import DocTab
 from .theme import theme
@@ -51,21 +67,24 @@ MODES = (("read", "Leggi", "book-open"), ("annotate", "Annota", "highlighter"),
 DEFAULT_TOOL = {"edit": "edit_text"}
 GROUPS = {
     "read": (("Puntatore", ("t:select", "t:hand")),
-             ("Vista", ("fit_width", "fit_page", "cols1", "cols2", "cols3")),
+             ("Vista", ("fit_width", "fit_page", "cols1", "cols2", "cols3", "split_view")),
              ("Leggere meglio", ("reader", "speak", "ruler", "colors")),
-             ("Documento", ("fullscreen", "print", "properties"))),
-    "annotate": (("Sul testo", ("t:highlight", "t:underline", "t:strikeout", "t:squiggly")),
-                 ("Commenti", ("t:note", "t:freetext", "t:stamp")),
-                 ("Disegno", ("t:ink", "t:line", "t:arrow", "t:rect", "t:circle")),
+             ("Spostarsi", ("back", "forward", "autoscroll")),
+             ("Documento", ("t:snapshot", "fullscreen", "print", "properties"))),
+    "annotate": (("Sul testo", ("t:highlight", "t:underline", "t:strikeout", "t:squiggly", "t:area")),
+                 ("Commenti", ("t:note", "t:freetext", "t:callout", "t:stamp")),
+                 ("Disegno", ("t:ink", "t:line", "t:arrow", "t:rect", "t:circle", "t:polyline", "t:polygon",
+                             "t:cloud")),
+                 ("Misure", ("t:measure", "t:measure_path", "t:measure_area", "measure_scale")),
                  ("Aspetto", ("*color", "*width")),
                  ("Correggi", ("t:select", "t:eraser"))),
-    "forms": (("Compila", ("t:select", "next_field")),
-              ("Firma", ("sign", "verify")),
-              ("Crea un modulo", ("t:field_text", "t:field_check", "t:field_combo", "delete_field")),
+    "forms": (("Compila", ("t:select", "next_field", "t:check", "t:cross", "t:dot", "t:date")),
+              ("Firma", ("seal", "initials", "sign", "verify")),
+              ("Crea un modulo", ("auto_fields", "t:field_text", "t:field_check", "t:field_combo", "delete_field")),
               ("Concludi", ("flatten",))),
     "edit": (("Testo", ("t:edit_text", "t:text_new", "replace")),
              ("Immagini", ("t:image", "t:image_new", "image_replace", "image_align", "image_export")),
-             ("Altro", ("t:qr_new", "delete_selected"))),
+             ("Altro", ("t:link", "t:qr_new", "delete_selected"))),
     "pages": (("Ordina", ("page_left", "page_right", "page_rotate_l", "page_rotate_r", "page_duplicate",
                           "page_delete")),
               ("Aggiungi", ("page_blank", "page_insert", "merge")),
@@ -75,7 +94,8 @@ GROUPS = {
                 ("In immagini", ("export_images", "save_images")),
                 ("Scansioni", ("ocr", "deskew")),
                 ("Altre versioni del PDF", ("compress", "gray", "raster", "pdfa")),
-                ("Verso il PDF", ("office_to_pdf", "images_to_pdf"))),
+                ("Verso il PDF", ("office_to_pdf", "images_to_pdf", "text_to_pdf")),
+                ("Tanti insieme", ("batch",))),
     "protect": (("Oscura per sempre", ("t:redact_text", "t:redact", "redact_apply")),
                 ("Proteggi", ("protect", "unprotect", "scrub")),
                 ("Verifica", ("verify", "compare", "a11y", "properties"))),
@@ -97,6 +117,30 @@ TOOLS = {
     "arrow": ("Freccia", "Disegna freccia", "arrow-up-right", "", "Trascina per tracciare una freccia"),
     "rect": ("Riquadro", "Disegna rettangolo", "square", "R", "Trascina per disegnare un rettangolo"),
     "circle": ("Ellisse", "Disegna ellisse", "circle", "", "Trascina per disegnare un'ellisse"),
+    "area": ("Area", "Evidenzia un'area", "square-dashed", "",
+             "Trascina un riquadro: va bene anche su foto e scansioni"),
+    "callout": ("Richiamo", "Aggiungi richiamo con freccia", "message-square-quote", "",
+                "Trascina dal punto da indicare fino a dove vuoi scrivere"),
+    "polyline": ("Spezzata", "Disegna linea spezzata", "waypoints", "",
+                 "Tocca un punto alla volta, doppio clic per finire"),
+    "polygon": ("Poligono", "Disegna poligono", "pentagon", "", "Tocca un angolo alla volta, doppio clic per chiudere"),
+    "cloud": ("Nuvola", "Disegna nuvola di revisione", "cloud", "",
+              "Tocca un angolo alla volta, doppio clic per chiudere"),
+    "measure": ("Distanza", "Misura una distanza", "ruler-dimension-line", "", "Trascina da un capo all'altro"),
+    "measure_path": ("Percorso", "Misura un percorso", "spline", "",
+                     "Tocca un punto alla volta, doppio clic per finire"),
+    "measure_area": ("Superficie", "Misura area e perimetro", "scaling", "",
+                     "Tocca un angolo alla volta, doppio clic per chiudere"),
+    "snapshot": ("Istantanea", "Copia un'area come immagine", "camera", "",
+                 "Trascina un riquadro: lo incolli dove vuoi, come immagine"),
+    "check": ("Spunta", "Metti una spunta", "check", "", "Tocca dove metterla, anche se il modulo non ha campi"),
+    "cross": ("Croce", "Metti una croce", "x", "", "Tocca dove metterla, anche se il modulo non ha campi"),
+    "dot": ("Punto", "Riempi un cerchietto", "circle-dot", "", "Tocca il cerchietto da riempire"),
+    "date": ("Data", "Metti la data di oggi", "calendar", "", "Tocca dove scrivere la data"),
+    "seal": ("Firma a mano", "Metti la firma a mano", "pen-line", "",
+             "Tocca dove metterla. Poi puoi spostarla o ridurla"),
+    "link": ("Collegamento", "Crea o cambia un collegamento", "link-2", "",
+             "Trascina un'area per crearne uno, oppure tocca un collegamento per cambiarlo"),
     "eraser": ("Gomma", "Cancella annotazioni", "eraser", "", "Tocca un'annotazione per eliminarla"),
     "edit_text": ("Modifica testo", "Modifica il testo", "text-cursor-input", "",
                   "Tocca un paragrafo e scrivi: va a capo da solo. Da tastiera: Tab per scegliere, Invio per scrivere"),
@@ -141,6 +185,7 @@ class MainWindow(QMainWindow):
         self.mode, self.tool = "read", "select"
         self.job = None                 # OCR o processo in corso
         self._verifiers: list = []
+        self._closed: list[str] = []
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(640, 480)
         self.acts: dict[str, QAction] = {}
@@ -231,6 +276,20 @@ class MainWindow(QMainWindow):
                                 ("signatures", "signature", "Mostra firme"),
                                 ("attachments", "paperclip", "Mostra allegati")):
             act(f"panel_{key}", text, icon, lambda k=key: self.panel(k))
+        act("back", "Torna dove eri", "arrow-left", lambda: self.view.travel(True), "Alt+Left", short="Indietro",
+            tip="Torna al punto che stavi guardando prima di un salto", words="precedente")
+        act("forward", "Vai di nuovo avanti", "arrow-right", lambda: self.view.travel(False), "Alt+Right",
+            short="Avanti")
+        act("split_view", "Guarda due punti insieme", "split", lambda v: self.tab.show_second(v), "F9",
+            "Divide la finestra: a destra lo stesso documento, da scorrere a parte", short="Due viste", check=True,
+            words="dividi vista confronto")
+        act("autoscroll", "Scorri da solo", "move-vertical", lambda v: self.view.set_auto(v), "",
+            "Il testo scorre da sé. Su e Giù cambiano la velocità, Spazio ferma", short="Scorri", check=True,
+            words="automatico scorrimento")
+        act("reopen", "Riapri l'ultimo documento chiuso", "history", self.reopen, "Ctrl+Shift+T", doc=False,
+            tip="Riapre la scheda chiusa per ultima, o i documenti dell'ultima volta", words="sessione")
+        act("find_folder", "Cerca in una cartella…", "folder-search", self.find_folder, "Ctrl+Shift+F", doc=False,
+            words="trova dentro molti pdf")
         act("side", "Mostra o nascondi pannello laterale", "panel-left", self.toggle_side, "F4")
         act("bookmark", "Aggiungi segnalibro", "bookmark", self.add_bookmark, "Ctrl+D")
         # modifica
@@ -240,8 +299,10 @@ class MainWindow(QMainWindow):
         act("image_export", "Estrai immagine…", "download", self.export_image, short="Estrai")
         act("delete_selected", "Elimina elemento scelto", "trash-2", self.view_delete, short="Elimina")
         # pagine
-        act("page_left", "Sposta pagine prima", "arrow-left", lambda: self.shift_pages(-1), "Alt+Left", short="Prima")
-        act("page_right", "Sposta pagine dopo", "arrow-right", lambda: self.shift_pages(1), "Alt+Right", short="Dopo")
+        act("page_left", "Sposta pagine prima", "arrow-left", lambda: self.shift_pages(-1), "Alt+Shift+Left",
+            short="Prima")
+        act("page_right", "Sposta pagine dopo", "arrow-right", lambda: self.shift_pages(1), "Alt+Shift+Right",
+            short="Dopo")
         act("page_delete", "Elimina pagine", "trash-2", self.delete_pages, short="Elimina")
         act("page_rotate_l", "Ruota a sinistra", "rotate-ccw", lambda: self.rotate(-90), "Ctrl+Shift+L",
             short="Ruota a sin.")
@@ -270,6 +331,12 @@ class MainWindow(QMainWindow):
         act("next_field", "Campo successivo", "chevron-right", self.next_field, "Ctrl+Shift+M", short="Prossimo",
             tip="Va al prossimo campo da compilare. Poi usa Tab")
         act("delete_field", "Elimina campo…", "trash-2", self.delete_field, short="Elimina")
+        act("auto_fields", "Trova da solo i campi", "wand-sparkles", self.auto_fields, short="Automatico",
+            tip="Riconosce righe, puntini e caselle da compilare e ci mette i campi", words="modulo compilabile")
+        act("seal", "Metti la mia firma a mano…", "pen-line", lambda: self.place_seal("Firma"), short="A mano",
+            tip="Scritta, disegnata o da una foto. Non è una firma digitale", words="autografa disegna scrivi")
+        act("initials", "Metti la mia sigla…", "pencil", lambda: self.place_seal("Sigla"), short="Sigla",
+            words="iniziali")
         act("flatten", "Rendi definitivi moduli e commenti", "file", self.flatten, short="Appiattisci",
             words="appiattisci")
         # protezione
@@ -281,7 +348,12 @@ class MainWindow(QMainWindow):
         act("unprotect", "Rimuovi protezione", "lock-open", self.unprotect, short="Sblocca")
         act("sign", "Firma digitale…", "signature", self.sign, short="Firma", words="certificato p12 pades")
         act("verify", "Controlla firme", "badge-check", self.verify, short="Controlla", words="verifica")
+        act("measure_scale", "Scala delle misure…", "ruler", self.measure_scale, short="Scala", words="1:100 taratura")
         # conversione
+        act("batch", "Lavora su molti file…", "files", self.batch, doc=False, short="Molti file",
+            tip="La stessa operazione su un gruppo di documenti", words="lotto serie cartella tutti")
+        act("text_to_pdf", "Da testo o Markdown a PDF…", "file-text", self.text_to_pdf, doc=False, short="Da testo",
+            words="md txt")
         act("ocr", "Riconosci testo (OCR)…", "scan-text", self.run_ocr, short="OCR", words="scansione tesseract lingue")
         act("deskew", "Raddrizza scansioni", "scan-line", self.deskew, short="Raddrizza", words="storto inclinato")
         act("office_to_pdf", "Da Word, Excel o PowerPoint a PDF…", "arrow-right-left", self.office_to_pdf, doc=False,
@@ -477,12 +549,13 @@ class MainWindow(QMainWindow):
             for n in names:
                 target.addSeparator() if n == "|" else target.addAction(self.acts[n])
 
-        add(("open", "save", "save_as", "print", "|"))
+        add(("open", "reopen", "find_folder", "|", "save", "save_as", "print", "|"))
         hidden = {"*color", "*width"}
         for title, names in (("Documento aperto", ("undo", "redo", "|", "copy", "select_all", "find", "replace", "|",
                                                    "bookmark", "side")),
                              ("Vista", ("fit_width", "fit_page", "zoom_100", "zoom_in", "zoom_out", "|", "cols1",
-                                        "cols2", "cols3", "|", "reader", "speak", "ruler", "colors", "fullscreen"))):
+                                        "cols2", "cols3", "split_view", "|", "back", "forward", "autoscroll", "|",
+                                        "reader", "speak", "ruler", "colors", "fullscreen"))):
             add(names, menu.addMenu(title))
         for mode, title, icon in MODES[1:]:         # stessi nomi e stesso ordine delle barre
             sub = menu.addMenu(title)
@@ -564,6 +637,10 @@ class MainWindow(QMainWindow):
         self.acts["redo"].setEnabled(bool(pdf.redo_label()))
         self.acts["undo"].setText(f"Annulla {pdf.undo_label().lower()}" if pdf.undo_label() else "Annulla")
         self.acts["redo"].setText(f"Ripeti {pdf.redo_label().lower()}" if pdf.redo_label() else "Ripeti")
+        behind, ahead = tab.view.can_travel()
+        self.acts["back"].setEnabled(behind)
+        self.acts["forward"].setEnabled(ahead)
+        self.acts["split_view"].setChecked(tab.second is not None and tab.second.isVisible())
         self.acts["save"].setEnabled(pdf.modified)
         self.save_button.setEnabled(pdf.modified)
         self.acts["reader"].setChecked(tab.reader.isVisible())
@@ -623,6 +700,10 @@ class MainWindow(QMainWindow):
     def use_tool(self, name: str) -> None:
         if not self.tab:
             return
+        if name == "seal" and not self.view.seal:
+            self.acts["t:select"].setChecked(True)
+            self.place_seal("Firma")
+            return
         home = next((m for m, names in TOOLBARS.items() if f"t:{name}" in names), self.mode)
         if name != "select" and f"t:{name}" not in TOOLBARS[self.mode] and home != self.mode:
             self.set_mode(home)
@@ -655,6 +736,7 @@ class MainWindow(QMainWindow):
             selection = view.selection
             view.set_tool(self.tool)
             view.selection = selection
+            view.measure = self._measure_text
 
     def _color(self, value: str) -> None:
         self.settings.set("annot_color", value)
@@ -695,6 +777,9 @@ class MainWindow(QMainWindow):
         view.blocks.done.connect(lambda r: self._safe(lambda: self._write_block(r)))
         view.regionDrawn.connect(lambda *a: self._safe(lambda: self._region(*a)))
         view.pointPicked.connect(lambda *a: self._safe(lambda: self._point(*a)))
+        view.pointsDrawn.connect(lambda *a: self._safe(lambda: self._drawn(*a)))
+        view.historyChanged.connect(lambda: self._sync_if(tab))
+        view.autoStopped.connect(lambda: self.acts["autoscroll"].setChecked(False))
         view.contextRequested.connect(lambda *a: self._safe(lambda: self._context(*a)))
         view.failed.connect(self.fail)
         view.filesDropped.connect(lambda files: [self.open_path(f) for f in files])
@@ -702,11 +787,18 @@ class MainWindow(QMainWindow):
         pdf.pagesChanged.connect(lambda _p: QTimer.singleShot(0, lambda: self._sync_if(tab)))
         tab.toc.addRequested.connect(self.acts["bookmark"].trigger)
         tab.toc.failed.connect(self.fail)
+        tab.toc.page = lambda: view.page
+        tab.toc.renameRequested.connect(lambda k, t: self._safe(lambda: self._rename_bookmark(k, t)))
+        tab.toc.fromTitles.connect(lambda: self._safe(self.bookmarks_from_titles))
         tab.search.replaceOne.connect(lambda *a: self._safe(lambda: self._replace_one(*a)))
         tab.search.replaceAll.connect(lambda *a: self._safe(lambda: self._replace_all(*a)))
         tab.search.markAll.connect(lambda hits: self._safe(lambda: self._mark_hits(hits)))
         tab.comments.editRequested.connect(lambda a: self._safe(lambda: self._edit_annot(a)))
         tab.comments.deleteRequested.connect(lambda a: self._safe(lambda: self.pdf.delete_annot(a.page, a.xref)))
+        tab.comments.replyRequested.connect(lambda a: self._safe(lambda: self._reply(a)))
+        tab.comments.stateRequested.connect(lambda a, state: self._safe(
+            lambda: marks.set_state(self.pdf, a, state, self.settings.get("author"))))
+        tab.comments.exportRequested.connect(lambda: self._safe(self.comments_summary))
         tab.signatures.verifyRequested.connect(self.acts["verify"].trigger)
         tab.signatures.saveRequested.connect(lambda r: self._safe(lambda: self._save_report(r)))
         tab.signatures.signRequested.connect(self.acts["sign"].trigger)
@@ -779,6 +871,9 @@ class MainWindow(QMainWindow):
                 return False
         if isinstance(self.job, ocr.OcrJob) and self.job.pdf is tab.pdf:
             self.cancel_job()
+        path = tab.envelope or tab.pdf.path
+        if path:
+            self._closed = [*(p for p in self._closed if p != path), path][-20:]
         if tab.pdf.path and self.settings.get("restore_position"):
             self.settings.set_position(tab.pdf.path, tab.view.page)
         self.tabs.removeTab(k)
@@ -788,11 +883,14 @@ class MainWindow(QMainWindow):
         return True
 
     def closeEvent(self, e) -> None:
+        opened = [t.envelope or t.pdf.path for t in self.all_tabs()]
         while self.tabs.count() > 1:
             if not self.close_tab(self.tabs.count() - 1):
                 e.ignore()
                 return
         self.cancel_job()
+        if any(opened):
+            self.settings.set_session([p for p in opened if p])
         self.settings.sync()
         e.accept()
 
@@ -802,6 +900,14 @@ class MainWindow(QMainWindow):
             return os.path.dirname(self.pdf.path)
         recent = next((p for p in self.settings.recents() if os.path.isdir(os.path.dirname(p))), "")
         return os.path.dirname(recent) or str(Path.home())
+
+    def reopen(self) -> None:
+        paths = [self._closed.pop()] if self._closed else self.settings.session()
+        paths = [p for p in paths if os.path.isfile(p)]
+        if not paths:
+            raise PdfError("Non ci sono documenti da riaprire.")
+        for p in paths:
+            self.open_path(p)
 
     def open_dialog(self) -> None:
         files, _ = QFileDialog.getOpenFileNames(self, "Apri", self._folder(), ANY_FILTER)
@@ -837,6 +943,9 @@ class MainWindow(QMainWindow):
             except Exception as exc:
                 self.fail(exc)
                 return None
+        if real.lower().endswith(create.TEXT):
+            self._safe(lambda: self._open_text(real))
+            return self.tab
         pdf = self._load(path)
         if pdf is None:
             return None
@@ -859,6 +968,16 @@ class MainWindow(QMainWindow):
             self.say("Il file era danneggiato: ho recuperato quello che si poteva. Salvane una copia.", "info",
                      "Salva copia", self.acts["save_as"].trigger)
         return tab
+
+    def _open_text(self, path: str) -> None:
+        self._add_new(create.from_text(path), f"{Path(path).stem}.pdf")
+        self.settings.add_recent(path)
+
+    def text_to_pdf(self) -> None:
+        kinds = " ".join(f"*{k}" for k in create.TEXT)
+        path, _ = QFileDialog.getOpenFileName(self, "Scegli un file di testo", self._folder(), f"Testo ({kinds})")
+        if path:
+            self._open_text(path)
 
     def _load(self, path: str) -> PdfDoc | None:
         """Apre un file chiedendo la password se serve."""
@@ -1049,11 +1168,15 @@ class MainWindow(QMainWindow):
         if what == "edit_annot":
             self._edit_annot(data)
             return
+        if what == "link":
+            self._edit_link(*data)
+            return
         menu = QMenu(self)
         sel, view = self.view.selected, self.view
         if sel is not None:
             if hasattr(sel, "kind"):
                 menu.addAction("Modifica testo del commento…", lambda: self._safe(lambda: self._edit_annot(sel)))
+                menu.addAction("Rispondi…", lambda: self._safe(lambda: self._reply(sel)))
             else:
                 menu.addAction(self.acts["image_replace"])
                 menu.addAction(self.acts["image_align"])
@@ -1089,12 +1212,169 @@ class MainWindow(QMainWindow):
             self.pdf.add_bookmark(title.strip(), page)
             self.panel("toc")
 
+    def _rename_bookmark(self, index: int, old: str) -> None:
+        title = dialogs.TextDialog.get(self, "Rinomina segnalibro", "Nome", old, ok="Rinomina")
+        if title:
+            self.pdf.edit_bookmark(index, title=title.strip())
+
+    def bookmarks_from_titles(self) -> None:
+        self._free()
+        pdf = self.pdf
+        if pdf.toc() and not ask(self, "Sostituire i segnalibri?", "Quelli che ci sono lasciano il posto ai titoli "
+                                 "riconosciuti. Puoi annullare.", "Sostituisci"):
+            return
+
+        def done(folder: Path) -> None:
+            toc = json.loads((folder / "toc.json").read_text(encoding="utf-8"))
+            if not toc:
+                self.say("Non ho riconosciuto titoli in questo documento. Puoi aggiungere i segnalibri a mano.")
+            elif pdf.doc is not None:
+                pdf.replace_bookmarks(toc)
+                self.say(f"Segnalibri creati: {len(toc)}. Dai un'occhiata: li ho dedotti dall'aspetto.", "ok")
+        self.message.setText("Cerco i titoli…")
+        self._process(["headings", "{tmp}/toc.json"], pdf.export_bytes(), done)
+
+    # ------------------------------------------------------------ commenti
+    def _reply(self, a) -> None:
+        text = dialogs.TextDialog.get(self, "Rispondi", "Risposta", multi=True, ok="Rispondi", intro=a.text[:200])
+        if text:
+            marks.reply(self.pdf, a, text.strip(), self.settings.get("author"))
+            self.panel("comments")
+
+    def comments_summary(self) -> None:
+        self.pdf.require(pymupdf.PDF_PERM_COPY, "copiare i commenti")
+        out = self._ask_save("Salva il riepilogo", f"{Path(self.pdf.title).stem} - commenti.html",
+                             "Pagina web (*.html);;Tabella per Excel (*.csv);;Testo (*.txt)", "html")
+        if out:
+            n = marks.summary(self.pdf, out)
+            self.say(f"Riepilogo di {n} commenti pronto.", "ok", "Apri",
+                     lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(out)))
+
+    # ------------------------------------------------------------ misure, firma a mano, collegamenti
+    def _factor(self) -> tuple[float, str]:
+        unit = self.settings.get("measure_unit")
+        unit = unit if unit in marks.UNITS else "cm"
+        try:
+            return float(self.settings.get("measure_ratio")) / marks.UNITS[unit], unit
+        except ValueError:
+            return 1 / marks.UNITS[unit], unit
+
+    def _measure_text(self, tool: str, points: list) -> str:
+        kind = {"measure": "distance", "measure_path": "path", "measure_area": "area"}.get(tool)
+        return marks.measured(kind, points, *self._factor()) if kind and len(points) > 1 else ""
+
+    def measure_scale(self) -> None:
+        sel, known = self.view.selected, 0
+        if sel is not None and getattr(sel, "kind", "") == "Line" and marks.is_measure(self.pdf, sel.xref):
+            known = marks.line_length(self.pdf, sel.page, sel.xref)
+        d = dialogs.ScaleDialog(self, self.settings.get("measure_ratio"), self.settings.get("measure_unit"), known)
+        if d.exec():
+            ratio, unit = d.value()
+            self.settings.set("measure_ratio", ratio)
+            self.settings.set("measure_unit", unit)
+            self.say(f"Le prossime misure usano la scala 1:{ratio}.", "ok")
+
+    def _drawn(self, tool: str, i: int, points: list) -> None:
+        view, author = self.view, self.settings.get("author")
+        if tool == "callout":
+            text = dialogs.TextDialog.get(self, "Richiamo", "Testo", multi=True, ok="Aggiungi")
+            if text:
+                end = pymupdf.Point(points[1]) * self.pdf.page(i).rotation_matrix
+                w, h = 170, 15 * (text.count("\n") + 1 + max(map(len, text.split("\n"))) // 30) + 8
+                pw, ph = self.pdf.size(i)
+                x = max(4, min(end.x if points[1][0] >= points[0][0] else end.x - w, pw - w - 4))
+                y = max(4, min(end.y - h / 2, ph - h - 4))
+                box = (pymupdf.Rect(x, y, x + w, y + h) * self.pdf.page(i).derotation_matrix).normalize()
+                marks.add_callout(self.pdf, i, points[0], box, text, _rgb(view.color), author)
+        elif tool.startswith("measure"):
+            factor, unit = self._factor()
+            kind = {"measure": "distance", "measure_path": "path", "measure_area": "area"}[tool]
+            color = view.color if QColor(view.color).lightness() < 150 else "#1c5fd1"
+            text = marks.add_measure(self.pdf, i, kind, points, _rgb(color), factor=factor, unit=unit, author=author)
+            self.say(f"Misura: {text}")
+        else:
+            marks.add_points(self.pdf, i, tool, points, _rgb(view.color), view.line_width, author)
+
+    def place_seal(self, what: str, new: bool = False) -> None:
+        """Firma o sigla: se ce n'è una ricordata si usa quella, altrimenti la si crea."""
+        kept = None if new else unpack(self.settings.seal(what))
+        if kept is None:
+            d = SealDialog(self, what)
+            if not d.exec():
+                return
+            kept = d.seal
+            self.settings.set_seal(what, pack(kept) if d.keep.isChecked() else None)
+        else:
+            self.say(f"{what} pronta: tocca dove metterla.", "info", "Cambiala",
+                     lambda: self._safe(lambda: self.place_seal(what, True)))
+        self.view.seal = {**kept, "width": 150 if what == "Firma" else 46}
+        self.use_tool("seal")
+
+    def _edit_link(self, i: int, link: dict) -> None:
+        d = dialogs.LinkDialog(self, self.pdf.count, link)
+        if not d.exec():
+            return
+        if d.dropped:
+            marks.delete_link(self.pdf, i, link)
+        else:
+            marks.set_link(self.pdf, i, None, d.target(), link)
+
+    def _snapshot(self, i: int, rect) -> None:
+        self.pdf.require(pymupdf.PDF_PERM_COPY, "copiare il contenuto")
+        image = self.pdf.render(i, 300 / 72, self.pdf.to_display(i, rect))
+        QApplication.clipboard().setImage(image)
+
+        def keep() -> None:
+            out = self._ask_save("Salva l'istantanea", f"{Path(self.pdf.title).stem}_area.png", "PNG (*.png)", "png")
+            if out and not image.save(out, "PNG"):
+                raise PdfError(f"Non riesco a scrivere {out}.")
+        self.say("Area copiata come immagine: puoi incollarla.", "ok", "Salva file", lambda: self._safe(keep))
+
+    # ------------------------------------------------------------ lavori su molti file
+    def batch(self) -> None:
+        d = BatchDialog(self, self.settings.get("ocr_langs"))
+        if self.tab and self.pdf.path:
+            d.add([self.pdf.path])
+        d.exec()
+
+    def find_folder(self) -> None:
+        def show(path: str, page: int, words: str) -> None:
+            if self.open_path(path):
+                self.set_mode("read")
+                self.view.go_to(page)
+                self.panel("search")
+                self.tab.search.field.setText(words)
+        self.finder = FindDialog(self, self._folder())
+        self.finder.openAt.connect(lambda *a: self._safe(lambda: show(*a)))
+        self.finder.show()          # resta aperta: si passa da un risultato all'altro
+
+    def auto_fields(self) -> None:
+        if not self._may_edit():
+            return
+        n = autofields.create(self.pdf)
+        if n:
+            self.say(f"Campi creati: {n}. Controlla i nomi e togli quelli di troppo.", "ok", "Annulla",
+                     self.acts["undo"].trigger)
+        else:
+            self.say("Non ho trovato righe o caselle da compilare. Puoi aggiungere i campi a mano.")
+
     # ------------------------------------------------------------ strumenti che chiedono dati
     def _point(self, tool: str, i: int, pt) -> None:
         if tool == "note":
             text = dialogs.TextDialog.get(self, "Nuova nota", "Testo", multi=True, ok="Aggiungi nota")
             if text:
                 self.pdf.add_note(i, tuple(pt), text, _rgb(self.view.color), self.settings.get("author"))
+        elif tool in marks.TICKS:
+            marks.add_tick(self.pdf, i, tool, tuple(pt), _rgb(self._ink()), 12, self.settings.get("author"))
+        elif tool == "date":
+            page = self.pdf.page(i)
+            at = pymupdf.Point(pt) * page.rotation_matrix
+            box = (pymupdf.Rect(at.x, at.y - 9, at.x + 70, at.y + 9) * page.derotation_matrix).normalize()
+            self.pdf.add_freetext(i, box, marks.today(), _rgb(self._ink()), 11, self.settings.get("author"))
+
+    def _ink(self) -> str:
+        """Il colore scelto, se si legge sulla carta; altrimenti un inchiostro scuro."""
+        return "#1a2130" if QColor(self.view.color).lightness() > 130 else self.view.color
 
     def _region(self, tool: str, i: int, rect) -> None:
         view, author = self.view, self.settings.get("author")
@@ -1105,8 +1385,21 @@ class MainWindow(QMainWindow):
                 shown = self.pdf.to_display(i, rect)
                 need = pymupdf.Rect(shown.x0, shown.y0, shown.x1, max(shown.y1, shown.y0 + 12 * 1.35 * lines + 6))
                 rect = (need * self.pdf.page(i).derotation_matrix).normalize()
-                color = "#1a2130" if QColor(view.color).lightness() > 130 else view.color
-                self.pdf.add_freetext(i, rect, text, _rgb(color), 12, author)
+                self.pdf.add_freetext(i, rect, text, _rgb(self._ink()), 12, author)
+        elif tool == "area":
+            marks.add_area(self.pdf, i, rect, _rgb(view.color), author)
+        elif tool == "snapshot":
+            self._snapshot(i, rect)
+        elif tool == "link":
+            d = dialogs.LinkDialog(self, self.pdf.count)
+            if d.exec():
+                marks.set_link(self.pdf, i, rect, d.target())
+        elif tool == "seal":
+            xref = marks.add_seal(self.pdf, i, self._shaped(i, rect), view.seal, author)
+            self.use_tool("select")
+            view.selected = next((a for a in self.pdf.annots(i) if a.xref == xref), None)
+            view.selectionSettled.emit()
+            view.viewport().update()
         elif tool == "stamp":
             names = ["APPROVATO", "BOZZA", "RISERVATO", "URGENTE", "PAGATO", "COPIA", "ANNULLATO"]
             text, ok = QInputDialog.getItem(self, "Timbro", "Scegli o scrivi il testo:", names, 0, True)
@@ -1137,6 +1430,14 @@ class MainWindow(QMainWindow):
                 if not choices:
                     return
             self.pdf.add_field(i, kind, rect, name.strip(), choices)
+
+    def _shaped(self, i: int, rect) -> pymupdf.Rect:
+        """Il riquadro trascinato, ristretto alle proporzioni della firma."""
+        r, seal = self.pdf.to_display(i, rect), self.view.seal
+        k = min(r.width / seal["w"], r.height / seal["h"])
+        w, h = seal["w"] * k / 2, seal["h"] * k / 2
+        c = pymupdf.Point((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2)
+        return (pymupdf.Rect(c.x - w, c.y - h, c.x + w, c.y + h) * self.pdf.page(i).derotation_matrix).normalize()
 
     def _annot(self):
         sel = self.view.selected
@@ -1323,9 +1624,17 @@ class MainWindow(QMainWindow):
     def split(self) -> None:
         if self.pdf.count < 2:
             raise PdfError("Il documento ha una sola pagina.")
-        d = dialogs.SplitDialog(self, self.pdf.count)
+        pdf = self.pdf
+        d = dialogs.SplitDialog(self, pdf.count, sum(1 for level, _, _ in pdf.toc() if level == 1))
         if d.exec() and (folder := QFileDialog.getExistingDirectory(self, "Cartella", self._folder())):
-            files = self.pdf.split(folder, d.every.value())
+            parts = {"every": lambda: pdf.parts_every(d.every.value()),
+                     "ranges": lambda: [(p, "") for p in d.parts()], "bookmarks": pdf.parts_bookmarks,
+                     "blank": pdf.parts_blank, "size": lambda: pdf.parts_size(d.size.value() * 1_000_000)}
+            QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+            try:
+                files = pdf.split(folder, parts[d.way.currentData()]())
+            finally:
+                QApplication.restoreOverrideCursor()
             self.say(f"Creati {len(files)} file in {folder}", "ok", "Apri cartella",
                      lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(folder)))
 
@@ -1435,7 +1744,8 @@ class MainWindow(QMainWindow):
                 return
             if not self.save():
                 return
-        d = dialogs.SignDialog(self, self.view.page, pdf.count)
+        hand = unpack(self.settings.seal("Firma"))
+        d = dialogs.SignDialog(self, self.view.page, pdf.count, tsa=self.settings.get("tsa_url"), has_hand=bool(hand))
         if not d.exec():
             return
         out = self._ask_save("Salva copia firmata", f"{Path(pdf.title).stem}_firmato.pdf")
@@ -1453,10 +1763,18 @@ class MainWindow(QMainWindow):
             r = pymupdf.Rect(x, y, x + bw, y + bh) * p.derotation_matrix * ~p.transformation_matrix
             box = tuple(r.normalize())
         data = Path(pdf.path).read_bytes() if pdf.path else pdf.export_bytes()
+        tsa = d.tsa.text().strip()
+        self.settings.set("tsa_url", tsa)
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
-            who = signing.sign_file(data, out, d.file.edit.text(), d.pw.text(), reason=d.reason.text(),
-                                    location=d.location.text(), page=page, box=box, pdf_password=pdf.password)
+            with tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True) as tmp:
+                picture = ""
+                if hand and d.hand.isChecked() and box:
+                    picture = str(Path(tmp) / "firma.pdf")
+                    marks.seal_page(hand, picture)
+                who = signing.sign_file(data, out, d.file.edit.text(), d.pw.text(), reason=d.reason.text(),
+                                        location=d.location.text(), page=page, box=box, pdf_password=pdf.password,
+                                        tsa=tsa, picture=picture)
         finally:
             QApplication.restoreOverrideCursor()
         log.info("documento firmato")
@@ -1515,6 +1833,17 @@ class MainWindow(QMainWindow):
             finally:
                 QApplication.restoreOverrideCursor()
         self.settings.add_recent(path)
+        if path.lower().endswith(".xml"):
+            data = Path(path).read_bytes()
+        if create.is_invoice(data):
+            title = Path(name or path).name
+            tab = self._add_new(create.from_invoice(data, title), f"{Path(title).stem}.pdf")
+            if name or b"Signature" in data:
+                tab.envelope = path
+                self.verify(quiet=True)
+            return tab
+        if path.lower().endswith(".xml"):
+            data = b""
         if data[:1024].find(b"%PDF-") >= 0:
             tab = self._add_new(data, name)
             tab.envelope = path
@@ -1944,5 +2273,5 @@ class MainWindow(QMainWindow):
 
 
 def edit_tools() -> set[str]:
-    return {"edit_text", "text_new", "image", "image_new", "qr_new", "redact", "redact_text",
+    return {"link", "edit_text", "text_new", "image", "image_new", "qr_new", "redact", "redact_text",
             "field_text", "field_check", "field_combo"}

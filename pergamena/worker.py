@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import sys
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def _compress(doc, out: str, dpi: str, quality: str) -> None:
 
 
 def _images(doc, folder: str, stem: str, dpi: str, fmt: str, pages: str) -> None:
-    chosen = [int(v) for v in pages.split(",")]
+    chosen = [int(v) for v in pages.split(",")] if pages else list(range(len(doc)))
     for n, i in enumerate(chosen):
         name = Path(folder) / f"{stem}_{i + 1:0{len(str(doc.page_count))}d}.{fmt}"
         pix = doc[i].get_pixmap(dpi=int(dpi), alpha=False)
@@ -93,6 +94,45 @@ def _new(doc, out: str, job: str, *args: str) -> dict | None:
     return info
 
 
+def _to_pdf(source: Path, out: Path) -> None:
+    """Da Word, Excel, immagine o testo a PDF."""
+    from . import create, tools
+    kind = source.suffix.lower()
+    if kind in tools.OFFICE:
+        tools.office_to_pdf(source, source.parent).replace(out)
+    elif kind in create.TEXT:
+        out.write_bytes(create.from_text(str(source)))
+    else:
+        with pymupdf.open(source) as image:
+            out.write_bytes(image.convert_to_pdf())
+
+
+def _find(needle: str, listing: str) -> dict:
+    """Cerca in tanti PDF: una riga JSON per ogni pagina che contiene il testo."""
+    from .engine import PdfError
+    paths, found, failed = json.loads(Path(listing).read_text(encoding="utf-8")), 0, []
+    wanted = " ".join(needle.casefold().split())
+    if not wanted:
+        raise PdfError("Scrivi cosa cercare.")
+    for n, path in enumerate(paths):
+        try:
+            with pymupdf.open(path) as doc:
+                if doc.needs_pass:
+                    raise ValueError("protetto da password")
+                for i in range(len(doc)):
+                    text = " ".join(doc[i].get_text(flags=pymupdf.TEXT_DEHYPHENATE).split())
+                    at = text.casefold().find(wanted)
+                    if at >= 0:
+                        found += 1
+                        start = max(0, at - 40)
+                        near = text[start:at + len(wanted) + 60]
+                        print(json.dumps({"path": path, "page": i, "text": near}), flush=True)
+        except Exception as exc:
+            failed.append([path, str(exc)])
+        progress(n + 1, len(paths))
+    return {"count": found, "failed": failed}
+
+
 def main(args: list[str]) -> int:
     """LAVORO IN ARGOMENTI…; la password arriva su stdin, l'esito in info.json accanto a IN."""
     from .engine import PdfError
@@ -107,6 +147,12 @@ def main(args: list[str]) -> int:
             from . import tools
             tools.office_to_pdf(Path(rest[0]), Path(rest[1]))
             return 0
+        if job == "to_pdf":
+            _to_pdf(Path(source), Path(rest[0]))
+            return 0
+        if job == "find":
+            (here / "info.json").write_text(json.dumps(_find(*rest)))
+            return 0
         doc = _open(source, password)
         if job == "compress":
             _compress(doc, *rest)
@@ -120,6 +166,24 @@ def main(args: list[str]) -> int:
         elif job == "pdfa":
             from . import tools
             tools.to_pdfa(Path(source), Path(rest[0]), here)
+        elif job == "ocr":
+            from . import export
+            info = {"count": export.recognise(doc, rest[1], progress)}
+            doc.save(rest[0], garbage=2, deflate=1, encryption=pymupdf.PDF_ENCRYPT_KEEP)
+        elif job == "headings":
+            from . import marks
+            info = {"count": marks.headings(rest[0], doc)}
+        elif job == "text":
+            chunks = [page.get_text(sort=True) for page in doc]
+            if not any(c.strip() for c in chunks):
+                raise PdfError("Non c'è testo: è una scansione, prima serve il riconoscimento.")
+            Path(rest[0]).write_text("\f".join(chunks), encoding="utf-8")
+        elif job == "lock":
+            secret = sys.stdin.readline().rstrip("\n")
+            owner = secrets.token_urlsafe(24)
+            doc.save(rest[0], encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw=secret, owner_pw=owner,
+                     permissions=int(pymupdf.PDF_PERM_ACCESSIBILITY | pymupdf.PDF_PERM_PRINT | pymupdf.PDF_PERM_COPY
+                                     | pymupdf.PDF_PERM_ANNOTATE | pymupdf.PDF_PERM_FORM), garbage=2, deflate=1)
         elif job == "new":
             info = _new(doc, *rest)
         else:

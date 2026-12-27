@@ -199,6 +199,8 @@ def main(argv: list[str] | None = None) -> int:
         server.newConnection.connect(incoming)
     log.info("%s %s avviato", APP_NAME, __version__)
     app.window = win
+    if not files and settings.get("reopen_session"):
+        files = [p for p in settings.session() if os.path.isfile(p)]
     for f in files:
         win.open_path(f)
     return app.exec()
