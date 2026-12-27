@@ -486,6 +486,33 @@ def test_p7m(sample, tmp_path, p12):
         verifica.content(str(bad))
 
 
+@pytest.mark.parametrize(("permission", "level"), [("NO_CHANGES", "bad"), ("FILL_FORMS", "warn"), (None, "warn")])
+def test_certified_then_filled(tmp_path, p12, permission, level):
+    """Un modulo compilato dopo la firma è un errore se chi ha certificato il PDF non ammetteva modifiche."""
+    import io
+
+    from pyhanko.pdf_utils.generic import pdf_string
+    from pyhanko.pdf_utils.incremental_writer import IncrementalPdfFileWriter
+    from pyhanko.sign import fields, signers
+    doc = pymupdf.open()
+    widget = pymupdf.Widget()
+    widget.field_type, widget.field_name = pymupdf.PDF_WIDGET_TYPE_TEXT, "importo"
+    widget.rect, widget.field_value = pymupdf.Rect(72, 90, 250, 110), "100"
+    doc.new_page().add_widget(widget)
+    certify = {"certify": True, "docmdp_permissions": fields.MDPPerm[permission]} if permission else {}
+    signed = signers.sign_pdf(IncrementalPdfFileWriter(io.BytesIO(doc.tobytes())),
+                              signers.PdfSignatureMetadata(field_name="Firma1", **certify),
+                              signer=signers.SimpleSigner.load_pkcs12(p12[0], passphrase=b"segreta"))
+    writer = IncrementalPdfFileWriter(io.BytesIO(signed.getvalue()))
+    field = next(f for f in writer.root["/AcroForm"]["/Fields"] if f.get_object()["/T"] == "importo")
+    field.get_object()["/V"] = pdf_string("9999")
+    writer.mark_update(field)
+    for name, data, expected in (("prima", signed.getvalue(), "ok"), ("dopo", None, level)):
+        with (tmp_path / f"{name}.pdf").open("wb") as fh:
+            fh.write(data) if data else writer.write(fh)
+        assert verify(str(tmp_path / f"{name}.pdf"), trusted=[p12[1]]).level == expected
+
+
 def test_trusted_list_included():
     from pergamena import motore_firme
     assert "Trusted List AgID n." in motore_firme.ARCHIVIO.tsl_descrizione
