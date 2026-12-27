@@ -79,17 +79,31 @@ fun Engine.pieces(i: Int): List<TextPiece> {
         }
     })
     val out = ArrayList<TextPiece>()
-    for (b in blocks) {
-        var open = ArrayList<List<Glyph>>()
-        fun close() {
-            if (open.isNotEmpty()) out += piece(i, open)
-            open = ArrayList()
-        }
-        for (line in b) {
-            val l = line.dropLastWhile { Character.isWhitespace(it.c) }.dropWhile { Character.isWhitespace(it.c) }
-            if (l.isEmpty()) continue
+    val lines = blocks.map { b -> b.map { line -> line.dropLastWhile { Character.isWhitespace(it.c) }.dropWhile { Character.isWhitespace(it.c) } }.filter { it.isNotEmpty() } }
+    // Fin dove arriva la colonna di chi comincia a quell'altezza: serve a capire se una riga è finita o è andata a capo.
+    val column = lines.flatten().groupBy { Math.round(it[0].box.x0) to it[0].look }.mapValues { (_, l) -> l.maxOf { it.last().box.x1 } }
+    var open = ArrayList<List<Glyph>>()
+    fun close() {
+        if (open.isNotEmpty()) out += piece(i, open)
+        open = ArrayList()
+    }
+    for (b in lines) {
+        var fresh = true
+        for (l in b) {
             val before = open.lastOrNull()
-            if (before != null) {
+            if (before != null && fresh) {
+                // Con le righe distanziate MuPDF fa di ognuna un blocco: si ricuce solo se la riga prima era piena.
+                val size = before[0].look.size
+                val gap = l[0].y - before[0].y
+                val word = l.takeWhile { !Character.isWhitespace(it.c) }
+                val edge = column[Math.round(l[0].box.x0) to l[0].look] ?: 0f
+                val room = edge - before.last().box.x1
+                val same = open.size == 1 || abs(gap - (before[0].y - open[open.size - 2][0].y)) < size * .15f
+                if (l[0].look != before[0].look || abs(l[0].box.x0 - before[0].box.x0) > .8f || gap < size * .8f || gap > size * 1.9f || !same ||
+                    word.last().box.x1 - word[0].box.x0 + size * .2f < room) close()
+            }
+            fresh = false
+            if (before != null && open.isNotEmpty()) {
                 val gap = l[0].y - before[0].y
                 val size = before[0].look.size
                 val short = open.size > 1 && before.last().box.x1 < open.dropLast(1).maxOf { it.last().box.x1 } - size * 6
@@ -98,8 +112,8 @@ fun Engine.pieces(i: Int): List<TextPiece> {
             }
             open += l
         }
-        close()
     }
+    close()
     return out
 }
 
@@ -502,9 +516,9 @@ fun Engine.deletePicture(p: PagePicture) = edit("Elimina immagine", p.page) {
     Unit
 }
 
-/** Sposta e ridimensiona; con [other] mette al suo posto un'altra immagine. */
-fun Engine.placePicture(p: PagePicture, to: Box, other: File? = null) = edit(if (other == null) "Sposta immagine" else "Sostituisci immagine", p.page) { d ->
-    val under = pieces(p.page).any { t -> t.box.x0 < p.box.x1 && t.box.x1 > p.box.x0 && t.box.y0 < p.box.y1 && t.box.y1 > p.box.y0 }
+/** Sposta e ridimensiona; con [other] mette al suo posto un'altra immagine. [front] decide se sta sopra o sotto al testo. */
+fun Engine.placePicture(p: PagePicture, to: Box, other: File? = null, front: Boolean? = null) = edit(if (other == null) "Sposta immagine" else "Sostituisci immagine", p.page) { d ->
+    val under = if (front != null) !front else pieces(p.page).any { t -> t.box.x0 < p.box.x1 && t.box.x1 > p.box.x0 && t.box.y0 < p.box.y1 && t.box.y1 > p.box.y0 }
     val old = takeOut(p)
     val w = PageWriter(d, this, p.page)
     if (other == null) {

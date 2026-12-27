@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Le autorità di certificazione pubblicano gli elenchi dei certificati revocati anche, e spesso soltanto, su http semplice.
+    Va bene così: le risposte sono firmate da loro e Pergamena controlla quella firma prima di crederci.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system"/>
+        </trust-anchors>
+    </base-config>
+</network-security-config>

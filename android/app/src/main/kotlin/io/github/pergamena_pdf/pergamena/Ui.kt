@@ -132,10 +132,10 @@ class Ui(val ctx: Activity) {
     }
 
     /** Sfondo di un controllo: onda al tocco e bordo ben visibile quando ci si arriva da tastiera. */
-    fun touch(color: Int, radius: Int, stroke: Int = 0): Drawable {
+    fun touch(color: Int, radius: Int, stroke: Int = 0, selected: Boolean = true): Drawable {
         val states = StateListDrawable()
         states.addState(intArrayOf(android.R.attr.state_focused), box(color, radius, p.focus, 3))
-        states.addState(intArrayOf(android.R.attr.state_selected), box(p.tint, radius, if (p.key == "contrast") p.accent else 0))
+        if (selected) states.addState(intArrayOf(android.R.attr.state_selected), box(p.tint, radius, if (p.key == "contrast") p.accent else 0))
         states.addState(intArrayOf(), box(color, radius, stroke))
         val wave = p.accent and 0xffffff or 0x33000000
         return RippleDrawable(ColorStateList.valueOf(wave), states, box(Color.WHITE, radius))
@@ -186,7 +186,17 @@ class Ui(val ctx: Activity) {
         setOnClickListener { click() }
     }
 
-    fun button(s: String, primary: Boolean = false, icon: Int = 0, click: () -> Unit): Button = Button(ctx).apply {
+    fun button(s: String, primary: Boolean = false, icon: Int = 0, click: () -> Unit): Button = object : Button(ctx) {
+        // L'icona sta accanto alle parole anche quando il pulsante è largo quanto lo schermo.
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            val d = compoundDrawablesRelative[0] ?: return
+            val words = layout ?: return
+            val free = (width - compoundPaddingLeft - compoundPaddingRight - (0 until words.lineCount).maxOf { words.getLineWidth(it) }) / 2
+            val x = maxOf(0, free.toInt()) * if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1 else 1
+            d.setBounds(x, 0, x + dp(20), dp(20))
+        }
+    }.apply {
         text = s
         isAllCaps = false
         stateListAnimator = null
@@ -263,27 +273,207 @@ class Ui(val ctx: Activity) {
         role(this, Button::class.java.name)
     }
 
-    /** Icona con il nome sotto, per le barre in basso. */
-    fun tile(icon: Int, label: String, name: String = label, click: () -> Unit): LinearLayout = vbox().apply {
+    /** Icona con il nome sotto; [fit] la adatta allo spazio che c'è. La scelta attiva si riconosce dalla pastiglia attorno all'icona, non solo dal colore. */
+    fun tile(icon: Int, label: String, name: String = label, fit: Boolean = false, click: () -> Unit): LinearLayout = vbox().apply {
         gravity = Gravity.CENTER
         minimumHeight = dp(56)
-        background = touch(Color.TRANSPARENT, 14)
-        addView(icon(icon, p.text, 22))
-        addView(text(label, 12f, weight = 500).apply {
+        minimumWidth = dp(64)
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        background = touch(Color.TRANSPARENT, 14, selected = false)
+        val tints = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()), intArrayOf(p.accent, p.text))
+        addView(ImageView(ctx).apply {
+            setImageResource(icon)
+            imageTintList = tints
+            scaleType = ImageView.ScaleType.CENTER
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_selected), box(p.tint, 15, if (p.key == "contrast") p.accent else 0))
+            }
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(dp(52), dp(30)))
+        addView(text(label, 12f, weight = 600).apply {
+            setTextColor(tints)
             maxLines = 1
             gravity = Gravity.CENTER
-        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(2) })
+            // Con i caratteri molto grandi l'etichetta si stringe quanto basta: il nome intero resta nella descrizione e nel suggerimento.
+            if (fit && ctx.resources.configuration.fontScale > 1.15f) setAutoSizeTextTypeUniformWithConfiguration(11, 24, 1, TypedValue.COMPLEX_UNIT_DIP)
+        }, LinearLayout.LayoutParams(if (fit) MATCH_PARENT else WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(1) })
         contentDescription = name
+        tooltipText = name
         isFocusable = true
         role(this, Button::class.java.name)
         setOnClickListener { click() }
     }
 
-    fun role(v: View, className: String) {
+    /** Riquadro con icona e nome, per le griglie degli strumenti. */
+    fun card(icon: Int, label: String, click: () -> Unit): LinearLayout = vbox().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        minimumHeight = dp(100)
+        setPadding(dp(6), dp(12), dp(6), dp(10))
+        background = touch(p.raised, 18, if (p.key == "contrast") p.border else 0)
+        addView(FrameLayout(ctx).apply {
+            background = box(p.tint, 14)
+            addView(icon(icon, p.accent, 22), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(dp(42), dp(42)))
+        addView(text(label, 13f, weight = 500).apply {
+            gravity = Gravity.CENTER
+            setLineSpacing(0f, 1f)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
+        isFocusable = true
+        contentDescription = label
+        role(this, Button::class.java.name)
+        setOnClickListener { click() }
+    }
+
+    /** Dispone le viste su righe di uguale altezza; il numero di colonne cala se i caratteri sono grandi. */
+    fun grid(items: List<View>, width: Int, least: Int = 104, most: Int = 6): LinearLayout = vbox().apply {
+        val scale = ctx.resources.configuration.fontScale.coerceIn(1f, 1.6f)
+        val columns = (width / (least * scale)).toInt().coerceIn(2, most)
+        items.chunked(columns).forEach { l ->
+            addView(hbox().apply {
+                for (i in 0 until columns) addView(l.getOrNull(i) ?: View(ctx), LinearLayout.LayoutParams(0, MATCH_PARENT, 1f).apply {
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                })
+            }, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        }
+    }
+
+    // ---- scelte e valori
+
+    /** Alternative affiancate che vanno a capo. Quella attiva ha anche il segno di spunta. */
+    fun chips(options: List<String>, selected: Int, name: String = "", change: (Int) -> Unit): Flow = Flow(ctx, dp(8)).apply {
+        fun fill(now: Int) {
+            removeAllViews()
+            options.forEachIndexed { i, s ->
+                addView(text(s, 14.5f, if (i == now) p.accent else p.text, if (i == now) 600 else 500).apply {
+                    gravity = Gravity.CENTER
+                    minHeight = dp(48)
+                    minWidth = dp(48)
+                    setPadding(dp(16), dp(8), dp(16), dp(8))
+                    background = touch(if (i == now) p.tint else p.raised, 24, if (i == now) p.accent else p.control, selected = false)
+                    if (i == now) ctx.getDrawable(R.drawable.ic_check)!!.mutate().let { d ->
+                        d.setTint(p.accent)
+                        d.setBounds(0, 0, dp(18), dp(18))
+                        setCompoundDrawablesRelative(d, null, null, null)
+                        compoundDrawablePadding = dp(6)
+                    }
+                    isFocusable = true
+                    role(this, "android.widget.RadioButton", i == now)
+                    if (name.isNotEmpty()) contentDescription = "$name: $s"
+                    setOnClickListener {
+                        fill(i)
+                        getChildAt(i).sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED)
+                        change(i)
+                    }
+                })
+            }
+        }
+        fill(selected)
+    }
+
+    /** Un valore che cresce e cala a passi, senza dover trascinare niente. */
+    fun stepper(name: String, value: Int, range: IntRange, step: Int, show: (Int) -> String, change: (Int) -> Unit): LinearLayout = hbox().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        var now = value
+        addView(text(name, 15.5f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+        val label = text(show(now), 15.5f, weight = 600).apply {
+            gravity = Gravity.CENTER
+            minWidth = dp(64)
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        lateinit var less: View
+        lateinit var more: View
+        fun set(v: Int) {
+            now = v.coerceIn(range)
+            label.text = show(now)
+            less.isEnabled = now > range.first
+            more.isEnabled = now < range.last
+            change(now)
+        }
+        less = iconButton(R.drawable.ic_minus, "$name, meno") { set(now - step) }
+        more = iconButton(R.drawable.ic_plus, "$name, più") { set(now + step) }
+        less.isEnabled = now > range.first
+        more.isEnabled = now < range.last
+        add(less, label, more)
+    }
+
+    fun labeled(name: String, field: View): LinearLayout = vbox().apply {
+        setPadding(0, dp(10), 0, 0)
+        if (field.id == View.NO_ID) field.id = View.generateViewId()
+        addView(text(name, 14f, p.muted, 600).apply {
+            setPadding(dp(4), 0, 0, dp(4))
+            labelFor = field.id
+        })
+        addView(field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+    }
+
+    fun swatch(c: Int, name: String, on: Boolean, click: () -> Unit) = ImageButton(ctx).apply {
+        background = touch(Color.TRANSPARENT, 24, selected = false)
+        setImageDrawable(object : Drawable() {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            override fun getIntrinsicWidth() = dp(34)
+            override fun getIntrinsicHeight() = dp(34)
+            override fun draw(k: android.graphics.Canvas) {
+                val x = bounds.exactCenterX()
+                val y = bounds.exactCenterY()
+                paint.style = android.graphics.Paint.Style.FILL
+                paint.color = c
+                k.drawCircle(x, y, dpf(12f), paint)
+                paint.style = android.graphics.Paint.Style.STROKE
+                paint.color = p.control
+                paint.strokeWidth = dpf(1f)
+                k.drawCircle(x, y, dpf(12f), paint)
+                if (!on) return
+                paint.color = p.text
+                paint.strokeWidth = dpf(2.5f)
+                k.drawCircle(x, y, dpf(15.5f), paint)
+            }
+            override fun setAlpha(a: Int) = Unit
+            override fun setColorFilter(f: android.graphics.ColorFilter?) = Unit
+            @Deprecated("Richiesta dalla classe base")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        })
+        contentDescription = name
+        tooltipText = name
+        isSelected = on
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+        setOnClickListener { click() }
+    }
+
+    fun colors(options: List<Pair<Int, String>>, selected: Int, change: (Int) -> Unit): LinearLayout = hbox().apply {
+        fun fill(now: Int) {
+            removeAllViews()
+            for ((c, n) in options) addView(swatch(c, n, c == now) { fill(c); change(c) })
+        }
+        fill(selected)
+    }
+
+    /** Finestra per i lavori lunghi. [stop] è null se non si possono interrompere. */
+    fun progress(title: String, stop: (() -> Unit)?): Progress {
+        val label = text("Un momento…", 16f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val bar = android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
+            isIndeterminate = true
+            progressTintList = ColorStateList.valueOf(p.accent)
+            indeterminateTintList = ColorStateList.valueOf(p.accent)
+        }
+        lateinit var d: Dialog
+        d = sheet(title, vbox().apply {
+            addView(label)
+            addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, dp(24)))
+        }, if (stop == null) emptyList() else listOf(button("Interrompi") { stop(); d.dismiss() }), closes = false)
+        d.setCancelable(false)
+        return Progress(d, label, bar)
+    }
+
+    fun role(v: View, className: String, checked: Boolean? = null) {
         v.accessibilityDelegate = object : View.AccessibilityDelegate() {
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
                 info.className = className
+                if (checked != null) {
+                    info.isCheckable = true
+                    @Suppress("DEPRECATION")
+                    info.isChecked = checked
+                }
             }
         }
     }
@@ -313,7 +503,7 @@ class Ui(val ctx: Activity) {
     // ---- finestre
 
     /** Foglio dal basso sui telefoni, riquadro al centro sugli schermi larghi. */
-    fun sheet(title: String, content: View, actions: List<View> = emptyList(), scrolls: Boolean = true): Dialog {
+    fun sheet(title: String, content: View, actions: List<View> = emptyList(), scrolls: Boolean = true, closes: Boolean = true, broad: Boolean = false): Dialog {
         val d = Dialog(ctx, android.R.style.Theme_Material_Light_Dialog_NoActionBar)
         d.requestWindowFeature(Window.FEATURE_NO_TITLE)
         val body = vbox()
@@ -328,7 +518,7 @@ class Ui(val ctx: Activity) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(12), dp(8), dp(4))
             addView(heading(title, 19f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(iconButton(R.drawable.ic_x, "Chiudi") { d.dismiss() })
+            if (closes) addView(iconButton(R.drawable.ic_x, "Chiudi") { d.dismiss() }) else minimumHeight = dp(56)
         }
         body.addView(head)
         val inner = FrameLayout(ctx).apply {
@@ -350,10 +540,9 @@ class Ui(val ctx: Activity) {
             i
         }
         if (actions.isNotEmpty()) {
-            body.addView(hbox().apply {
-                gravity = Gravity.END
+            body.addView(Flow(ctx, dp(8), end = true).apply {
                 setPadding(dp(16), dp(4), dp(16), dp(16))
-                actions.forEach { a -> addView(a, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(8) }) }
+                actions.forEach { addView(it, ViewGroup.LayoutParams(WRAP_CONTENT, WRAP_CONTENT)) }
             })
         }
         d.setContentView(body)
@@ -361,7 +550,7 @@ class Ui(val ctx: Activity) {
         d.window!!.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             setGravity(if (wide) Gravity.CENTER else Gravity.BOTTOM)
-            setLayout(if (wide) dp(560) else MATCH_PARENT, WRAP_CONTENT)
+            setLayout(if (wide) dp(if (broad) 680 else 560) else MATCH_PARENT, WRAP_CONTENT)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
             setDimAmount(.45f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -423,6 +612,58 @@ class Ui(val ctx: Activity) {
     }
 
     fun toast(s: String) = android.widget.Toast.makeText(ctx, s, android.widget.Toast.LENGTH_LONG).show()
+}
+
+class Progress(private val d: Dialog, private val label: TextView, private val bar: android.widget.ProgressBar) {
+    fun at(done: Int, total: Int, what: String) {
+        label.text = what
+        bar.isIndeterminate = false
+        bar.max = total
+        bar.progress = done
+    }
+
+    fun close() = d.dismiss()
+}
+
+/** Mette le viste una dopo l'altra e va a capo quando manca lo spazio: con i caratteri grandi niente esce dallo schermo. */
+@android.annotation.SuppressLint("ViewConstructor")
+class Flow(ctx: Context, private val gap: Int, private val end: Boolean = false) : ViewGroup(ctx) {
+    private fun rows(width: Int): List<List<View>> {
+        val out = ArrayList<ArrayList<View>>()
+        var x = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == GONE) continue
+            if (out.isEmpty() || x + c.measuredWidth > width) {
+                out += ArrayList<View>()
+                x = 0
+            }
+            out.last() += c
+            x += c.measuredWidth + gap
+        }
+        return out
+    }
+
+    override fun onMeasure(w: Int, h: Int) {
+        val room = MeasureSpec.getSize(w) - paddingLeft - paddingRight
+        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val r = rows(room)
+        setMeasuredDimension(MeasureSpec.getSize(w), paddingTop + paddingBottom + r.sumOf { l -> l.maxOf { it.measuredHeight } } + gap * maxOf(0, r.size - 1))
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val room = r - l - paddingLeft - paddingRight
+        var y = paddingTop
+        for (row in rows(room)) {
+            var x = paddingLeft + if (end) room - row.sumOf { it.measuredWidth } - gap * (row.size - 1) else 0
+            val h = row.maxOf { it.measuredHeight }
+            for (c in row) {
+                c.layout(x, y + (h - c.measuredHeight) / 2, x + c.measuredWidth, y + (h + c.measuredHeight) / 2)
+                x += c.measuredWidth + gap
+            }
+            y += h + gap
+        }
+    }
 }
 
 fun View.lp(w: Int, h: Int, weight: Float = 0f, block: LinearLayout.LayoutParams.() -> Unit = {}): View = apply {

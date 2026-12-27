@@ -459,6 +459,54 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         pdfPage(n.page).deleteAnnotation(annots(n.page)[n.index])
     }
 
+    /**
+     * La gomma: toglie ciò che sta sotto il dito. Di un disegno a mano libera toglie solo il tratto toccato.
+     * Restituisce falso se lì non c'è niente.
+     */
+    fun eraseAt(i: Int, x: Float, y: Float, slack: Float): Boolean {
+        val o = bounds(i)
+        val list = annots(i)
+        for (k in list.indices.reversed()) {
+            val a = list[k]
+            if (a.type in KEPT || !a.bounds.box(o).contains(x, y, slack)) continue
+            if (a.type != PDFAnnotation.TYPE_INK) {
+                delete(Note(i, k, a.type, a.bounds.box(o), "", 0, false))
+                return true
+            }
+            val strokes = a.inkList
+            val hit = strokes.indexOfFirst { s -> near(s, x + o.x0, y + o.y0, slack + a.border / 2) }
+            if (hit < 0) continue
+            if (strokes.size == 1) delete(Note(i, k, a.type, a.bounds.box(o), "", 0, false)) else edit("Cancella tratto", i) {
+                a.inkList = strokes.filterIndexed { n, _ -> n != hit }.toTypedArray()
+                a.update()
+                pdfPage(i).update()
+            }
+            return true
+        }
+        return false
+    }
+
+    private fun near(s: Array<com.artifex.mupdf.fitz.Point>, x: Float, y: Float, reach: Float): Boolean = s.indices.any { n ->
+        val a = s[maxOf(0, n - 1)]
+        val b = s[n]
+        val l = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
+        val t = if (l == 0f) 0f else (((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / l).coerceIn(0f, 1f)
+        Math.hypot((x - a.x - t * (b.x - a.x)).toDouble(), (y - a.y - t * (b.y - a.y)).toDouble()) <= reach
+    }
+
+    /** Il nome completo di un campo firma ancora vuoto; null se è già firmato. */
+    fun emptySignature(f: Field): String? {
+        val w = widgets(f.page)[f.index]
+        if (w.isSigned) return null
+        val names = ArrayList<String>()
+        var o: PDFObject? = w.`object`
+        while (o != null && !o.isNull && names.size < 20) {
+            o.get("T")?.takeIf { it.isString }?.let { names += it.asString() }
+            o = o.get("Parent")
+        }
+        return names.reversed().joinToString(".")
+    }
+
     fun pendingRedactions(): Int = (0 until pageCount).sumOf { i -> annots(i).count { it.type == PDFAnnotation.TYPE_REDACT } }
 
     /** Toglie davvero testo, pixel e disegni sotto le aree segnate. Definitivo dal salvataggio, che riscrive il file. */
@@ -688,6 +736,12 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         savedVersion = version
     }
 
+    /** Il documento prende il posto di un altro già mostrato: le immagini tenute da parte per quello non valgono più. */
+    fun follow(before: Int) {
+        version = before + 1
+        savedVersion = version
+    }
+
     fun markDraft() {
         savedVersion = version - 1
     }
@@ -716,6 +770,9 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             PDFAnnotation.TYPE_TEXT, PDFAnnotation.TYPE_FREE_TEXT, PDFAnnotation.TYPE_SQUARE, PDFAnnotation.TYPE_CIRCLE,
             PDFAnnotation.TYPE_LINE, PDFAnnotation.TYPE_INK, PDFAnnotation.TYPE_STAMP,
         )
+
+        /** La gomma non tocca collegamenti, campi, aree da oscurare e allegati. */
+        private val KEPT = setOf(PDFAnnotation.TYPE_REDACT, PDFAnnotation.TYPE_LINK, PDFAnnotation.TYPE_WIDGET, PDFAnnotation.TYPE_POPUP, PDFAnnotation.TYPE_FILE_ATTACHMENT)
 
         private val RESIZABLE = setOf(PDFAnnotation.TYPE_FREE_TEXT, PDFAnnotation.TYPE_SQUARE, PDFAnnotation.TYPE_CIRCLE, PDFAnnotation.TYPE_STAMP, PDFAnnotation.TYPE_INK,
             PDFAnnotation.TYPE_LINE)

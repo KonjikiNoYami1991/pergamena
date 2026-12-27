@@ -29,6 +29,11 @@ fun settings(ui: Ui, changed: () -> Unit) {
             p.keepAwake = it
             changed()
         }.apply { setPadding(ui.dp(12), 0, 0, 0) })
+        addView(ui.check("Controlla sempre la revoca delle firme su internet", p.revocation) {
+            p.revocation = it
+        }.apply { setPadding(ui.dp(12), 0, 0, 0) })
+        addView(ui.text("È l'unica cosa per cui l'app usa la rete, e solo se lo chiedi. Chi ha emesso il certificato vede il numero del certificato, mai il documento.", 13.5f, ui.p.muted)
+            .apply { setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(8)) })
     }
     d = ui.sheet("Impostazioni", box)
 }

@@ -18,10 +18,11 @@ import java.util.UUID
 object Files {
     val DOCUMENTS = arrayOf(
         "application/pdf", "application/epub+zip", "application/oxps", "application/vnd.ms-xpsdocument", "application/x-cbz",
-        "application/vnd.comicbook+zip",
+        "application/vnd.comicbook+zip", "application/pkcs7-mime", "application/x-pkcs7-mime",
     )
 
     fun workDir(ctx: Context) = File(ctx.filesDir, "aperti")
+    fun scanDir(ctx: Context) = File(ctx.filesDir, "scansioni")
     fun shareDir(ctx: Context) = File(ctx.cacheDir, "condivisi")
     fun draftDir(ctx: Context) = File(ctx.filesDir, "bozze").apply { mkdirs() }
 
@@ -79,17 +80,25 @@ object Files {
         "txt" -> "text/plain"
         "epub" -> "application/epub+zip"
         "pdf" -> "application/pdf"
+        "jpg", "jpeg" -> "image/jpeg"
+        "xml" -> "text/xml"
+        "p7m" -> "application/pkcs7-mime"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         else -> "application/octet-stream"
     }
 }
 
-/** Presta in sola lettura i file della cartella «condivisi», uno per volta e solo a chi riceve il permesso. */
+/**
+ * Presta in sola lettura i file della cartella «condivisi», uno per volta e solo a chi riceve il permesso. In più accetta la foto
+ * che l'app fotocamera consegna, nella sola cartella «foto» e solo nel file che le è stato indicato.
+ */
 class ShareProvider : ContentProvider() {
     private fun file(uri: Uri): File {
         val ctx = context ?: throw FileNotFoundException()
         val s = uri.pathSegments
         if (s.size != 2 || s.any { it == ".." || '/' in it }) throw FileNotFoundException()
-        val f = File(File(Files.shareDir(ctx), s[0]), s[1])
+        val f = if (s[0] == PHOTOS) File(File(ctx.cacheDir, PHOTOS), s[1]) else File(File(Files.shareDir(ctx), s[0]), s[1])
+        if (s[0] == PHOTOS) return f
         if (!f.isFile) throw FileNotFoundException()
         return f
     }
@@ -97,6 +106,7 @@ class ShareProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (uri.pathSegments.firstOrNull() == PHOTOS) return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.parseMode(mode))
         if (mode != "r") throw FileNotFoundException("Sola lettura")
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
@@ -120,4 +130,8 @@ class ShareProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun update(uri: Uri, values: ContentValues?, sel: String?, args: Array<String>?) = 0
     override fun delete(uri: Uri, sel: String?, args: Array<String>?) = 0
+
+    companion object {
+        const val PHOTOS = "foto"
+    }
 }

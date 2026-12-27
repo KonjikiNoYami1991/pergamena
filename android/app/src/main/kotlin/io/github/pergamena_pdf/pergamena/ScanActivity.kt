@@ -1,0 +1,460 @@
+package io.github.pergamena_pdf.pergamena
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PointF
+import android.graphics.RectF
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.io.File
+import java.time.LocalDate
+import java.util.UUID
+
+/** Fogli fotografati che diventano un PDF: bordi trovati da soli, da correggere col dito o con le frecce, e carta ripulita. */
+class ScanActivity : Activity() {
+    private class Sheet(val photo: File, var corners: List<PointF>, var look: Scan.Look, var turn: Int = 0)
+
+    private lateinit var ui: Ui
+    private val worker = Worker("scansione")
+    private val sheets = ArrayList<Sheet>()
+    private var now = 0
+    private var adjusting = false
+    private var shot: File? = null
+    private var turn = 0
+
+    private lateinit var title: TextView
+    private lateinit var stage: FrameLayout
+    private lateinit var under: LinearLayout
+    /** Fuori dalle cartelle che si svuotano all'avvio: Android può chiudere l'app mentre si scatta. */
+    private lateinit var dir: File
+
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        ui = Ui(this)
+        dir = saved?.getString("dir")?.let(::File) ?: File(Files.scanDir(this), UUID.randomUUID().toString())
+        dir.mkdirs()
+        // L'app fotocamera può far chiudere questa: i fogli già pronti si ritrovano.
+        saved?.getStringArrayList("photos")?.forEachIndexed { i, p ->
+            val c = saved.getFloatArray("corners$i") ?: return@forEachIndexed
+            if (File(p).isFile) sheets += Sheet(File(p), (0 until 4).map { PointF(c[it * 2], c[it * 2 + 1]) }, Scan.Look.entries[saved.getInt("look$i")], saved.getInt("turn$i"))
+        }
+        shot = saved?.getString("shot")?.let(::File)
+        now = (saved?.getInt("now") ?: 0).coerceIn(0, maxOf(0, sheets.size - 1))
+        build()
+        if (saved == null) if (intent.getBooleanExtra(GALLERY, false)) gallery() else camera()
+        if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(0) { back() }
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        out.putStringArrayList("photos", ArrayList(sheets.map { it.photo.path }))
+        sheets.forEachIndexed { i, s ->
+            out.putFloatArray("corners$i", s.corners.flatMap { listOf(it.x, it.y) }.toFloatArray())
+            out.putInt("look$i", s.look.ordinal)
+            out.putInt("turn$i", s.turn)
+        }
+        out.putString("dir", dir.path)
+        out.putString("shot", shot?.path)
+        out.putInt("now", now)
+    }
+
+    override fun onConfigurationChanged(new: Configuration) {
+        super.onConfigurationChanged(new)
+        ui.reload()
+        build()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val gone = isFinishing
+        worker.close { if (gone) dir.deleteRecursively() }
+    }
+
+    private fun build() {
+        title = ui.heading("Scansione", 18f)
+        stage = FrameLayout(this).apply { setBackgroundColor(ui.p.canvas) }
+        under = ui.vbox(4).apply { setBackgroundColor(ui.p.surface) }
+        val page = ui.vbox().apply {
+            setBackgroundColor(ui.p.surface)
+            addView(ui.hbox().apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(ui.dp(4), ui.dp(4), ui.dp(12), ui.dp(4))
+                addView(ui.iconButton(R.drawable.ic_arrow_left, "Chiudi la scansione") { back() })
+                addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(8) })
+                addView(ui.button("Crea il PDF", true, R.drawable.ic_check) { finishScan() }.apply { tag = "done" })
+            })
+            add(ui.line())
+            addView(stage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            add(ui.line())
+            addView(under)
+        }
+        setContentView(page)
+        ui.window({ l, t, r, b -> page.setPadding(l, t, r, b) }, page)
+        show()
+    }
+
+    // ---- da dove arrivano le foto
+
+    @Suppress("DEPRECATION")
+    private fun camera() {
+        val f = File(File(cacheDir, ShareProvider.PHOTOS).apply { mkdirs() }, UUID.randomUUID().toString() + ".jpg")
+        shot = f
+        val u = Uri.Builder().scheme("content").authority("$packageName.share").appendPath(ShareProvider.PHOTOS).appendPath(f.name).build()
+        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, u)
+            .addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        i.clipData = ClipData.newRawUri(null, u)
+        try {
+            startActivityForResult(i, 1)
+        } catch (_: ActivityNotFoundException) {
+            ui.message("Fotocamera non disponibile", "Su questo dispositivo manca un'app per fare le foto. Puoi scegliere immagini già pronte dalla galleria.")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun gallery() = try {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2)
+    } catch (_: ActivityNotFoundException) {
+        ui.message("Scelta dei file non disponibile", "Su questo dispositivo manca l'app che permette di scegliere le immagini.")
+    }
+
+    @Deprecated("Senza AndroidX è l'unica strada")
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        val photo = shot
+        if (code == 1) shot = null
+        if (result != RESULT_OK) {
+            photo?.delete()
+            if (sheets.isEmpty()) finish()
+            return
+        }
+        if (code == 1) {
+            if (photo != null && photo.length() > 0) add { listOf(photo) } else ui.toast("La fotocamera non ha consegnato la foto")
+            return
+        }
+        val clip = data?.clipData
+        val list = if (clip != null) (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } else listOfNotNull(data?.data)
+        add { list.map { Files.copyIn(this, it, "foto") } }
+    }
+
+    private fun add(files: () -> List<File>) {
+        val wait = ui.progress("Cerco i bordi del foglio", null)
+        worker.run(Worker.EDIT, {
+            files().map { f ->
+                val b = Photos.load(f, 3400)
+                val own = File(dir, UUID.randomUUID().toString() + ".jpg")
+                own.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+                f.delete()
+                Sheet(own, Scan.corners(b), Scan.Look.DOCUMENT).also { b.recycle() }
+            }
+        }) { r ->
+            wait.close()
+            r.onSuccess {
+                if (it.isEmpty()) return@onSuccess
+                now = sheets.size
+                sheets += it
+                adjusting = it.size == 1
+                show()
+            }.onFailure { ui.message("Foto non leggibile", it.readable()) }
+        }
+    }
+
+    // ---- ciò che si vede
+
+    private fun show() {
+        stage.removeAllViews()
+        under.removeAllViews()
+        val s = sheets.getOrNull(now)
+        window.decorView.findViewWithTag<View>("done")?.visibility = if (s == null) View.GONE else View.VISIBLE
+        title.text = if (sheets.size < 2) "Scansione" else "Foglio ${now + 1} di ${sheets.size}"
+        val t = ++turn
+        if (s == null) {
+            under.addView(ui.hbox().apply {
+                addView(ui.tile(R.drawable.ic_camera, "Fotocamera") { camera() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(ui.tile(R.drawable.ic_images, "Galleria") { gallery() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            })
+            return
+        }
+        val cut = adjusting
+        worker.run(Worker.VIEW, {
+            if (cut) Photos.load(s.photo, 1400) else page(s, 1400)
+        }) { r ->
+            if (t != turn) return@run
+            r.onSuccess { b ->
+                stage.removeAllViews()
+                if (cut) stage.addView(Corners(this, ui, b, s.corners) { s.corners = it }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                else stage.addView(ImageView(this).apply {
+                    setImageBitmap(b)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
+                    contentDescription = "Foglio ${now + 1}, ${s.look.label}"
+                }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            }.onFailure { ui.message("Foto non leggibile", it.readable()) }
+        }
+        if (cut) controlsCut(s) else controls(s)
+    }
+
+    private fun page(s: Sheet, limit: Int): Bitmap {
+        val flat = Scan.straighten(Photos.load(s.photo, 3400), s.corners, limit)
+        val b = Scan.clean(flat, s.look)
+        return if (s.turn % 360 == 0) b else Photos.rotate(b, s.turn % 360)
+    }
+
+    private fun controlsCut(s: Sheet) {
+        under.addView(ui.text("Metti i quattro angoli sui bordi del foglio.", 14.5f, ui.p.muted).apply { setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(4)) })
+        under.addView(Flow(this, ui.dp(8), end = true).apply {
+            setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8))
+            addView(ui.button("Tutta la foto") { s.corners = listOf(PointF(0f, 0f), PointF(1f, 0f), PointF(1f, 1f), PointF(0f, 1f)); show() })
+            addView(ui.button("Va bene così", true, R.drawable.ic_check) { adjusting = false; show() })
+        })
+    }
+
+    private fun controls(s: Sheet) {
+        under.addView(ui.chips(Scan.Look.entries.map { it.label }, s.look.ordinal, "Aspetto") { s.look = Scan.Look.entries[it]; show() },
+            LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(4)) })
+        val row = ui.hbox()
+        fun t(icon: Int, label: String, name: String = label, on: Boolean = true, run: () -> Unit) = row.addView(ui.tile(icon, label, name, click = run).apply {
+            isEnabled = on
+            alpha = if (on) 1f else .4f
+        })
+        t(R.drawable.ic_camera, "Altro foglio", "Fotografa un altro foglio") { camera() }
+        t(R.drawable.ic_images, "Galleria", "Aggiungi foto dalla galleria") { gallery() }
+        t(R.drawable.ic_crop, "Bordi", "Correggi i bordi") { adjusting = true; show() }
+        t(R.drawable.ic_rotate_cw, "Ruota") { s.turn += 90; show() }
+        if (sheets.size > 1) {
+            t(R.drawable.ic_chevron_left, "Prima", "Foglio precedente", now > 0) { now--; show() }
+            t(R.drawable.ic_chevron_right, "Dopo", "Foglio successivo", now < sheets.size - 1) { now++; show() }
+        }
+        t(R.drawable.ic_trash_2, "Elimina", "Elimina questo foglio") {
+            sheets.removeAt(now).photo.delete()
+            now = now.coerceIn(0, maxOf(0, sheets.size - 1))
+            show()
+        }
+        under.addView(ui.strip(row))
+    }
+
+    private fun finishScan() {
+        lateinit var d: android.app.Dialog
+        val title = ui.field("Scansione ${LocalDate.now()}", "Nome")
+        val words = ui.check("Rendi il testo cercabile (riconoscimento sul dispositivo)", Tesseract.available).apply { if (!Tesseract.available) visibility = View.GONE }
+        d = ui.sheet("Crea il PDF", ui.vbox().apply {
+            addView(ui.labeled("Nome del documento", title))
+            addView(words)
+        }, listOf(ui.button("Crea", true, R.drawable.ic_check) {
+            d.dismiss()
+            make(Files.safe(title.text.toString().trim().ifEmpty { "Scansione" } + ".pdf"), words.isChecked && Tesseract.available)
+        }))
+    }
+
+    private fun make(name: String, read: Boolean) {
+        val wait = ui.progress("Preparo il PDF", null)
+        val done = ArrayList<File>()
+        fun next(k: Int) {
+            if (k < sheets.size) {
+                wait.at(k, sheets.size, "Foglio ${k + 1} di ${sheets.size}")
+                worker.run(Worker.EDIT, {
+                    val b = page(sheets[k], 2600)
+                    File(dir, "pagina-$k.jpg").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 86, it) } }
+                }) { r -> r.onSuccess { done += it; next(k + 1) }.onFailure { wait.close(); ui.message("Non riuscito", it.readable()) } }
+                return
+            }
+            worker.run(Worker.EDIT, { Files.newWorkFile(this, name).also { Engine.merge(done, it) } }) { r ->
+                wait.close()
+                r.onSuccess {
+                    startActivity(Intent(this, ReaderActivity::class.java).putExtra(ReaderActivity.PATH, it.path).putExtra(ReaderActivity.NAME, name)
+                        .putExtra(ReaderActivity.ACTION, if (read) "ocr" else null))
+                    finish()
+                }.onFailure { ui.message("Non riuscito", it.readable()) }
+            }
+        }
+        next(0)
+    }
+
+    @Deprecated("Serve prima di Android 13")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() = back()
+
+    private fun back() {
+        if (adjusting && sheets.isNotEmpty()) {
+            adjusting = false
+            return show()
+        }
+        if (sheets.isEmpty()) return finish()
+        ui.confirm("Buttare la scansione?", if (sheets.size == 1) "Il foglio fotografato andrà perso." else "I ${sheets.size} fogli fotografati andranno persi.", "Butta", "Continua") { finish() }
+    }
+
+    companion object {
+        const val GALLERY = "io.github.pergamena_pdf.gallery"
+    }
+}
+
+/** La foto con i quattro angoli da mettere sul foglio. Ogni angolo si trascina, oppure si sposta con le frecce o con le azioni di TalkBack. */
+@SuppressLint("ViewConstructor")
+class Corners(ctx: Context, private val ui: Ui, private val photo: Bitmap, start: List<PointF>, private val changed: (List<PointF>) -> Unit) : FrameLayout(ctx) {
+    private val points = start.map { PointF(it.x, it.y) }
+    private val area = RectF()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val names = listOf("in alto a sinistra", "in alto a destra", "in basso a destra", "in basso a sinistra")
+    private val knobs = points.indices.map { Knob(it) }
+
+    init {
+        setWillNotDraw(false)
+        knobs.forEach { addView(it, LayoutParams(ui.dp(56), ui.dp(56))) }
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val pad = ui.dpf(28f)
+        val k = minOf((w - 2 * pad) / photo.width, (h - 2 * pad) / photo.height)
+        val x = (w - photo.width * k) / 2
+        val y = (h - photo.height * k) / 2
+        area.set(x, y, x + photo.width * k, y + photo.height * k)
+        put()
+    }
+
+    private fun x(p: PointF) = area.left + p.x * area.width()
+    private fun y(p: PointF) = area.top + p.y * area.height()
+
+    private fun put() {
+        knobs.forEachIndexed { i, v ->
+            v.translationX = x(points[i]) - ui.dp(28)
+            v.translationY = y(points[i]) - ui.dp(28)
+        }
+        invalidate()
+    }
+
+    private fun move(i: Int, dx: Float, dy: Float) {
+        val p = points[i]
+        val (ox, oy) = p.x to p.y
+        p.x = (p.x + dx).coerceIn(0f, 1f)
+        p.y = (p.y + dy).coerceIn(0f, 1f)
+        // Un foglio non può avere i lati incrociati.
+        if (!convex()) {
+            p.x = ox
+            p.y = oy
+            return
+        }
+        changed(points.map { PointF(it.x, it.y) })
+        put()
+    }
+
+    private fun convex() = points.indices.all { i ->
+        val a = points[i]
+        val b = points[(i + 1) % 4]
+        val c = points[(i + 2) % 4]
+        (b.x - a.x) * (c.y - b.y) - (b.y - a.y) * (c.x - b.x) > .002f
+    }
+
+    override fun onDraw(c: Canvas) {
+        paint.alpha = 255
+        c.drawBitmap(photo, null, area, paint)
+        val quad = Path().apply {
+            points.forEachIndexed { i, p -> if (i == 0) moveTo(x(p), y(p)) else lineTo(x(p), y(p)) }
+            close()
+        }
+        c.save()
+        c.clipOutPath(quad)
+        paint.style = Paint.Style.FILL
+        paint.color = 0x99000000.toInt()
+        c.drawRect(area, paint)
+        c.restore()
+        // Una linea chiara dentro una scura si vede su qualunque foto.
+        paint.style = Paint.Style.STROKE
+        paint.color = 0xff000000.toInt()
+        paint.strokeWidth = ui.dpf(5f)
+        c.drawPath(quad, paint)
+        paint.color = 0xffffffff.toInt()
+        paint.strokeWidth = ui.dpf(2.5f)
+        c.drawPath(quad, paint)
+    }
+
+    private inner class Knob(private val i: Int) : View(context) {
+        private var last = PointF()
+
+        init {
+            contentDescription = "Angolo ${names[i]}"
+            isFocusable = true
+        }
+
+        override fun onDraw(c: Canvas) {
+            val r = ui.dpf(if (isFocused || isPressed) 16f else 12f)
+            paint.style = Paint.Style.FILL
+            paint.color = 0xffffffff.toInt()
+            c.drawCircle(width / 2f, height / 2f, r, paint)
+            paint.style = Paint.Style.STROKE
+            paint.color = if (isFocused) ui.p.focus else 0xffb23a22.toInt()
+            paint.strokeWidth = ui.dpf(4f)
+            c.drawCircle(width / 2f, height / 2f, r, paint)
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    isPressed = true
+                    last = PointF(e.rawX, e.rawY)
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    move(i, (e.rawX - last.x) / area.width(), (e.rawY - last.y) / area.height())
+                    last = PointF(e.rawX, e.rawY)
+                }
+                else -> isPressed = false
+            }
+            invalidate()
+            return true
+        }
+
+        override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+            val s = if (e.isShiftPressed) .04f else .008f
+            when (code) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> move(i, -s, 0f)
+                KeyEvent.KEYCODE_DPAD_RIGHT -> move(i, s, 0f)
+                KeyEvent.KEYCODE_DPAD_UP -> move(i, 0f, -s)
+                KeyEvent.KEYCODE_DPAD_DOWN -> move(i, 0f, s)
+                else -> return super.onKeyDown(code, e)
+            }
+            return true
+        }
+
+        override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(info)
+            STEPS.forEach { info.addAction(AccessibilityNodeInfo.AccessibilityAction(it.id, it.name)) }
+        }
+
+        override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+            val s = STEPS.firstOrNull { it.id == action } ?: return super.performAccessibilityAction(action, args)
+            move(i, s.dx, s.dy)
+            announce("${Math.round(points[i].x * 100)} per cento da sinistra, ${Math.round(points[i].y * 100)} dall'alto")
+            return true
+        }
+
+        @Suppress("DEPRECATION")
+        private fun announce(s: String) = announceForAccessibility(s)
+    }
+
+    private class Step(val id: Int, val name: String, val dx: Float, val dy: Float)
+
+    private companion object {
+        val STEPS = listOf(Step(R.id.su, "Sposta in su", 0f, -.02f), Step(R.id.giu, "Sposta in giù", 0f, .02f),
+            Step(R.id.sinistra, "Sposta a sinistra", -.02f, 0f), Step(R.id.destra, "Sposta a destra", .02f, 0f))
+    }
+}

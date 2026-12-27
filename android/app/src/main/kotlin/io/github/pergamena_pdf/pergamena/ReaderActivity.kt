@@ -45,7 +45,8 @@ import java.util.UUID
 
 /** Un documento aperto: lettura, annotazioni, moduli, pagine e firme. */
 class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host {
-    private lateinit var ui: Ui
+    internal lateinit var ui: Ui
+        private set
     override val worker = Worker("documento")
     private val checker = Worker("firme")
     override val engine get() = open
@@ -56,40 +57,63 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     override var state = DocState.EMPTY
         private set
     private var uri: Uri? = null
-    private var name = "Documento"
-    private var password: String? = null
-    private var file: File? = null
+    /** Da dove viene il documento, anche quando non ci si può riscrivere sopra perché era chiuso in una busta .p7m. */
+    private var source: Uri? = null
+    private var envelope: Envelope? = null
+    internal var name = "Documento"
+        private set
+    internal var password: String? = null
+        private set
+    internal var file: File? = null
+        private set
     /** L'ultima versione scritta: è quella di cui si verificano le firme. */
-    private var savedFile: File? = null
+    internal var savedFile: File? = null
+        private set
     private var draft: String? = null
     private var action: String? = null
     private var startPage = 0
-    private var problem: Pair<String, (() -> Unit)?>? = null
+    private var problem: Triple<String, String, (() -> Unit)?>? = null
     private var warned = false
     private var busy = false
     private var reports: Pair<File, List<SignatureReport>>? = null
+    override var checkedOnline = false
+        private set
 
     private lateinit var root: LinearLayout
     private lateinit var stage: FrameLayout
     private lateinit var top: LinearLayout
     private lateinit var body: LinearLayout
-    private var bottom: View? = null
-    private lateinit var tools: LinearLayout
+    private lateinit var desk: FrameLayout
+    private lateinit var nav: LinearLayout
+    private lateinit var toolbox: LinearLayout
+    private lateinit var dockPlace: FrameLayout
+    private lateinit var backChip: android.widget.Button
     private lateinit var search: LinearLayout
     private lateinit var searchField: EditText
     private lateinit var searchCount: TextView
-    private lateinit var view: PageView
+    internal lateinit var view: PageView
+        private set
     private lateinit var title: TextView
     private lateinit var place: TextView
     private lateinit var undoButton: ImageButton
     private lateinit var redoButton: ImageButton
     private lateinit var saveButton: ImageButton
+    private lateinit var searchButton: ImageButton
+    private lateinit var readButton: ImageButton
     private var panel: SidePanel? = null
-    private var sheet: Dialog? = null
+    internal var sheet: Dialog? = null
     private var overlay: View? = null
     private var overlayName: String? = null
     private var mode: ActionMode? = null
-    private var annotating = false
+    private var job = Job.READ
+    private var picked = ""
+    private var placing: Placing? = null
+    internal var dock: Dock? = null
+        private set
+    private var erasing = false
+    private var returnTo = -1
+    internal var trimmed = false
+        private set
     private var searchTurn = 0
     private var waiting: ((Intent) -> Unit)? = null
 
@@ -117,6 +141,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         val ready = inside(asDraft) ?: inside(i.getStringExtra(PATH))
         name = i.getStringExtra(NAME) ?: address?.let { Files.name(contentResolver, it) } ?: name
         uri = address
+        source = address
         if (asDraft != null && ready != null) draft = ready.path
         if (startPage < 0) startPage = ui.prefs.recents().firstOrNull { it.uri == address?.toString() }?.page ?: 0
         title.text = name
@@ -124,36 +149,67 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         if (ready == null && address == null) return show("Nessun documento da aprire")
         worker.run(Worker.EDIT, {
             // Si lavora sempre su una copia: l'originale cambia solo quando si salva.
-            if (ready != null) Files.newWorkFile(this, name).also { ready.copyTo(it) } else Files.copyIn(this, address!!, name)
+            val f = if (ready != null) Files.newWorkFile(this, name).also { ready.copyTo(it) } else Files.copyIn(this, address!!, name)
+            if (name.endsWith(".p7m", true) || name.endsWith(".p7s", true)) f to Verifier(Trust.list(this), Trust.systemRoots()).verify(f.readBytes()) else f to null
         }) { r ->
-            r.onSuccess { load(it, null) }.onFailure { show("Non riesco ad aprire il documento.\n${it.readable()}") }
+            r.onSuccess { (f, e) -> if (e == null) load(f, null) else unwrap(f, e) }.onFailure { show("Non riesco ad aprire il documento.\n${it.readable()}") }
         }
     }
 
-    private fun load(f: File, pass: String?) {
+    /** Un .p7m è una busta firmata: si mostra il documento che contiene, e le firme sono quelle della busta. */
+    private fun unwrap(f: File, e: Envelope) {
+        envelope = e
+        uri = null
+        val inside = e.content
+        while (name.endsWith(".p7m", true) || name.endsWith(".p7s", true)) name = name.dropLast(4)
+        title.text = name
+        if (inside == null) return show("Questa busta contiene solo le firme, non il documento: quello è in un file a parte.", "Vedi le firme") { panel(SidePanel.Tab.SIGNATURES) }
+        val out = File(f.parentFile, Files.safe(name))
+        out.writeBytes(inside)
+        val known = String(inside, 0, minOf(inside.size, 1024), Charsets.ISO_8859_1).contains("%PDF") || name.substringAfterLast('.').lowercase() in setOf("epub", "xps", "oxps", "cbz")
+        if (known) return load(out, null)
+        savedFile = out
+        show("La busta contiene «$name», che non è un documento da sfogliare.", "Vedi le firme") { panel(SidePanel.Tab.SIGNATURES) }
+        stage.findViewWithTag<LinearLayout>("message")?.addView(ui.button("Salva il contenuto", icon = R.drawable.ic_save) {
+            create(Files.mime(name), name) { u ->
+                worker.run(Worker.EDIT, { Files.copyOut(this, out, u) }) { r -> r.onSuccess { ui.toast("Salvato") }.onFailure(::onError) }
+            }
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = ui.dp(10) })
+    }
+
+    /** [fresh] vale per un documento appena prodotto, per esempio firmato: è aperto ma non ancora salvato da nessuna parte. */
+    private fun load(f: File, pass: String?, fresh: Boolean = false, then: () -> Unit = {}) {
         file = f
         worker.run(Worker.EDIT, {
             val e = Engine.open(f, pass)
+            val old = open
+            if (old != null) e.follow(old.version)
             open = e
+            old?.close()
             // Una bozza o un documento appena composto non sono ancora salvati da nessuna parte.
-            if (draft != null || uri == null) e.markDraft()
+            if (fresh || draft != null || uri == null && envelope == null) e.markDraft()
             snap(e, null)
         }) { r ->
             r.onSuccess {
                 password = pass
                 savedFile = f
+                reports = null
                 show(null)
+                val at = if (fresh) view.page else startPage
                 update(it, false)
-                view.goTo(startPage, 0f, false)
-                opened()
+                view.goTo(at, 0f, false)
+                if (!fresh) opened()
+                then()
             }.onFailure {
                 if (it is PasswordNeeded) askPassword(f, it.wrong) else show("Non riesco ad aprire il documento.\n${it.readable()}")
             }
         }
     }
 
+    internal fun reload(f: File, then: () -> Unit) = load(f, password, true, then)
+
     private fun askPassword(f: File, wrong: Boolean) {
-        show("Il documento è protetto da una password.") { askPassword(f, false) }
+        show("Il documento è protetto da una password.", "Scrivi la password") { askPassword(f, false) }
         ui.ask("Documento protetto", "", "Password", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, ok = "Apri",
             note = if (wrong) "La password non è giusta. Riprova." else "Scrivi la password per aprirlo.") {
             load(f, it)
@@ -169,19 +225,29 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
             "organize" -> organize()
             "protect" -> protect()
             "read" -> easyReading()
+            "sign" -> work(Job.SIGN)
+            "edit" -> work(Job.EDIT)
+            "ocr" -> readScans(true)
+            "sign-digital" -> signDigitally()
         }
         action = null
-        if (state.signatures > 0) invalidatePanel()
+        if (state.signatures > 0 || envelope != null) invalidatePanel()
+        if (ui.prefs.trim) trim(true)
     }
 
     private fun remember() {
-        val u = uri ?: return
-        if (state.sizes.isNotEmpty()) ui.prefs.addRecent(Recent(u.toString(), name, view.page, state.sizes.size))
+        val u = source ?: return
+        if (state.sizes.isEmpty()) return
+        ui.prefs.addRecent(Recent(u.toString(), if (envelope == null) name else "$name.p7m", view.page, state.sizes.size))
+        // La copertina dei documenti protetti non si conserva: si vedrebbe senza password.
+        val f = Covers.file(this, u.toString())
+        if (state.encrypted) return f.delete().let { }
+        worker.run(Worker.IDLE, { open?.let { Covers.write(it, f) } }) { }
     }
 
     /** Copre le pagine con un messaggio finché il documento non è pronto. */
-    private fun show(message: String?, retry: (() -> Unit)? = null) {
-        problem = message?.let { it to retry }
+    private fun show(message: String?, verb: String = "", retry: (() -> Unit)? = null) {
+        problem = message?.let { Triple(it, verb, retry) }
         stage.findViewWithTag<View>("message")?.let(stage::removeView)
         if (message == null) return
         stage.addView(ui.vbox(24).apply {
@@ -194,7 +260,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
                 setPadding(0, ui.dp(16), 0, ui.dp(16))
                 accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             })
-            if (retry != null) addView(ui.button("Scrivi la password", true, R.drawable.ic_key_round, retry), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            if (retry != null) addView(ui.button(verb, true, click = retry), LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
         }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
@@ -258,19 +324,23 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         val page = view.page
         val query = searchField.text.toString().takeIf { search.visibility == View.VISIBLE }
         val message = problem
+        val task = job
         view.flushInk()
+        closeDock(true)
         closeOverlay()
         mode?.finish()
         ui.reload()
         build()
         title.text = name
-        if (message != null) show(message.first, message.second)
+        if (message != null) show(message.first, message.second, message.third)
         if (state.sizes.isNotEmpty()) {
             update(state, false)
             view.goTo(page, 0f, false)
         }
         if (query != null) search(query)
-        if (annotating) annotate(true)
+        if (trimmed) trim(true)
+        job = Job.READ
+        if (task != Job.READ && message == null) work(task)
         when (over) {
             "organize" -> organize()
             "read" -> easyReading()
@@ -281,97 +351,113 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     private fun build() {
         awake(ui)
+        val wide = ui.wide
         root = ui.vbox().apply { setBackgroundColor(ui.p.surface) }
         view = PageView(this, ui, this).apply {
             colors = ui.prefs.pageColors
             twoPages = when (ui.prefs.layout) {
                 "one" -> false
                 "two" -> true
-                else -> ui.wide && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && resources.configuration.screenWidthDp >= 1000
+                else -> wide && resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE && resources.configuration.screenWidthDp >= 1000
             }
+            // Quando la tastiera restringe la pagina, ciò che si sta scrivendo deve restare in vista.
+            addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t < ob - ot) target?.let { post { reveal(it.page, it.box) } } }
         }
-        val wide = ui.wide
         title = ui.text(name, 16.5f, weight = 600).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.MIDDLE
         }
-        place = ui.text("", 13f, ui.p.muted).apply { maxLines = 1 }
+        place = ui.text("", 13f, ui.p.muted).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }
         undoButton = ui.iconButton(R.drawable.ic_undo_2, "Annulla l'ultima modifica") { undo() }
         redoButton = ui.iconButton(R.drawable.ic_redo_2, "Ripeti la modifica") { redo() }
-        saveButton = ui.iconButton(R.drawable.ic_save, "Salva") { save() }
+        saveButton = ui.iconButton(R.drawable.ic_save, "Salva", ui.p.accent) { save() }
+        searchButton = ui.iconButton(R.drawable.ic_search, "Cerca nel testo") { search("") }
+        readButton = ui.iconButton(R.drawable.ic_book_open, "Lettura facile") { easyReading() }
         top = ui.hbox().apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
             addView(ui.iconButton(R.drawable.ic_arrow_left, "Chiudi il documento") { back(true) })
-            if (wide) addView(ui.iconButton(R.drawable.ic_panel_left, "Mostra o nascondi il pannello") { togglePanel() })
             addView(ui.vbox().apply {
                 setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(4))
                 background = ui.touch(0, 12)
                 isFocusable = true
+                minimumHeight = ui.dp(48)
+                gravity = Gravity.CENTER_VERTICAL
                 setOnClickListener { goToPage() }
                 ui.role(this, "android.widget.Button")
                 add(title, place)
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            add(undoButton, redoButton)
-            if (wide) for (c in main()) addView(ui.iconButton(c.icon, c.name) { c.run() })
-            addView(saveButton)
-            if (wide) addView(ui.iconButton(R.drawable.ic_command, "Tutti i comandi") { commands() })
+            add(undoButton, redoButton, searchButton, readButton, saveButton)
         }
         search = searchBar()
-        tools = ui.hbox().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
-        }
-        val toolStrip = ui.strip(tools).apply {
-            tag = "tools"
+        toolbox = ui.vbox().apply {
+            setBackgroundColor(ui.p.surface)
             visibility = View.GONE
-            isFillViewport = false
         }
-        root.add(top, search)
-        if (wide) root.addView(toolStrip)
-        root.add(ui.line())
+        dockPlace = FrameLayout(this).apply { visibility = View.GONE }
+        backChip = ui.button("", icon = R.drawable.ic_undo_2) { goBack() }.apply {
+            visibility = View.GONE
+            elevation = ui.dpf(4f)
+        }
+        desk = FrameLayout(this).apply {
+            addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+            addView(backChip, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ui.dp(16) })
+        }
+        nav = if (wide) ui.vbox(4) else ui.hbox().apply { setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2)) }
+        root.add(top, search, ui.line())
         body = ui.hbox()
         panel = null
+        val column = ui.vbox()
         if (wide) {
+            body.addView(ui.scroll(nav), LinearLayout.LayoutParams(ui.dp(92), MATCH_PARENT))
+            body.addView(View(this).apply { setBackgroundColor(ui.p.border) }, LinearLayout.LayoutParams(maxOf(1, ui.dp(1)), MATCH_PARENT))
             panel = SidePanel(ui, this).also { it.visibility = if (ui.prefs.sidePanel) View.VISIBLE else View.GONE }
             body.addView(panel, LinearLayout.LayoutParams(ui.dp(300), MATCH_PARENT))
+            column.addView(toolbox)
         }
-        body.addView(view, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        column.addView(desk, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        if (!wide) column.addView(toolbox)
+        column.addView(dockPlace)
+        body.addView(column, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
         root.addView(body, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        bottom = null
-        if (!wide) {
-            root.add(ui.line(), toolStrip)
-            bottom = ui.hbox().apply {
-                setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(2))
-                val items = listOf(Command("Pannello", R.drawable.ic_panel_left) { panel(SidePanel.Tab.PAGES) }) + main() +
-                    Command("Altro", R.drawable.ic_command) { commands() }
-                for (c in items) addView(ui.tile(c.icon, c.short, c.name) { c.run() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            }
-            root.addView(bottom)
-        }
+        if (!wide) root.add(ui.line(), nav)
         stage = FrameLayout(this).apply { addView(root, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)) }
         stage.setBackgroundColor(ui.p.surface)
         setContentView(stage)
         ui.window({ l, t, r, b -> stage.setPadding(l, t, r, b) }, stage)
+        chooser()
         buttons()
     }
 
-    private class Command(val name: String, val icon: Int, val short: String = name, val group: String = "", val run: () -> Unit)
-
-    private fun main() = listOf(
-        Command("Cerca nel testo", R.drawable.ic_search, "Cerca") { search("") },
-        Command("Annota", R.drawable.ic_pen_line) { annotate(!annotating) },
-        Command("Lettura facile", R.drawable.ic_book_open, "Leggi") { easyReading() },
-    )
+    /** I lavori che si possono fare sul documento: in basso sui telefoni, di lato sui tablet, sempre nello stesso ordine. */
+    private fun chooser() {
+        nav.removeAllViews()
+        fun item(icon: Int, label: String, name: String, on: Boolean = false, run: () -> Unit) = nav.addView(ui.tile(icon, label, name, true, run).apply { isSelected = on },
+            if (ui.wide) LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(0, ui.dp(4), 0, ui.dp(4)) } else LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        fun task(j: Job, icon: Int, label: String, name: String) = item(icon, label, name, job == j) { work(if (job == j) Job.READ else j) }
+        if (state.editable || state.sizes.isEmpty()) {
+            task(Job.ANNOTATE, R.drawable.ic_highlighter, "Annota", "Annota")
+            task(Job.EDIT, R.drawable.ic_text_cursor_input, "Modifica", "Modifica testo e immagini")
+            task(Job.SIGN, R.drawable.ic_signature, "Firma", "Compila e firma")
+        }
+        item(R.drawable.ic_files, "Pagine", "Pagine, indice, note e firme", ui.wide && panel?.visibility == View.VISIBLE) { if (ui.wide) togglePanel() else panel(SidePanel.Tab.PAGES) }
+        item(R.drawable.ic_layout_grid, "Strumenti", "Tutti gli strumenti") { toolSheet() }
+    }
 
     private fun buttons() {
+        val e = state.editable
+        fun show(v: View, on: Boolean) { v.visibility = if (on) View.VISIBLE else View.GONE }
+        show(undoButton, e && (state.canUndo || ui.wide))
         undoButton.isEnabled = state.canUndo
+        show(redoButton, e && (state.canRedo || ui.wide))
         redoButton.isEnabled = state.canRedo
-        saveButton.isEnabled = state.dirty
-        val v = if (state.editable) View.VISIBLE else View.GONE
-        undoButton.visibility = v
-        redoButton.visibility = if (state.editable && (ui.wide || state.canRedo)) View.VISIBLE else View.GONE
-        saveButton.visibility = v
+        show(saveButton, e && state.dirty)
+        // Sui telefoni, mentre si lavora, lo spazio in alto serve ad annullare, ripetere e salvare.
+        show(searchButton, ui.wide || job == Job.READ)
+        show(readButton, ui.wide || job == Job.READ && !(state.canUndo && state.canRedo))
         if (state.sizes.isNotEmpty()) place.text = "Pagina ${view.page + 1} di ${state.sizes.size}" + if (state.dirty) " · da salvare" else ""
     }
 
@@ -384,6 +470,8 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         state = s
         view.setDocument(s.sizes, s.version, keep)
         buttons()
+        if (pages) chooser()
+        if (pages && trimmed) trim(true)
         invalidatePanel(pages)
         (overlay as? Organizer)?.update()
     }
@@ -398,7 +486,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     override fun <T> change(block: (Engine) -> T, done: (T) -> Unit) = edit(true, block, done)
 
-    private fun <T> edit(structure: Boolean, block: (Engine) -> T, done: (T) -> Unit = {}) {
+    internal fun <T> edit(structure: Boolean, block: (Engine) -> T, done: (T) -> Unit = {}) {
         if (!state.editable) return ui.toast("Questo tipo di documento si può solo leggere")
         if (state.signatures > 0 && !warned) {
             return ui.confirm("Il documento è firmato", "Le modifiche si aggiungono in fondo e la firma resta, ma chi la verifica vedrà che il documento " +
@@ -424,13 +512,16 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         if (!isFinishing) ui.message("Qualcosa non ha funzionato", e.readable())
     }
 
-    override fun undo() = edit(true, { it.undo() })
+    override fun undo() {
+        if (dock != null) closeDock(false) else edit(true, { it.undo() })
+    }
 
     private fun redo() = edit(true, { it.redo() })
 
     // ---- salvataggio
 
-    private fun save(then: () -> Unit = {}) {
+    internal fun save(then: () -> Unit = {}) {
+        closeDock(true)
         view.flushInk()
         if (busy) return
         // Quando ci sono aree segnate ma non oscurate il testo sotto è ancora leggibile: meglio chiedere.
@@ -474,7 +565,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         remember()
     }
 
-    private fun saveAs(then: () -> Unit = {}) = create(Engine.PDF.takeIf { state.editable } ?: Files.mime(name), name) { u ->
+    internal fun saveAs(then: () -> Unit = {}) = create(Engine.PDF.takeIf { state.editable } ?: Files.mime(name), name) { u ->
         contentResolver.runCatching { takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
         worker.run(Worker.EDIT, {
             val e = open ?: throw IllegalStateException("Documento chiuso")
@@ -486,6 +577,8 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         }) { r ->
             r.onSuccess { (s, out, n) ->
                 uri = u
+                source = u
+                envelope = null
                 name = n
                 title.text = n
                 saved(out)
@@ -497,7 +590,8 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     }
 
     /** Prepara un file e lo scrive dove sceglie la persona, senza cambiare il documento aperto. */
-    private fun export(suggested: String, mime: String, make: (Engine, File) -> Unit) = create(mime, suggested) { u ->
+    internal fun export(suggested: String, mime: String, make: (Engine, File) -> Unit) = create(mime, suggested) { u ->
+        val wait = ui.progress("Preparo il file", null)
         worker.run(Worker.EDIT, {
             val out = File(file!!.parentFile, "esporta-${System.nanoTime()}")
             try {
@@ -506,17 +600,20 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
             } finally {
                 out.delete()
             }
-        }) { r -> r.onSuccess { ui.toast("Fatto") }.onFailure(::onError) }
+        }) { r ->
+            wait.close()
+            r.onSuccess { ui.toast("Fatto") }.onFailure(::onError)
+        }
     }
 
     @Suppress("DEPRECATION")
-    private fun create(mime: String, suggested: String, done: (Uri) -> Unit) =
+    internal fun create(mime: String, suggested: String, done: (Uri) -> Unit) =
         launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, suggested)) { d ->
             d.data?.let(done)
         }
 
     @Suppress("DEPRECATION")
-    private fun launch(i: Intent, done: (Intent) -> Unit) {
+    internal fun launch(i: Intent, done: (Intent) -> Unit) {
         waiting = done
         try {
             startActivityForResult(i, 1)
@@ -533,9 +630,9 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         if (result == RESULT_OK && data != null) f?.invoke(data)
     }
 
-    private val stem get() = name.substringBeforeLast('.')
+    internal val stem get() = name.substringBeforeLast('.')
 
-    private fun shareCopy() {
+    internal fun shareCopy() {
         view.flushInk()
         worker.run(Worker.EDIT, {
             File(file!!.parentFile, "condividi.pdf").also { open!!.save(it, password) }
@@ -547,7 +644,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         }
     }
 
-    private fun print() {
+    internal fun print() {
         val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
         val out = File(file!!.parentFile, "stampa.pdf")
         worker.run(Worker.EDIT, {
@@ -581,7 +678,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     // ---- protezione e oscuramento
 
-    private fun protect() {
+    internal fun protect() {
         if (!state.editable) return ui.toast("Si possono proteggere solo i PDF")
         if (state.encrypted) return ui.confirm("Togliere la password?", "Salvo una copia che si apre senza password. Il documento di partenza resta com'è.", "Salva la copia") {
             export("$stem senza password.pdf", Engine.PDF) { e, f -> e.saveProtected(f, "", "", true, true, true) }
@@ -625,22 +722,23 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         }
     }
 
-    private fun confirmRedact() = ui.confirm("Oscurare le aree segnate?",
+    internal fun confirmRedact() = ui.confirm("Oscurare le aree segnate?",
         "Testo, immagini e disegni sotto le aree vengono tolti davvero e, dopo il salvataggio, non si recuperano. Se il documento è firmato, la firma non sarà più valida.",
         "Oscura") { redact() }
 
     // ---- pannello, organizzatore, lettura
 
-    private fun togglePanel() {
+    internal fun togglePanel() {
         val p = panel ?: return
         val on = p.visibility != View.VISIBLE
         p.visibility = if (on) View.VISIBLE else View.GONE
         ui.prefs.sidePanel = on
+        chooser()
         if (on && state.sizes.isNotEmpty()) p.refresh()
     }
 
-    private fun panel(t: SidePanel.Tab) {
-        if (state.sizes.isEmpty()) return
+    internal fun panel(t: SidePanel.Tab) {
+        if (state.sizes.isEmpty() && envelope == null) return
         panel?.let {
             if (it.visibility != View.VISIBLE) togglePanel()
             return it.show(t)
@@ -656,6 +754,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     override fun jump(page: Int, y: Float) {
         sheet?.dismiss()
+        leaving(page)
         view.goTo(page, y)
     }
 
@@ -671,16 +770,30 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         open?.let { e -> (0 until e.pageCount).flatMap(e::notes) }.orEmpty()
     }) { done(it.getOrDefault(emptyList())) }
 
-    override fun checkSignatures(done: (Result<List<SignatureReport>>) -> Unit) {
-        val f = savedFile ?: return
-        reports?.takeIf { it.first == f }?.let { return done(Result.success(it.second)) }
-        if (state.signatures == 0) return done(Result.success(emptyList()))
+    override fun checkSignatures(online: Boolean, done: (Result<List<SignatureReport>>) -> Unit) {
+        val f = savedFile ?: file ?: return
+        val again = online && !checkedOnline
+        if (!again) {
+            reports?.takeIf { it.first == f }?.let { return done(Result.success(it.second)) }
+            envelope?.takeIf { !ui.prefs.revocation }?.let { return done(Result.success(it.signatures)) }
+        }
+        if (state.signatures == 0 && envelope == null) return done(Result.success(emptyList()))
         val pass = password
-        checker.run(Worker.VIEW, { Verifier(Trust.list(this), Trust.systemRoots(), password = pass).verify(f, pass) }) { r ->
-            r.getOrNull()?.let { reports = f to it }
+        val net = online || ui.prefs.revocation
+        val busta = envelope != null
+        checker.run(Worker.VIEW, {
+            val v = Verifier(Trust.list(this), Trust.systemRoots(), password = pass, online = if (net) Revocation() else null)
+            if (busta) v.verify(sealed(f)).signatures else v.verify(f, pass)
+        }) { r ->
+            r.getOrNull()?.let {
+                reports = f to it
+                checkedOnline = net
+            }
             done(r)
         }
     }
+
+    private fun sealed(f: File): ByteArray = f.parentFile!!.listFiles().orEmpty().first { it.name.endsWith(".p7m", true) || it.name.endsWith(".p7s", true) }.readBytes()
 
     private fun over(v: View, name: String) {
         closeOverlay()
@@ -700,6 +813,8 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     }
 
     override fun close() = closeOverlay()
+
+    override fun bookmark(block: (Engine) -> Unit) = edit(true, block) { panel?.refresh() }
 
     override fun organize() {
         if (!state.editable) return ui.toast("Si possono organizzare solo i PDF")
@@ -725,7 +840,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         }) { n -> ui.toast(if (n == 1) "Una pagina inserita" else "$n pagine inserite") }
     }
 
-    private fun easyReading() {
+    internal fun easyReading() {
         if (state.sizes.isEmpty()) return
         val total = state.sizes.size
         val v = EasyReading(ui, view.page, { closeOverlay() }) { if (it != view.page) view.goTo(it, 0f, false) }
@@ -769,7 +884,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
             ui.iconButton(R.drawable.ic_x, "Chiudi la ricerca") { closeSearch() })
     }
 
-    private fun search(s: String) {
+    internal fun search(s: String) {
         search.visibility = View.VISIBLE
         searchField.setText(s)
         searchField.setSelection(s.length)
@@ -835,65 +950,217 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     // ---- barra per annotare
 
-    private val inks = listOf(0xffc62828 to "Rosso", 0xffef6c00 to "Arancio", 0xff2e7d32 to "Verde", 0xff1565c0 to "Blu", 0xff6a1b9a to "Viola", 0xff1a1a1a to "Nero")
-        .map { it.first.toInt() to it.second }
-    private val marks = listOf(0xffffd43b to "Giallo", 0xffa5e887 to "Verde", 0xff8fd3ff to "Azzurro", 0xffffb3cf to "Rosa", 0xffffbe7a to "Arancio")
-        .map { it.first.toInt() to it.second }
+    // ---- annotare, modificare, compilare
+
+    private enum class Job { READ, ANNOTATE, EDIT, SIGN }
+
+    /** Che cosa lasciare dove si tocca. [again] tiene lo strumento in mano dopo il primo tocco. */
+    internal class Placing(val key: String, val hint: String, val again: Boolean, val run: (Int, Float, Float) -> Unit)
+
+    private class Brush(val key: String, val icon: Int, val label: String, val name: String, val pick: () -> Unit)
 
     private val Tool.markup get() = this == Tool.HIGHLIGHT || this == Tool.UNDERLINE || this == Tool.STRIKE
 
-    private fun annotate(on: Boolean) {
-        if (on && !state.editable) return ui.toast("Questo tipo di documento si può solo leggere")
-        annotating = on
-        stage.findViewWithTag<View>("tools").visibility = if (on) View.VISIBLE else View.GONE
-        if (on) pickTool(if (view.tool == Tool.READ) Tool.HIGHLIGHT else view.tool) else view.tool = Tool.READ
+    private fun work(j: Job) {
+        if (j != Job.READ && !state.editable) return ui.toast("Questo tipo di documento si può solo leggere")
+        closeDock(true)
+        finishMode()
+        job = j
+        placing = null
+        if (top.visibility != View.VISIBLE) onTap()
+        when (j) {
+            Job.READ -> {
+                view.tool = Tool.READ
+                toolbox.visibility = View.GONE
+            }
+            Job.ANNOTATE -> take(Tool.HIGHLIGHT, Tool.HIGHLIGHT.name)
+            Job.EDIT -> take(Tool.EDIT, Tool.EDIT.name)
+            Job.SIGN -> take(Tool.READ, Tool.READ.name)
+        }
+        chooser()
+        buttons()
     }
 
-    private fun pickTool(t: Tool) {
-        view.tool = t
+    private fun take(t: Tool, key: String = t.name, p: Placing? = null) {
+        closeDock(true)
+        finishMode()
         view.inkColor = ui.prefs.inkColor
         view.inkWidth = ui.prefs.inkWidth.toFloat()
-        tools.removeAllViews()
-        for ((k, icon, label) in listOf(
-            Triple(Tool.READ, R.drawable.ic_mouse_pointer_2, "Scorri e scegli"), Triple(Tool.HIGHLIGHT, R.drawable.ic_highlighter, "Evidenzia"),
-            Triple(Tool.UNDERLINE, R.drawable.ic_underline, "Sottolinea"), Triple(Tool.STRIKE, R.drawable.ic_strikethrough, "Barra"),
-            Triple(Tool.INK, R.drawable.ic_pencil, "Disegna a mano libera"), Triple(Tool.TEXT, R.drawable.ic_type, "Scrivi sulla pagina"),
-            Triple(Tool.NOTE, R.drawable.ic_sticky_note, "Aggiungi una nota"), Triple(Tool.RECT, R.drawable.ic_square, "Rettangolo"),
-            Triple(Tool.ELLIPSE, R.drawable.ic_circle, "Ellisse"), Triple(Tool.LINE, R.drawable.ic_minus, "Linea"),
-            Triple(Tool.ARROW, R.drawable.ic_arrow_up_right, "Freccia"), Triple(Tool.REDACT, R.drawable.ic_eraser, "Segna da oscurare"),
-        )) tools.addView(ui.iconButton(icon, label) { pickTool(k) }.apply {
-            isSelected = k == t
-            tag = k
-        })
-        if (t == Tool.READ) return
-        tools.addView(View(this).apply { setBackgroundColor(ui.p.border) }.lp(ui.dp(1), ui.dp(32)) { setMargins(ui.dp(6), 0, ui.dp(6), 0) })
-        if (t == Tool.REDACT) {
-            tools.addView(ui.button("Oscura le aree segnate", icon = R.drawable.ic_check) { confirmRedact() })
-            return
-        }
-        val now = if (t.markup) ui.prefs.markColor else ui.prefs.inkColor
-        for ((c, label) in if (t.markup) marks else inks) tools.addView(swatch(c, label, c == now) {
-            if (t.markup) ui.prefs.markColor = c else ui.prefs.inkColor = c
-            pickTool(t)
-        })
-        if (!t.markup && t != Tool.TEXT && t != Tool.NOTE) tools.addView(ui.iconButton(R.drawable.ic_spline, "Spessore del tratto") {
-            val w = listOf(1, 2, 4, 8)
-            ui.choose("Spessore del tratto", listOf("Sottile", "Medio", "Spesso", "Molto spesso"), w.indexOf(ui.prefs.inkWidth)) {
-                ui.prefs.inkWidth = w[it]
-                pickTool(t)
-            }
-        })
-        val strip = tools.parent as android.widget.HorizontalScrollView
-        strip.post { tools.findViewWithTag<View>(t)?.let { if (it.right > strip.scrollX + strip.width || it.left < strip.scrollX) strip.smoothScrollTo(it.left - ui.dp(48), 0) } }
+        view.tool = t
+        placing = p
+        picked = key
+        strips()
     }
 
-    private fun swatch(c: Int, label: String, on: Boolean, click: () -> Unit) = ImageButton(this).apply {
-        background = ui.touch(0, 24)
-        setImageDrawable(ui.box(c, 16, if (on) ui.p.text else ui.p.control, if (on) 3 else 1).apply { setSize(ui.dp(28), ui.dp(28)) })
-        contentDescription = label
-        isSelected = on
-        layoutParams = LinearLayout.LayoutParams(ui.dp(48), ui.dp(48))
-        setOnClickListener { click() }
+    /** Prende in mano qualcosa da appoggiare con un tocco sulla pagina. */
+    internal fun hold(p: Placing) {
+        if (job == Job.READ) {
+            job = Job.SIGN
+            chooser()
+            buttons()
+        }
+        take(Tool.PLACE, p.key, p)
+    }
+
+    private fun brushes(): List<Brush> {
+        fun t(t: Tool, icon: Int, label: String, name: String) = Brush(t.name, icon, label, name) { take(t) }
+        return when (job) {
+            Job.READ -> emptyList()
+            Job.ANNOTATE -> listOf(
+                t(Tool.READ, R.drawable.ic_hand, "Scorri", "Scorri e scegli"), t(Tool.HIGHLIGHT, R.drawable.ic_highlighter, "Evidenzia", "Evidenzia"),
+                t(Tool.INK, R.drawable.ic_pencil, "Penna", "Disegna a mano libera"), t(Tool.ERASER, R.drawable.ic_eraser, "Gomma", "Gomma"),
+                t(Tool.TEXT, R.drawable.ic_type, "Testo", "Scrivi sulla pagina"), t(Tool.NOTE, R.drawable.ic_sticky_note, "Nota", "Aggiungi una nota"),
+                t(Tool.UNDERLINE, R.drawable.ic_underline, "Sottolinea", "Sottolinea"), t(Tool.STRIKE, R.drawable.ic_strikethrough, "Barra", "Barra il testo"),
+                t(Tool.RECT, R.drawable.ic_square, "Rettangolo", "Rettangolo"), t(Tool.ELLIPSE, R.drawable.ic_circle, "Ellisse", "Ellisse"),
+                t(Tool.LINE, R.drawable.ic_minus, "Linea", "Linea"), t(Tool.ARROW, R.drawable.ic_arrow_up_right, "Freccia", "Freccia"))
+            Job.EDIT -> listOf(
+                t(Tool.EDIT, R.drawable.ic_text_cursor_input, "Cambia", "Cambia testo e immagini"),
+                Brush("testo", R.drawable.ic_type, "Testo nuovo", "Aggiungi testo") {
+                    hold(Placing("testo", "Tocca il punto dove scrivere.", false) { p, x, y -> newText(p, x, y) })
+                },
+                Brush("immagine", R.drawable.ic_image_plus, "Immagine", "Aggiungi un'immagine") { newPicture() },
+                t(Tool.REDACT, R.drawable.ic_scan_line, "Oscura", "Segna da oscurare"))
+            Job.SIGN -> signBrushes().map { (key, icon, label, name, run) -> Brush(key, icon, label, name, run) }.let {
+                listOf(t(Tool.READ, R.drawable.ic_hand, "Scorri", "Scorri e scegli")) + it
+            }
+        }
+    }
+
+    private fun strips() {
+        val old = (toolbox.getChildAt(0) as? android.widget.HorizontalScrollView)?.scrollX ?: 0
+        toolbox.removeAllViews()
+        toolbox.visibility = if (dock != null && !ui.wide) View.GONE else View.VISIBLE
+        val row = ui.hbox().apply { setPadding(ui.dp(4), ui.dp(4), ui.dp(4), 0) }
+        for (b in brushes()) row.addView(ui.tile(b.icon, b.label, b.name, click = b.pick).apply { isSelected = b.key == picked })
+        val strip = ui.strip(row)
+        val options = options()
+        if (!ui.wide) toolbox.addView(ui.line())
+        toolbox.addView(strip, if (ui.wide) 0 else 1)
+        if (options != null) toolbox.addView(options)
+        if (ui.wide) toolbox.addView(ui.line())
+        strip.post {
+            strip.scrollTo(old, 0)
+            val v = (0 until row.childCount).map(row::getChildAt).firstOrNull { it.isSelected } ?: return@post
+            if (v.right > strip.scrollX + strip.width || v.left < strip.scrollX) strip.scrollTo(v.left - ui.dp(48), 0)
+        }
+    }
+
+    /** Colori, spessore e spiegazioni dello strumento in mano. */
+    private fun options(): View? {
+        val t = view.tool
+        val row = ui.hbox().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ui.dp(48)
+            setPadding(ui.dp(8), 0, ui.dp(8), ui.dp(2))
+        }
+        fun hint(s: String) = row.addView(ui.text(s, 14f, ui.p.muted).apply {
+            setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8))
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        val p = placing
+        when {
+            job == Job.SIGN -> {
+                if (p == null) {
+                    hint("Scegli che cosa mettere, poi tocca la pagina. I campi del modulo si toccano e si compilano.")
+                    return row
+                }
+                row.addView(ui.colors(SIGN_COLORS, ui.prefs.signColor) { ui.prefs.signColor = it })
+                hint(p.hint)
+                return row
+            }
+            p != null -> hint(p.hint)
+            t == Tool.EDIT -> hint("Tocca un testo o un'immagine per cambiarli.")
+            t == Tool.REDACT -> {
+                row.addView(ui.button("Oscura le aree segnate", icon = R.drawable.ic_check) { confirmRedact() })
+                hint("Trascina sopra ciò che non si deve leggere.")
+            }
+            t == Tool.READ -> return null
+            t == Tool.ERASER -> hint("Passa sopra le tue annotazioni per cancellarle.")
+            else -> {
+                val list = if (t.markup) MARKS else INKS
+                row.addView(ui.colors(list, if (t.markup) ui.prefs.markColor else ui.prefs.inkColor) {
+                    if (t.markup) ui.prefs.markColor = it else ui.prefs.inkColor = it
+                    view.flushInk()
+                    view.inkColor = ui.prefs.inkColor
+                })
+                if (!t.markup && t != Tool.TEXT && t != Tool.NOTE) {
+                    val names = listOf("sottile", "medio", "spesso", "molto spesso")
+                    val w = listOf(1, 2, 4, 8)
+                    row.addView(View(this).apply { setBackgroundColor(ui.p.border) }.lp(ui.dp(1), ui.dp(28)) { setMargins(ui.dp(6), 0, ui.dp(6), 0) })
+                    row.addView(ui.stepper("Tratto", w.indexOf(ui.prefs.inkWidth).coerceAtLeast(0), 0..3, 1, { names[it] }) {
+                        ui.prefs.inkWidth = w[it]
+                        view.flushInk()
+                        view.inkWidth = w[it].toFloat()
+                    }.apply { (getChildAt(0).layoutParams as LinearLayout.LayoutParams).apply { width = WRAP_CONTENT; weight = 0f } })
+                }
+                return ui.strip(row)
+            }
+        }
+        return row
+    }
+
+    // ---- la barra di ciò che si sta cambiando
+
+    internal fun openDock(d: Dock, t: Target?) {
+        closeDock(true)
+        finishMode()
+        dock = d
+        dockPlace.removeAllViews()
+        dockPlace.addView(d.bar)
+        dockPlace.visibility = View.VISIBLE
+        if (!ui.wide) {
+            nav.visibility = View.GONE
+            toolbox.visibility = View.GONE
+        }
+        if (Build.VERSION.SDK_INT >= 28) d.bar.accessibilityPaneTitle = "Modifica in corso"
+        if (t != null) {
+            view.target = t
+            view.post { view.reveal(t.page, t.box) }
+        }
+    }
+
+    internal fun closeDock(keep: Boolean) {
+        val d = dock ?: return
+        dock = null
+        if (keep) d.done() else d.cancel()
+        dockPlace.removeAllViews()
+        dockPlace.visibility = View.GONE
+        nav.visibility = View.VISIBLE
+        if (job != Job.READ) toolbox.visibility = View.VISIBLE
+        view.target = null
+        hideKeyboard()
+    }
+
+    private fun keyboard(v: View) {
+        v.requestFocus()
+        v.post { (getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager).showSoftInput(v, 0) }
+    }
+
+    private fun newText(p: Int, x: Float, y: Float) {
+        // Il dito indica la metà della riga, non il suo bordo alto.
+        val d = TextDock(this, ui, p, null, x, maxOf(0f, y - ui.prefs.textSize * .7f))
+        take(Tool.EDIT)
+        openDock(d, null)
+        keyboard(d.field)
+    }
+
+    private fun newPicture() = pickImage { f ->
+        val p = view.page
+        val (w, h) = state.sizes[p]
+        take(Tool.EDIT)
+        edit(false, { e ->
+            val (iw, ih) = imageSize(f)
+            val to = PictureDock.fit(Box(w * .2f, h * .25f, w * .8f, h * .75f), iw.toFloat() / ih)
+            e.addPicture(p, f, to)
+            f.delete()
+            e.pictures(p).minByOrNull { Math.abs(it.box.x0 - to.x0) + Math.abs(it.box.y0 - to.y0) + Math.abs(it.box.x1 - to.x1) }
+        }) { pic -> if (pic != null) openDock(PictureDock(this, ui, pic, true), Target(p, pic.box, true, true)) }
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun pickImage(done: (File) -> Unit) = launch(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")) { d ->
+        val u = d.data ?: return@launch
+        worker.run(Worker.EDIT, { Photos.usable(Files.copyIn(this, u, "immagine")) }) { r -> r.onSuccess(done).onFailure(::onError) }
     }
 
     // ---- ciò che arriva dalla pagina
@@ -905,16 +1172,23 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     }
 
     override fun onTap() {
-        if (annotating) return
+        if (job != Job.READ) return
         val v = if (top.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         top.visibility = v
-        bottom?.visibility = v
+        if (!ui.wide) nav.visibility = v
     }
 
-    override fun onLink(l: PageLink) = if (l.page >= 0) view.goTo(l.page, l.y) else openLink(ui, l.uri)
+    override fun onLink(l: PageLink) {
+        if (l.page < 0) return openLink(ui, l.uri)
+        leaving(l.page)
+        view.goTo(l.page, l.y)
+    }
 
     override fun onField(f: Field) {
-        if (f.type == PDFWidget.TYPE_SIGNATURE) return panel(SidePanel.Tab.SIGNATURES)
+        if (f.type == PDFWidget.TYPE_SIGNATURE) return worker.run(Worker.INFO, { open?.emptySignature(f) }) { r ->
+            val empty = r.getOrNull()
+            if (empty == null) panel(SidePanel.Tab.SIGNATURES) else signDigitally(empty)
+        }
         if (f.readOnly) return ui.toast("Questo campo non si può cambiare")
         val label = f.label.ifEmpty { "Compila il campo" }
         when (f.type) {
@@ -937,16 +1211,31 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     }
 
     override fun onPlace(page: Int, x: Float, y: Float) {
+        (dock as? FrameDock)?.let { return it.moveTo(page, x, y) }
+        // Toccare qualcosa che c'è già serve a sceglierlo, non a metterci sopra un'altra cosa.
+        val slack = 2f
+        view.info(page)?.fields?.lastOrNull { job == Job.SIGN && it.box.contains(x, y, slack) }?.let { return onField(it) }
+        view.info(page)?.notes?.lastOrNull { it.movable && it.box.contains(x, y, slack) }?.let { return view.pick(it) }
+        placing?.let {
+            if (!it.again) take(Tool.READ)
+            return it.run(page, x, y)
+        }
         val note = view.tool == Tool.NOTE
         val c = ui.prefs.inkColor
         ui.ask(if (note) "Nuova nota" else "Scrivi sulla pagina", "", "Testo", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 3, "Aggiungi") { s ->
             if (s.isBlank()) "Scrivi qualcosa" else {
-                edit(false, { if (note) it.stickyNote(page, x, y, s, c) else it.textBox(page, x, y, s, c, 12f) })
+                put(page) { if (note) it.stickyNote(page, x, y, s, c) else it.textBox(page, x, y, s, c, ui.prefs.textSize.toFloat()) }
                 null
             }
         }
     }
+
+    /** Aggiunge qualcosa alla pagina e lo lascia scelto, con le maniglie pronte per sistemarlo. */
+    internal fun put(page: Int, block: (Engine) -> Unit) = edit(false, { e ->
+        block(e)
+        e.notes(page).lastOrNull()
+    }) { n -> if (n != null && n.movable) view.pick(n) }
 
     override fun onShape(page: Int, ax: Float, ay: Float, bx: Float, by: Float) {
         val c = ui.prefs.inkColor
@@ -979,11 +1268,48 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         edit(false, { it.mark(s, m, c) })
     }
 
-    override fun onFrame(t: Target, to: Box) { val n = view.note ?: return; edit(false, { it.place(n, to) }) }
+    override fun onFrame(t: Target, to: Box) {
+        dock?.let { return it.frame(t, to) }
+        val n = view.note ?: return
+        if (n.type == PDFAnnotation.TYPE_STAMP && n.text in Symbol.entries.map { it.label }) ui.prefs.symbolSize = to.height.toInt().coerceIn(6, 60)
+        edit(false, { e ->
+            e.place(n, to)
+            e.notes(n.page).firstOrNull { it.index == n.index }
+        }) { if (it != null) view.pick(it) }
+    }
 
-    override fun onEdit(page: Int, x: Float, y: Float) = Unit
+    override fun onEdit(page: Int, x: Float, y: Float) {
+        (dock as? FrameDock)?.let { return it.moveTo(page, x, y) }
+        // Un secondo tocco sullo stesso testo apre la tastiera.
+        (dock as? TextDock)?.let { d -> if (view.target?.let { it.page == page && it.box.contains(x, y) } == true) return keyboard(d.field) }
+        closeDock(true)
+        worker.run(Worker.VIEW, {
+            open?.let { e -> e.pieceAt(page, x, y) ?: e.pictureAt(page, x, y) }
+        }) { r ->
+            if (view.tool != Tool.EDIT) return@run
+            when (val it = r.getOrNull()) {
+                is TextPiece -> openDock(TextDock(this, ui, page, it), Target(page, it.box, false, true))
+                is PagePicture -> {
+                    val (w, h) = state.sizes[page]
+                    if (it.box.width > w * .92f && it.box.height > h * .92f) scanned(page) else openDock(PictureDock(this, ui, it), Target(page, it.box, true, true))
+                }
+                else -> r.exceptionOrNull()?.let(::onError)
+            }
+        }
+    }
 
-    override fun onErase(page: Int, x: Float, y: Float) = Unit
+    private fun scanned(page: Int) = ui.message("Questa pagina è una foto",
+        "Le parole fanno parte dell'immagine, quindi non si possono riscrivere. Puoi coprirle con «Oscura», aggiungere testo nuovo sopra, oppure usare " +
+            "«Riconosci il testo» negli strumenti per cercarle e copiarle.")
+
+    override fun onErase(page: Int, x: Float, y: Float) {
+        if (erasing) return
+        // Prima si guarda se lì sotto c'è davvero qualcosa: passare la gomma sul bianco non è una modifica.
+        if (view.info(page)?.notes?.none { it.box.contains(x, y, 6f) } == true) return
+        erasing = true
+        edit(false, { it.eraseAt(page, x, y, 6f) }) { }
+        worker.run(Worker.EDIT, { }) { erasing = false }
+    }
 
     override fun onSelection(s: Selection?) {
         if (s == null) return finishMode()
@@ -1006,16 +1332,17 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         if (n == null) return finishMode()
         val list = ArrayList<Pair<String, () -> Unit>>()
         if (state.editable) {
-            if (n.type != PDFAnnotation.TYPE_REDACT) list += (if (n.text.isEmpty()) "Commenta" else "Modifica testo") to {
+            if (n.type != PDFAnnotation.TYPE_REDACT && n.type != PDFAnnotation.TYPE_STAMP) list += (if (n.text.isEmpty()) "Commenta" else "Modifica testo") to {
                 ui.ask(Engine.typeName(n.type), n.text, "Testo", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE, 3, "Salva") { s ->
                     edit(false, { it.setText(n, s) })
                     null
                 }
             }
             if (n.type != PDFAnnotation.TYPE_REDACT && n.type != PDFAnnotation.TYPE_STAMP) list += "Colore" to {
-                val c = if (n.type == PDFAnnotation.TYPE_HIGHLIGHT) marks else inks
+                val c = if (n.type == PDFAnnotation.TYPE_HIGHLIGHT) MARKS else INKS
                 ui.choose("Colore", c.map { it.second }, c.indexOfFirst { it.first == n.color }) { i -> edit(false, { it.setColor(n, c[i].first) }) }
             }
+            if (n.movable) list += "Sposta" to { openDock(NoteDock(this, ui, n), Target(n.page, n.box, n.resizable, n.type == PDFAnnotation.TYPE_STAMP)) }
             list += "Elimina" to { edit(false, { it.delete(n) }) }
         }
         if (n.text.isNotEmpty()) list += "Copia testo" to { copy(n.text) }
@@ -1066,105 +1393,52 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     // ---- tutti i comandi
 
-    private fun goToPage() {
+    /** Dopo un salto si può tornare dove si stava leggendo. */
+    private fun leaving(to: Int) {
+        if (to == view.page) return
+        returnTo = view.page
+        backChip.text = "Torna a pagina ${returnTo + 1}"
+        backChip.visibility = View.VISIBLE
+    }
+
+    private fun goBack() {
+        backChip.visibility = View.GONE
+        if (returnTo in state.sizes.indices) view.goTo(returnTo, 0f, false)
+    }
+
+    internal fun goToPage() {
         val n = state.sizes.size
         if (n == 0) return
         ui.ask("Vai a pagina", "${view.page + 1}", "Da 1 a $n", InputType.TYPE_CLASS_NUMBER, ok = "Vai") { s ->
             val p = s.toIntOrNull()
             if (p == null || p !in 1..n) "Serve un numero da 1 a $n" else {
+                leaving(p - 1)
                 view.goTo(p - 1, 0f, false)
                 null
             }
         }
     }
 
-    private fun colorsMenu() = PageView.COLOR_NAMES.let { l ->
-        ui.choose("Colori delle pagine", l.map { it.second }, l.indexOfFirst { it.first == ui.prefs.pageColors }) {
-            ui.prefs.pageColors = l[it].first
-            view.colors = l[it].first
+    /** Toglie dallo schermo i margini bianchi, senza toccare il documento. */
+    internal fun trim(on: Boolean) {
+        trimmed = on
+        ui.prefs.trim = on
+        if (!on) return view.crop(null)
+        val sizes = state.sizes
+        if (sizes.isEmpty()) return
+        worker.run(Worker.IDLE, { open?.let { e -> trims(sizes, sizes.indices.map { if (it < 400) e.inked(it) else null }) } }) { r ->
+            if (trimmed && state.sizes == sizes) r.getOrNull()?.let(view::crop)
         }
     }
 
-    private fun properties() = worker.run(Worker.INFO, { open?.info().orEmpty() }) { r ->
-        val extra = listOf("Pagine" to "${state.sizes.size}", "Peso" to android.text.format.Formatter.formatFileSize(this, savedFile?.length() ?: 0),
-            "Cifrato" to if (state.encrypted) "sì" else "no", "Firme" to "${state.signatures}")
-        val all = listOf("Nome" to name) + r.getOrDefault(emptyList()).filter { it.second.isNotBlank() } + extra
-        ui.message("Proprietà", all.joinToString("\n") { "${it.first}: ${it.second}" })
+    internal fun twoPages(on: Boolean) {
+        ui.prefs.layout = if (on) "two" else "one"
+        view.twoPages = on
     }
 
-    private fun allCommands(): List<Command> {
-        val e = state.editable
-        val list = ArrayList<Command>()
-        fun c(group: String, name: String, icon: Int, on: Boolean = true, run: () -> Unit) {
-            if (on) list += Command(name, icon, group = group, run = run)
-        }
-        c("Documento", "Salva", R.drawable.ic_save, e) { save() }
-        c("Documento", "Salva con nome", R.drawable.ic_save_all, e) { view.flushInk(); saveAs() }
-        c("Documento", "Condividi", R.drawable.ic_upload) { shareCopy() }
-        c("Documento", "Stampa", R.drawable.ic_printer, e) { print() }
-        c("Documento", "Proprietà", R.drawable.ic_info) { properties() }
-        c("Leggere", "Lettura facile e voce", R.drawable.ic_volume_2) { easyReading() }
-        c("Leggere", "Cerca nel testo", R.drawable.ic_search) { search("") }
-        c("Leggere", "Vai a pagina", R.drawable.ic_hash) { goToPage() }
-        c("Leggere", "Indice", R.drawable.ic_list) { panel(SidePanel.Tab.INDEX) }
-        c("Leggere", "Colori delle pagine", R.drawable.ic_contrast) { colorsMenu() }
-        c("Leggere", if (view.twoPages) "Una pagina per riga" else "Due pagine affiancate", R.drawable.ic_columns_2) {
-            ui.prefs.layout = if (view.twoPages) "one" else "two"
-            view.twoPages = !view.twoPages
-        }
-        c("Leggere", "Ingrandisci", R.drawable.ic_zoom_in) { view.zoomTo(view.zoom * 1.5f) }
-        c("Leggere", "Riduci", R.drawable.ic_zoom_out) { view.zoomTo(view.zoom / 1.5f) }
-        c("Modificare", "Annota", R.drawable.ic_pen_line, e) { annotate(true) }
-        c("Modificare", "Elenco delle note", R.drawable.ic_message_square) { panel(SidePanel.Tab.NOTES) }
-        c("Modificare", "Organizza le pagine", R.drawable.ic_layout_grid, e) { organize() }
-        c("Modificare", "Inserisci un PDF in fondo", R.drawable.ic_file_plus_2, e) { insertFile(state.sizes.size) }
-        c("Modificare", "Oscura le aree segnate", R.drawable.ic_eraser, e) { confirmRedact() }
-        c("Sicurezza", "Verifica le firme", R.drawable.ic_shield_check, e) { panel(SidePanel.Tab.SIGNATURES) }
-        c("Sicurezza", if (state.encrypted) "Togli la password" else "Proteggi con una password", if (state.encrypted) R.drawable.ic_lock_open else R.drawable.ic_lock, e) { protect() }
-        c("Esportare", "Testo del documento", R.drawable.ic_file_type) { export("$stem.txt", "text/plain") { x, f -> f.writeText(x.plainText()) } }
-        val p = view.page
-        c("Esportare", "Questa pagina come immagine", R.drawable.ic_file_image) { export("$stem pagina ${p + 1}.png", "image/png") { x, f -> x.savePng(p, 200 / 72f, f) } }
-        c("Esportare", "Copia più leggera", R.drawable.ic_minimize_2, e) { export("$stem leggero.pdf", Engine.PDF) { x, f -> x.saveClean(f, password) } }
-        c("App", "Impostazioni", R.drawable.ic_settings) { settings(ui) { rebuild() } }
-        return list
-    }
+    internal fun restyle() = rebuild()
 
-    private fun commands() {
-        if (state.sizes.isEmpty()) return
-        lateinit var d: Dialog
-        val all = allCommands()
-        val rows = ui.vbox()
-        fun fill(q: String) {
-            rows.removeAllViews()
-            val words = q.lowercase().split(' ').filter(String::isNotEmpty)
-            val found = all.filter { c -> words.all { it in "${c.name} ${c.group}".lowercase() } }
-            for ((g, l) in found.groupBy { it.group }) {
-                rows.addView(ui.section(g))
-                val columns = if (ui.wide) 2 else 1
-                l.chunked(columns).forEach { pair ->
-                    rows.addView(ui.hbox().apply {
-                        for (c in pair) addView(ui.row(c.icon, c.name) { d.dismiss(); c.run() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                        if (pair.size < columns) addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-                    })
-                }
-            }
-            if (found.isEmpty()) rows.addView(ui.text("Nessun comando con queste parole", 15f, ui.p.muted).apply { setPadding(ui.dp(4), ui.dp(20), 0, ui.dp(20)) })
-        }
-        val filter = ui.field("", "Cerca un comando").apply {
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-                override fun afterTextChanged(s: Editable) = fill(s.toString())
-            })
-        }
-        fill("")
-        d = ui.sheet("Tutti i comandi", ui.vbox().apply {
-            isFocusableInTouchMode = true
-            addView(filter, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-            addView(rows)
-        })
-        sheet = d
-    }
+    internal fun toWork(name: String) = work(Job.valueOf(name))
 
     // ---- tasti e ritorno
 
@@ -1173,7 +1447,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
             KeyEvent.KEYCODE_S -> return true.also { if (e.isShiftPressed) saveAs() else if (state.dirty) save() }
             KeyEvent.KEYCODE_F -> return true.also { search("") }
             KeyEvent.KEYCODE_G -> return true.also { goToPage() }
-            KeyEvent.KEYCODE_K -> return true.also { commands() }
+            KeyEvent.KEYCODE_K -> return true.also { toolSheet() }
             KeyEvent.KEYCODE_P -> return true.also { if (state.editable) print() }
             KeyEvent.KEYCODE_Z -> return true.also { if (e.isShiftPressed) redo() else undo() }
             KeyEvent.KEYCODE_Y -> return true.also { redo() }
@@ -1187,16 +1461,18 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     private fun back(leave: Boolean = false) {
         when {
+            dock != null -> closeDock(false)
             mode != null -> finishMode().also { view.clearSelection(); view.pick(null) }
             overlay != null -> closeOverlay()
             !leave && search.visibility == View.VISIBLE -> closeSearch()
-            !leave && annotating -> annotate(false)
+            !leave && job != Job.READ -> work(Job.READ)
             !leave && top.visibility != View.VISIBLE -> onTap()
             else -> leave()
         }
     }
 
     private fun leave() {
+        closeDock(true)
         view.flushInk()
         // Un tratto appena consegnato aggiorna lo stato solo dopo il passaggio dal thread del documento.
         worker.run(Worker.EDIT, { open?.dirty == true }) { r ->
@@ -1215,6 +1491,12 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         const val DRAFT = "io.github.pergamena_pdf.draft"
         const val NAME = "io.github.pergamena_pdf.name"
         const val PAGE = "io.github.pergamena_pdf.page"
+        val INKS = listOf(0xffc62828 to "Rosso", 0xffef6c00 to "Arancio", 0xff2e7d32 to "Verde", 0xff1565c0 to "Blu", 0xff6a1b9a to "Viola", 0xff1a1a1a to "Nero")
+            .map { it.first.toInt() to it.second }
+        val MARKS = listOf(0xffffd43b to "Giallo", 0xffa5e887 to "Verde", 0xff8fd3ff to "Azzurro", 0xffffb3cf to "Rosa", 0xffffbe7a to "Arancio")
+            .map { it.first.toInt() to it.second }
+        val SIGN_COLORS = listOf(0xff14307a.toInt() to "Blu penna", 0xff111111.toInt() to "Nero", 0xffb3261e.toInt() to "Rosso")
+
         const val ACTION = "io.github.pergamena_pdf.action"
     }
 }

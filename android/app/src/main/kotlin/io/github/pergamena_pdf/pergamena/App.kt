@@ -17,6 +17,9 @@ class App : Application() {
         // A processo appena nato nessun documento è aperto: le copie di lavoro rimaste non servono più.
         Files.workDir(this).deleteRecursively()
         Files.shareDir(this).deleteRecursively()
+        val yesterday = System.currentTimeMillis() - 86_400_000
+        listOf(Files.scanDir(this), File(cacheDir, ShareProvider.PHOTOS)).flatMap { it.listFiles().orEmpty().toList() }
+            .filter { it.lastModified() < yesterday }.forEach { it.deleteRecursively() }
     }
 }
 
@@ -80,6 +83,20 @@ class Prefs(ctx: Context) {
     var inkColor by Number("ink_color", 0xffc62828.toInt())
     var markColor by Number("mark_color", 0xffffd43b.toInt())
     var inkWidth by Number("ink_width", 2)
+    var textColor by Number("text_color", 0xff000000.toInt())
+    var textSize by Number("text_size", 12)
+    var signColor by Number("sign_color", 0xff14307a.toInt())
+    var symbolSize by Number("symbol_size", 14)
+    var stamps by Text("stamps", "")
+    private var autographs by Text("autographs", "[]")
+
+    /** Le firme fatte col dito. Restano nella memoria privata dell'app, che gli altri programmi non leggono. */
+    var signatures: List<Autograph>
+        get() = runCatching { JSONArray(autographs).let { a -> (0 until a.length()).map { Autograph.of(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
+        set(v) { autographs = JSONArray(v.map(Autograph::json)).toString() }
+    var trim by Flag("trim", false)
+    /** Interrogare via internet chi ha emesso i certificati: spento finché non lo si chiede. */
+    var revocation by Flag("revocation", false)
     var keepAwake by Flag("keep_awake", false)
     var sidePanel by Flag("side_panel", true)
 

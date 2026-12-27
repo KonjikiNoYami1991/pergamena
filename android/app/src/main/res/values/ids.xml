@@ -1,0 +1,6 @@
+<resources>
+    <item name="su" type="id"/>
+    <item name="giu" type="id"/>
+    <item name="sinistra" type="id"/>
+    <item name="destra" type="id"/>
+</resources>

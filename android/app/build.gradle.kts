@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.pergamena_pdf.pergamena"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
 
     buildTypes {
@@ -26,6 +26,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // I dati di Tesseract sono gli stessi della versione per computer: nel deposito stanno una volta sola.
+    sourceSets["main"].assets.srcDirs("src/main/assets", "../../pergamena/assets/tessdata")
 
     // Telefoni da un lato, processori diversi dall'altro: un APK per architettura pesa circa un quarto.
     splits {
@@ -47,10 +50,13 @@ android {
 }
 
 dependencies {
-    // MuPDF 1.27 (AGPL) ricompilato e pubblicato su Maven Central. L'originale di Artifex, con le stesse classi, è
+    // MuPDF (AGPL) ricompilato e pubblicato su Maven Central. Il pacchetto si chiama 1.27, ma il codice nativo che contiene è 1.24.9:
+    // i difetti di quella versione aggirati in Engine.kt sono descritti lì. L'originale di Artifex, con le stesse classi, è
     // com.artifex.mupdf:fitz su https://maven.ghostscript.com: per usarlo basta aggiungere quel deposito.
     implementation("net.timelegend.mupdf:fitz:1.27.1.13")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
+    // Tesseract 5.5 (Apache 2.0) con Leptonica, solo per arm64-v8a. Le coroutine che si porta dietro qui non servono: si usa il livello sotto.
+    implementation("dev.ffmpegkit-maintained:tesseract-android:5.5.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")

@@ -128,8 +128,10 @@ class ScreensTest {
         val bad = views(root(a)).filter { it.isClickable && it.width > 0 && it !is PageView && (it.hasOnClickListeners() || it is EditText) }.mapNotNull { v ->
             val said = v.contentDescription ?: (v as? TextView)?.let { it.text.ifEmpty { it.hint } }
                 ?: (v as? ViewGroup)?.let { g -> views(g).mapNotNull { (it as? TextView)?.text }.firstOrNull { it.isNotEmpty() } }
+            val labeled = v.id != View.NO_ID && views(root(a)).any { it.labelFor == v.id }
             when {
-                said.isNullOrEmpty() -> "senza nome: $v"
+                said.isNullOrEmpty() && !labeled -> "senza nome: $v"
+                v is TextView && v.layout != null && v.layout.height > v.height - v.compoundPaddingTop - v.compoundPaddingBottom + 1 && v !is EditText -> "testo tagliato: $said"
                 v.height < 48 * d - 1 || v.width < 48 * d - 1 -> "troppo piccolo: $said ${v.width / d}x${v.height / d}"
                 else -> null
             }
@@ -171,6 +173,7 @@ class ScreensTest {
         accessible(a)
         tap(a, "Impostazioni")
         accessible(a)
+        ShadowDialog.getLatestDialog().dismiss()
     }
 
     @Test fun inizioTelefono() = home("inizio-telefono")
@@ -184,8 +187,8 @@ class ScreensTest {
         val a = c.get()
         shot(a, "lettore-$suffix")
         accessible(a)
-        tap(a, "Tutti i comandi".takeIf { suffix.startsWith("tablet") } ?: "Altro")
-        shot(a, "comandi-$suffix")
+        tap(a, "Tutti gli strumenti")
+        shot(a, "strumenti-$suffix")
         accessible(a)
         tap(a, "Organizza le pagine")
         settle()
@@ -202,9 +205,11 @@ class ScreensTest {
         shot(a, "lettura-$suffix")
         accessible(a)
         tap(a, "Torna al documento")
-        tap(a, "Annota")
-        shot(a, "annota-$suffix")
-        accessible(a)
+        for ((name, shown) in listOf("Annota" to "annota", "Modifica testo e immagini" to "modifica", "Compila e firma" to "firma")) {
+            tap(a, name)
+            shot(a, "$shown-$suffix")
+            accessible(a)
+        }
         c.pause().stop().destroy()
     }
 
@@ -213,6 +218,302 @@ class ScreensTest {
     @Test @Config(qualifiers = TABLET) fun giroTablet() = tour("tablet")
 
     @Test @Config(qualifiers = "w800dp-h1280dp-port-night-mdpi") fun giroTabletScuro() = tour("tablet-scuro")
+
+    @Test @Config(qualifiers = "w411dp-h891dp-port-night-xhdpi", fontScale = 1.6f) fun giroCaratteriGrandi() {
+        home("inizio-grande")
+        tour("grande")
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi") fun giroTelefonoPiccolo() = tour("piccolo")
+
+    /** WCAG 2.2: 4,5 a 1 per i testi, 3 a 1 per i bordi dei controlli e per ciò che indica dove si è. */
+    @Test fun contrasto() {
+        fun light(c: Int): Double {
+            fun f(v: Int) = (v / 255.0).let { if (it <= .04045) it / 12.92 else Math.pow((it + .055) / 1.055, 2.4) }
+            return .2126 * f(c shr 16 and 255) + .7152 * f(c shr 8 and 255) + .0722 * f(c and 255)
+        }
+        fun ratio(a: Int, b: Int) = listOf(light(a), light(b)).sorted().let { (x, y) -> (y + .05) / (x + .05) }
+        val bad = ArrayList<String>()
+        for (p in Palette.ALL) {
+            fun check(what: String, a: Int, b: Int, least: Double) { if (ratio(a, b) < least) bad += "${p.key} $what %.2f".format(ratio(a, b)) }
+            for ((n, back) in listOf("superficie" to p.surface, "rilievo" to p.raised, "sfondo" to p.bg)) {
+                for ((w, c) in listOf("testo" to p.text, "secondario" to p.muted, "accento" to p.accent, "ok" to p.ok, "attenzione" to p.warn, "errore" to p.bad)) check("$w su $n", c, back, 4.5)
+                check("bordo su $n", p.control, back, 3.0)
+                check("fuoco su $n", p.focus, back, 3.0)
+            }
+            check("pulsante", p.onFill, p.fill, 4.5)
+            check("scelta", p.accent, p.tint, 4.5)
+        }
+        assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    // ---- l'editor
+
+    private fun paint(v: PageView) {
+        v.draw(Canvas(Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)))
+        until("pagina") { v.info(0) != null }
+    }
+
+    private fun words(a: ReaderActivity, page: Int = 0): String {
+        var out: String? = null
+        a.worker.run(Worker.EDIT, { a.engine!!.paragraphs(page).joinToString(" ") { it.text } }) { out = it.getOrThrow() }
+        until("testo") { out != null }
+        return out!!
+    }
+
+    @Test fun riscriveUnTesto() {
+        assumeTrue(System.getProperty("demo") != null)
+        val c = reader()
+        val a = c.get()
+        paint(page(a))
+        tap(a, "Modifica testo e immagini")
+        val p = page(a).info(0)!!.paragraphs[2]
+        a.onEdit(0, p.box.x0 + 20, p.box.y0 + 5)
+        until("barra") { a.dock is TextDock }
+        val before = a.state.version
+        val f = (a.dock as TextDock).field
+        shot(a, "editor-testo")
+        accessible(a)
+        f.setText("Un testo tutto nuovo, scritto col dito sul telefono.")
+        until("anteprima") { a.state.version > before }
+        settle()
+        assertTrue(words(a).contains("scritto col dito"))
+        assertFalse("il paragrafo si riscrive per intero", words(a).contains("menta, che temono"))
+        tap(a, "Grassetto")
+        tap(a, "Rosso")
+        tap(a, "Carattere più grande")
+        tap(a, "Sposta in giù")
+        shot(a, "editor-anteprima")
+        tap(a, "Fatto")
+        assertTrue(a.dock == null)
+        assertTrue(words(a).contains("scritto col dito"))
+        // Tutto ciò che si è cambiato in una volta si annulla in una volta.
+        tap(a, "Annulla l'ultima modifica")
+        until("annullamento") { !a.state.canUndo }
+        assertFalse(words(a).contains("scritto col dito"))
+        // E rinunciare lascia tutto com'era.
+        a.onEdit(0, p.box.x0 + 20, p.box.y0 + 5)
+        until("barra") { a.dock is TextDock }
+        (a.dock as TextDock).field.setText("Da buttare")
+        until("anteprima") { a.state.canUndo }
+        tap(a, "Annulla e chiudi")
+        until("rinuncia") { !a.state.canUndo }
+        assertFalse(words(a).contains("Da buttare"))
+        c.pause().stop().destroy()
+    }
+
+    @Test fun scriveESpostaImmagini() {
+        val c = reader()
+        val a = c.get()
+        paint(page(a))
+        tap(a, "Modifica testo e immagini")
+        tap(a, "Aggiungi testo")
+        a.onPlace(0, 120f, 700f)
+        until("barra") { a.dock is TextDock }
+        (a.dock as TextDock).field.setText("Aggiunto a mano")
+        until("anteprima") { page(a).target != null }
+        tap(a, "Fatto")
+        assertTrue(words(a).contains("Aggiunto a mano"))
+        val b = Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(0xff2e7d32.toInt()) }
+        val img = File(app.cacheDir, "foto.png").apply { outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        tap(a, "Aggiungi un'immagine")
+        val asked = shadowOf(a).nextStartedActivityForResult
+        shadowOf(a).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(Uri.parse("content://scaffale${img.path}")))
+        until("immagine") { a.dock is PictureDock }
+        settle()
+        val was = page(a).target!!.box
+        tap(a, "Ingrandisci")
+        tap(a, "Sposta a destra")
+        until("ingrandita") { page(a).target?.box?.let { it.width > was.width + 1 } == true }
+        shot(a, "editor-immagine")
+        accessible(a)
+        tap(a, "Fatto")
+        tap(a, "Salva")
+        until("salvataggio") { !a.state.dirty }
+        Engine.open(file).use { assertTrue(it.pictures(0).any { p -> p.box.width > was.width + 1 }) }
+        c.pause().stop().destroy()
+    }
+
+    @Test fun gommaECancella() {
+        val c = reader()
+        val a = c.get()
+        a.change({ it.ink(0, listOf(listOf(100f to 100f, 200f to 100f), listOf(100f to 160f, 200f to 160f)), 0xffc62828.toInt(), 2f) }) { }
+        until("tratti") { a.state.dirty }
+        paint(page(a))
+        tap(a, "Annota")
+        tap(a, "Gomma")
+        a.onErase(0, 150f, 130f)
+        settle()
+        assertEquals(1, a.state.version)
+        a.onErase(0, 150f, 101f)
+        until("gomma") { a.state.version == 2 }
+        a.onErase(0, 150f, 160f)
+        until("gomma") { a.state.version == 3 }
+        c.pause().stop().destroy()
+    }
+
+    // ---- compilare e firmare
+
+    @Test fun firmaColDito() {
+        val c = reader()
+        val a = c.get()
+        paint(page(a))
+        tap(a, "Compila e firma")
+        tap(a, "Metti la tua firma a mano")
+        val pad = views(root(a)).filterIsInstance<SignPad>().first()
+        val t = android.os.SystemClock.uptimeMillis()
+        for (k in 0..60) {
+            val x = 60f + k * 9
+            val y = pad.height * .5f + (Math.sin(k / 4.0) * pad.height * .25f).toFloat()
+            val e = MotionEvent.obtain(t, t + k * 12, if (k == 0) MotionEvent.ACTION_DOWN else if (k == 60) MotionEvent.ACTION_UP else MotionEvent.ACTION_MOVE, x, y, 0)
+            pad.dispatchTouchEvent(e)
+            e.recycle()
+        }
+        shot(a, "firma-foglietto")
+        accessible(a)
+        tap(a, "Usa la firma")
+        a.onPlace(0, 300f, 600f)
+        until("firma messa") { page(a).note != null }
+        tap(a, "Segno di spunta")
+        a.onPlace(0, 100f, 600f)
+        until("spunta") { a.state.version >= 2 }
+        tap(a, "Metti la data di oggi")
+        a.onPlace(0, 100f, 640f)
+        until("data") { a.state.version >= 3 }
+        tap(a, "Metti un timbro")
+        shot(a, "timbri")
+        accessible(a)
+        tap(a, "APPROVATO")
+        a.onPlace(0, 300f, 700f)
+        until("timbro") { a.state.version >= 4 }
+        shot(a, "firma-messa")
+        tap(a, "Metti la tua firma a mano")
+        shot(a, "firme-pronte")
+        accessible(a)
+        assertEquals(1, Prefs(app).signatures.size)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun firmaDigitale() {
+        val c = reader()
+        val a = c.get()
+        paint(page(a))
+        val p12 = File(app.cacheDir, "prova.p12").apply { writeBytes(Certificates.p12("segreta")) }
+        a.signDigitally()
+        settle()
+        shot(a, "digitale-avviso")
+        tap(a, "Scegli il certificato")
+        val asked = shadowOf(a).nextStartedActivityForResult
+        shadowOf(a).receiveResult(asked.intent, Activity.RESULT_OK, Intent().setData(Uri.parse("content://scaffale${p12.path}")))
+        until("password") { ShadowDialog.getLatestDialog()?.isShowing == true }
+        views(root(a)).filterIsInstance<EditText>().first().setText("sbagliata")
+        tap(a, "Continua")
+        until("seconda richiesta") { views(root(a)).any { (it as? TextView)?.text?.startsWith("La password non") == true } }
+        views(root(a)).filterIsInstance<EditText>().first().setText("segreta")
+        tap(a, "Continua")
+        until("opzioni") { views(root(a)).any { (it as? TextView)?.text?.toString() == "Motivo, se vuoi" } }
+        shot(a, "digitale-opzioni")
+        accessible(a)
+        tap(a, "Continua")
+        until("riquadro") { a.dock is FrameDock }
+        shot(a, "digitale-posto")
+        accessible(a)
+        tap(a, "Firma")
+        until("firmato", 30) { a.state.signatures == 1 }
+        assertTrue(a.state.dirty)
+        tap(a, "Più tardi")
+        tap(a, "Salva")
+        until("salvataggio") { !a.state.dirty }
+        val r = Verifier(null).verify(file, null as String?)
+        assertEquals(1, r.size)
+        assertEquals(State.OK, r[0].checks.first { it.code == "integrita" }.state)
+        shot(a, "digitale-fatta")
+        c.pause().stop().destroy()
+    }
+
+    @Test fun apreUnP7m() {
+        val dir = File(javaClass.getResource("/firme/attesi.json")!!.toURI()).parentFile!!
+        val f = File(app.cacheDir, "contratto.pdf.p7m")
+        f.writeBytes(Certificates.envelope(file.readBytes()))
+        assertTrue(dir.isDirectory)
+        val c = reader(f, "signatures")
+        val a = c.get()
+        assertEquals("contratto.pdf", a.name)
+        assertFalse(a.state.dirty)
+        until("firme", 60) { views(root(a)).any { (it as? TextView)?.text?.toString() == "Tutti i controlli" } }
+        shot(a, "p7m")
+        accessible(a)
+        c.pause().stop().destroy()
+    }
+
+    // ---- scansione
+
+    @Test fun scansione() {
+        val c = Robolectric.buildActivity(ScanActivity::class.java).setup()
+        val a = c.get()
+        val asked = shadowOf(a).nextStartedActivityForResult
+        assertEquals(android.provider.MediaStore.ACTION_IMAGE_CAPTURE, asked.intent.action)
+        val out = asked.intent.clipData!!.getItemAt(0).uri
+        File(File(app.cacheDir, "foto"), out.lastPathSegment!!).outputStream().use { sheetPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        shadowOf(a).receiveResult(asked.intent, Activity.RESULT_OK, null)
+        until("bordi", 30) { views(a.window.decorView).any { it is Corners } }
+        shot(a, "scansione-bordi")
+        accessible(a)
+        tap(a, "Va bene così")
+        until("foglio", 30) { views(a.window.decorView).any { it.contentDescription == "Foglio 1, Documento" } }
+        shot(a, "scansione-foglio")
+        accessible(a)
+        tap(a, "Crea il PDF")
+        accessible(a)
+        tap(a, "Crea")
+        var next: Intent? = null
+        until("pdf", 30) { shadowOf(a).nextStartedActivity?.also { next = it } != null }
+        Engine.open(File(next!!.getStringExtra(ReaderActivity.PATH)!!)).use { assertEquals(1, it.pageCount) }
+        c.pause().stop().destroy()
+    }
+
+    private fun sheetPhoto(): Bitmap {
+        val b = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888).apply { eraseColor(0xff5d4037.toInt()) }
+        val k = Canvas(b)
+        val p = android.graphics.Paint(3).apply { color = 0xfff4f1ea.toInt() }
+        k.rotate(4f, 600f, 800f)
+        k.drawRect(180f, 200f, 1020f, 1400f, p)
+        p.color = 0xff222222.toInt()
+        p.textSize = 44f
+        for (i in 0 until 14) k.drawText("Riga numero ${i + 1} del foglio di prova", 240f, 320f + i * 72, p)
+        return b
+    }
+
+    // ---- finestre degli strumenti
+
+    private fun dialogs(suffix: String) {
+        val c = reader()
+        val a = c.get()
+        for ((name, shown) in listOf("Ritaglia i margini" to "ritaglia", "Filigrana" to "filigrana", "Numeri di pagina" to "numeri", "Dividi il documento" to "dividi",
+            "Pagine come immagini" to "immagini", "Copia più leggera" to "leggera", "Proprietà" to "proprieta", "Impostazioni" to "impostazioni", "Metti una password" to "password-nuova")) {
+            tap(a, "Tutti gli strumenti")
+            tap(a, name)
+            shot(a, "finestra-$shown-$suffix")
+            accessible(a)
+            ShadowDialog.getLatestDialog().dismiss()
+            settle()
+        }
+        tap(a, "Tutti gli strumenti")
+        tap(a, "Numeri di pagina")
+        tap(a, "Aggiungi")
+        until("numeri") { a.state.dirty }
+        a.panel(SidePanel.Tab.INDEX)
+        settle()
+        shot(a, "indice-$suffix")
+        accessible(a)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun finestreTelefono() = dialogs("telefono")
+
+    @Test @Config(qualifiers = TABLET) fun finestreTablet() = dialogs("tablet")
+
+    @Test @Config(qualifiers = PHONE, fontScale = 1.6f) fun finestreGrandi() = dialogs("grande")
 
     @Test fun disegnaSalvaERiapre() {
         val c = reader()

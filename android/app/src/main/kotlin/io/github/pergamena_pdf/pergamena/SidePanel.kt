@@ -76,10 +76,12 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
         val currentPage: Int
         fun jump(page: Int, y: Float)
         fun openNote(n: Note)
+        val checkedOnline: Boolean
         fun organize()
         fun outline(done: (List<Entry>) -> Unit)
         fun allNotes(done: (List<Note>) -> Unit)
-        fun checkSignatures(done: (Result<List<SignatureReport>>) -> Unit)
+        fun bookmark(block: (Engine) -> Unit)
+        fun checkSignatures(online: Boolean, done: (Result<List<SignatureReport>>) -> Unit)
     }
 
     enum class Tab(val label: String, val icon: Int) {
@@ -131,7 +133,7 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
             Tab.PAGES -> pages()
             Tab.INDEX -> wait { host.outline { if (tab == t) index(it) } }
             Tab.NOTES -> wait { host.allNotes { if (tab == t) notes(it) } }
-            Tab.SIGNATURES -> wait { host.checkSignatures { if (tab == t) signatures(it) } }
+            Tab.SIGNATURES -> wait { host.checkSignatures(false) { if (tab == t) signatures(it) } }
         }
     }
 
@@ -144,6 +146,7 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     }
 
     private fun wait(start: () -> Unit) {
+        body.removeAllViews()
         body.addView(ui.text("Un momento…", 15f, ui.p.muted).apply {
             gravity = Gravity.CENTER
             setPadding(ui.dp(16), ui.dp(32), ui.dp(16), 0)
@@ -185,8 +188,11 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     }
 
     private fun index(list: List<Entry>) {
-        if (list.isEmpty()) return empty(R.drawable.ic_list, "Nessun indice", "Chi ha creato il documento non ha aggiunto i segnalibri.")
-        list(list.size, { list[it].let { e -> if (e.page >= 0) "${e.title}, pagina ${e.page + 1}" else e.title } }) { i ->
+        if (list.isEmpty()) {
+            empty(R.drawable.ic_list, "Nessun indice", "Chi ha creato il documento non ha aggiunto i segnalibri." + if (host.state.editable) " Puoi metterne di tuoi." else "")
+            return mark()
+        }
+        val rows = list(list.size, { list[it].let { e -> if (e.page >= 0) "${e.title}, pagina ${e.page + 1}" else e.title } }) { i ->
             val e = list[i]
             ui.hbox().apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -194,8 +200,39 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
                 setPadding(ui.dp(16 + 16 * minOf(e.level, 5)), ui.dp(6), ui.dp(16), ui.dp(6))
                 addView(ui.text(e.title, 15.5f, weight = if (e.level == 0) 600 else 400), LayoutParams(0, WRAP_CONTENT, 1f))
                 if (e.page >= 0) addView(ui.text("${e.page + 1}", 14f, ui.p.muted).apply { setPadding(ui.dp(10), 0, 0, 0) })
+                if (host.state.editable) addView(ui.iconButton(R.drawable.ic_pencil, "Cambia ${e.title}", ui.p.muted) { change(i, e) }.apply { isFocusable = false })
             }
-        }.setOnItemClickListener { _, _, i, _ -> list[i].let { if (it.page >= 0) host.jump(it.page, it.y) } }
+        }
+        rows.setOnItemClickListener { _, _, i, _ -> list[i].let { if (it.page >= 0) host.jump(it.page, it.y) } }
+        mark()
+    }
+
+    private fun change(i: Int, e: Entry) = ui.choose(e.title, listOf("Rinomina", "Elimina"), -1) { k ->
+        if (k == 0) ui.ask("Rinomina segnalibro", e.title, "Titolo", ok = "Salva") { s ->
+            if (s.isBlank()) "Scrivi un titolo" else {
+                host.bookmark { it.renameBookmark(i, s.trim()) }
+                null
+            }
+        } else ui.confirm("Eliminare il segnalibro?", "Se ha dei sottotitoli spariscono anche quelli. Le pagine non cambiano.", "Elimina") { host.bookmark { it.deleteBookmark(i) } }
+    }
+
+    /** Il pulsante in fondo all'indice. */
+    private fun mark() {
+        if (!host.state.editable) return
+        val p = host.currentPage
+        val top = body.getChildAt(0)
+        body.removeAllViews()
+        body.addView(ui.vbox().apply {
+            addView(top, LayoutParams(MATCH_PARENT, 0, 1f))
+            addView(ui.button("Segnalibro a pagina ${p + 1}", icon = R.drawable.ic_bookmark) {
+                ui.ask("Nuovo segnalibro", "Pagina ${p + 1}", "Titolo", ok = "Aggiungi") { s ->
+                    if (s.isBlank()) "Scrivi un titolo" else {
+                        host.bookmark { it.addBookmark(s.trim(), p) }
+                        null
+                    }
+                }
+            }, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(12)) })
+        })
     }
 
     private fun notes(list: List<Note>) {
@@ -241,8 +278,13 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
         body.addView(ui.scroll(ui.vbox(12).apply {
             if (host.state.dirty) addView(notice("La verifica riguarda il file com'era all'ultimo salvataggio, non le modifiche in corso."))
             list.forEach { addView(card(it), LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ui.dp(12) }) }
-            addView(notice("Stesse regole di P7MReader, con la Trusted List italiana inclusa nell'app. " +
-                "La revoca dei certificati non si controlla, perché Pergamena per Android non usa mai la rete."))
+            if (!host.checkedOnline) {
+                addView(ui.button("Controlla la revoca su internet", icon = R.drawable.ic_shield_check) { wait { host.checkSignatures(true) { if (tab == Tab.SIGNATURES) signatures(it) } } },
+                    LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                addView(notice("Un certificato si può annullare prima della scadenza: per saperlo bisogna chiederlo a chi l'ha emesso, che vedrà il numero del certificato " +
+                    "e il tuo indirizzo di rete, mai il documento.").apply { setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(12)) })
+            }
+            addView(notice("Stesse regole di P7MReader, con la Trusted List italiana inclusa nell'app."))
         }))
     }
 
@@ -265,7 +307,7 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     private fun card(r: SignatureReport): View = ui.vbox(14).apply {
         background = ui.box(ui.p.raised, 18, ui.p.border)
         val title = when (r.state) {
-            State.OK -> "Verificata, revoca non controllata"
+            State.OK -> if (host.checkedOnline) "Verificata" else "Verificata, revoca non controllata"
             State.WARN -> "Da valutare"
             State.ERROR -> "Non valida"
             State.NONE -> "Non determinabile"
