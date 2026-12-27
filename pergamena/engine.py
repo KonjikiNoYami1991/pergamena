@@ -131,6 +131,14 @@ def group_lines(lines: list[tuple[pymupdf.Rect, float, int, str]]) -> list[int]:
 IN_MEMORY = sys.platform == "win32"
 
 
+def matches(text: str, needle: str, case: bool, whole: bool) -> list[tuple[int, int]]:
+    """Dove compare il testo cercato; uno spazio vale anche un a capo."""
+    pattern = re.sub(r"(?:\\?\s)+", lambda _m: r"\s+", re.escape(needle.strip()))
+    if whole:
+        pattern = rf"(?<!\w){pattern}(?!\w)"
+    return [m.span() for m in re.finditer(pattern, text, 0 if case else re.IGNORECASE)] if needle.strip() else []
+
+
 def _open(path: str) -> pymupdf.Document:
     """Su Windows MuPDF terrebbe il file bloccato e non si potrebbe più salvarlo: lo si legge in memoria."""
     if IN_MEMORY:
@@ -287,10 +295,10 @@ class PdfDoc(QObject):
     def _dump(self) -> bytes:
         return self.doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_KEEP)
 
-    def _snapshot(self, label: str, page: int) -> Snapshot:
+    def snapshot(self, label: str, page: int) -> Snapshot:
         return Snapshot(label, self._dump(), page, self.encryption, self.must_rewrite, self.modified)
 
-    def _restore(self, snap: Snapshot) -> None:
+    def rollback(self, snap: Snapshot) -> None:
         doc = pymupdf.open("pdf", snap.data)
         if doc.needs_pass:
             doc.authenticate(self.password)
@@ -307,12 +315,12 @@ class PdfDoc(QObject):
             return
         self.require(need, "modificarlo")
         pages = None if pages is None else set(pages)
-        snap = self._snapshot(label, at if at is not None else min(pages) if pages else 0)
+        snap = self.snapshot(label, at if at is not None else min(pages) if pages else 0)
         self._depth += 1
         try:
             yield
         except BaseException:
-            self._restore(snap)
+            self.rollback(snap)
             self.pagesChanged.emit(None)
             raise
         finally:
@@ -344,8 +352,8 @@ class PdfDoc(QObject):
         if not src:
             return None
         snap = src.pop()
-        dst.append(self._snapshot(snap.label, snap.page))
-        self._restore(snap)
+        dst.append(self.snapshot(snap.label, snap.page))
+        self.rollback(snap)
         self.pagesChanged.emit(None)
         self.stateChanged.emit()
         return min(snap.page, self.count - 1)
@@ -510,22 +518,23 @@ class PdfDoc(QObject):
     def has_text(self, i: int) -> bool:
         return any(not ch.c.isspace() for ch in self.chars(i))
 
-    def search(self, i: int, needle: str, *, case: bool = False, fuzzy: bool = False) -> list[SearchHit]:
+    def search(self, i: int, needle: str, *, case: bool = False, fuzzy: bool = False,
+               whole: bool = False) -> list[SearchHit]:
         page = self.doc[i]
         if fuzzy:
             found = page.search_for_fuzzy(needle, max_edits=max(1, len(needle) // 5))
             return [SearchHit(i, list(f["quads"]), f["text"]) for f in found]
+        if case or whole:
+            return self._search_exact(i, needle, case, whole)
         quads = page.search_for(needle, quads=True)
-        if case:
-            return self._search_case(i, needle)
         context = self.chars(i) if quads else []
         return [SearchHit(i, [q], self._context(context, q.rect)) for q in quads]
 
-    def _search_case(self, i: int, needle: str) -> list[SearchHit]:
+    def _search_exact(self, i: int, needle: str, case: bool, whole: bool) -> list[SearchHit]:
         chars = self.chars(i)
         hits = []
-        for m in re.finditer(re.escape(needle), "".join(c.c for c in chars)):
-            part = chars[m.start():m.end()]
+        for start, end in matches("".join(c.c for c in chars), needle, case, whole):
+            part = chars[start:end]
             rects = self.line_rects(part)
             if rects:
                 hits.append(SearchHit(i, [r.quad for r in rects], self._context(chars, rects[0])))

@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFormLayout,
-    QFrame,
     QHBoxLayout,
     QLineEdit,
     QListWidget,
@@ -33,7 +32,7 @@ from .paths import log_file
 from .panels import SignaturesPanel
 from .theme import theme
 from .tools import LAYOUTS, OFFICE, PAPERS
-from .widgets import ColorButton, button, icon_button, label
+from .widgets import ColorButton, button, label
 
 PDF_FILTER = "PDF (*.pdf);;Tutti i file (*)"
 OFFICE_FILTER = f"Documenti da ufficio ({' '.join('*' + e for e in OFFICE)})"
@@ -886,96 +885,3 @@ class CommandPalette(QDialog):
         item = self.list.currentItem()
         self.chosen = item.data(Qt.ItemDataRole.UserRole) if item else None
         self.accept()
-
-
-class EditCard(QFrame):
-    """Scheda per riscrivere un testo del PDF, accanto al punto toccato."""
-    applied = Signal(object, str, dict)
-    closed = Signal()
-
-    def __init__(self, parent) -> None:
-        super().__init__(parent, objectName="editcard")
-        self.target = None
-        box = QVBoxLayout(self)
-        box.setContentsMargins(14, 12, 14, 12)
-        head = QHBoxLayout()
-        self.title = label("", "small")
-        head.addWidget(self.title, 1)
-        head.addWidget(icon_button("x", "Chiudi senza modificare (Esc)", self.close_card))
-        box.addLayout(head)
-        self.text = QPlainTextEdit()
-        self.text.setAccessibleName("Nuovo testo")
-        self.text.setTabChangesFocus(True)
-        self.text.installEventFilter(self)
-        box.addWidget(self.text)
-        row = QHBoxLayout()
-        self.size = QSpinBox()
-        self.size.setRange(4, 200)
-        self.size.setSuffix(" pt")
-        self.size.setAccessibleName("Grandezza")
-        self.bold = QCheckBox("Grassetto")
-        self.italic = QCheckBox("Corsivo")
-        self.color = ColorButton("#000000", "Colore del testo")
-        for w in (self.size, self.bold, self.italic, self.color):
-            row.addWidget(w)
-        row.addStretch(1)
-        self.remove = button("Elimina testo", "danger", slot=lambda: self._apply(""))
-        row.addWidget(self.remove)
-        row.addWidget(button("Applica", "primary", slot=lambda: self._apply(self.text.toPlainText())))
-        box.addLayout(row)
-        self.hide()
-
-    def open_for(self, target, title: str, text: str, size: float, color: str, bold: bool, italic: bool,
-                 near, multi: bool, removable: bool = True) -> None:
-        self.target, self.multi = target, multi
-        self.title.setText(title + (". Ctrl+Invio per applicare" if multi else ". Invio per applicare"))
-        self.text.setPlainText(text)
-        self.original = (round(size), color, bold, italic)
-        self.real_size = size
-        self.size.setValue(round(size))
-        self.color.set_color(color)
-        self.bold.setChecked(bold)
-        self.italic.setChecked(italic)
-        self.remove.setVisible(removable)
-        self.text.setFixedHeight(theme.px(150 if multi else 44))
-        width = min(max(theme.px(520), int(near.width()) + 40), self.parent().width() - 24)
-        self.setFixedWidth(width)
-        self.adjustSize()
-        area = self.parent().rect()
-        x = max(12, min(int(near.left()) - 14, area.width() - width - 12))
-        y = int(near.bottom()) + 12
-        if y + self.height() > area.height() - 8:
-            y = int(near.top()) - self.height() - 12
-        self.move(x, max(8, min(y, area.height() - self.height() - 8)))
-        self.show()
-        self.raise_()
-        self.text.setFocus()
-        self.text.selectAll()
-
-    def eventFilter(self, _obj, e) -> bool:
-        if e.type() == QEvent.Type.KeyPress:
-            ctrl = e.modifiers() & Qt.KeyboardModifier.ControlModifier
-            if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and (ctrl or not self.multi):
-                self._apply(self.text.toPlainText())
-                return True
-        return False
-
-    def keyPressEvent(self, e) -> None:
-        if e.key() == Qt.Key.Key_Escape:
-            self.close_card()
-        else:
-            super().keyPressEvent(e)
-
-    def _apply(self, text: str) -> None:
-        size, color, bold, italic = self.original
-        style = {}
-        style["size"] = self.real_size if self.size.value() == size else float(self.size.value())
-        style["color"] = self.color.color
-        style["bold"], style["italic"] = self.bold.isChecked(), self.italic.isChecked()
-        target = self.target
-        self.close_card()
-        self.applied.emit(target, text, style)
-
-    def close_card(self) -> None:
-        self.hide()
-        self.closed.emit()

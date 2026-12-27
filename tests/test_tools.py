@@ -6,7 +6,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from pergamena import edit_ops, export, layout, tools, word
+from pergamena import edit_ops, export, layout, reflow, tools, word
 from pergamena.engine import PdfDoc, PdfError
 from tests.conftest import build_pdf
 
@@ -159,8 +159,9 @@ def test_compare_finds_only_real_changes():
 def test_compare_after_our_own_editing(sample):
     """Il testo riscritto va in fondo al file: il confronto deve comunque accoppiarlo."""
     pdf = PdfDoc.open(sample)
-    for old, new in (("Seconda riga", "Seconda riga cambiata"), ("Terza riga", "Terza riga: certo")):
-        edit_ops.replace_text(pdf, next(t for t in edit_ops.text_targets(pdf, 0, "line") if old in t.text), new)
+    for old, new in (("Seconda riga", "Seconda riga cambiata"), ("perché no?", "certo")):
+        b = next(b for b in reflow.blocks(pdf, 0) if old in b.text)
+        reflow.rewrite(pdf, b, reflow.swap(b.pieces, reflow.matches(b.text, old, True, False), new))
     out, _ = tools.compare(pymupdf.open(sample), pdf.doc, ("a", "b"))
     text = " ".join(out[0].get_text().split())
     assert "«perché no?» diventa «certo»" in text

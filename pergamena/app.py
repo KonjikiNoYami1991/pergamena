@@ -29,7 +29,7 @@ def selftest() -> int:
 
     from PySide6.QtWidgets import QApplication
 
-    from . import edit_ops, export, layout, ocr, speech, tools, verifica, word
+    from . import export, layout, ocr, reflow, speech, tools, verifica, word
     from .engine import PdfDoc
     from .paths import ASSETS
     from .settings import Settings
@@ -49,8 +49,8 @@ def selftest() -> int:
         win = MainWindow(settings)
         win.show()
         tab = win.open_path(path)
-        target = edit_ops.text_targets(tab.pdf, 0, "line")[0]
-        edit_ops.replace_text(tab.pdf, target, "Riuscita")
+        block = reflow.blocks(tab.pdf, 0)[0]
+        reflow.rewrite(tab.pdf, block, [reflow.Piece("Riuscita", block.style)])
         tab.pdf.save()
         for _ in range(20):
             app.processEvents()

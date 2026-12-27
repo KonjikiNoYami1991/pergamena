@@ -20,7 +20,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QComboBox, QLineEdit, QPlainTextEdit, QToolTip
 
-from . import edit_ops
+from . import edit_ops, reflow
+from .editor import BlockEditor
 from .engine import MOVABLE, RESIZABLE, AnnotInfo, PdfDoc, SearchHit
 from .theme import theme
 
@@ -48,7 +49,6 @@ class PageView(QAbstractScrollArea):
     linkActivated = Signal(dict)
     message = Signal(str, str)              # testo, livello
     toolFinished = Signal()
-    textPicked = Signal(object)             # TextTarget da modificare
     regionDrawn = Signal(str, int, object)  # strumento, pagina, rettangolo modello
     pointPicked = Signal(str, int, object)
     contextRequested = Signal(object, object)
@@ -78,6 +78,8 @@ class PageView(QAbstractScrollArea):
         self._drag: dict | None = None
         self._stroke: list[QPointF] = []
         self._editor = None
+        self.blocks = BlockEditor(self, settings)
+        self.blocks.closed.connect(self.setFocus)
         self._page = 0
         self._mouse_y = -1
         self._wheel = 0
@@ -299,6 +301,7 @@ class PageView(QAbstractScrollArea):
         self._targets.clear()
         self._sharp = None
         self._hover = None
+        self.blocks.cancel()
         self.close_editor()
         if pages is None:
             self._cache.clear()
@@ -456,7 +459,7 @@ class PageView(QAbstractScrollArea):
         if self.selection and self.selection[0] == i:
             for rect in self.pdf.line_rects(self.selected_chars()):
                 p.fillRect(self.model_to_view(i, rect), QColor(60, 130, 246, 85))
-        if self.tool in ("edit_line", "edit_block", "image") and self._hover and self._hover[0] == i:
+        if self.tool in ("edit_text", "image") and self._hover and self._hover[0] == i:
             p.setPen(QPen(QColor("#1c6ee8"), 1.5, Qt.PenStyle.DashLine))
             p.setBrush(QColor(28, 110, 232, 24))
             p.drawRoundedRect(self.model_to_view(i, self._hover[1].bbox).adjusted(-3, -2, 3, 2), 3, 3)
@@ -576,7 +579,7 @@ class PageView(QAbstractScrollArea):
         if tool not in ("select", "image"):
             self.selected = None
         cursor = {"hand": Qt.CursorShape.OpenHandCursor, "select": Qt.CursorShape.IBeamCursor,
-                  "edit_line": Qt.CursorShape.IBeamCursor, "edit_block": Qt.CursorShape.IBeamCursor,
+                  "edit_text": Qt.CursorShape.IBeamCursor, "text_new": Qt.CursorShape.IBeamCursor,
                   "image": Qt.CursorShape.ArrowCursor}.get(tool, Qt.CursorShape.CrossCursor)
         if tool in MARKUP or tool == "redact_text":
             cursor = Qt.CursorShape.IBeamCursor
@@ -589,8 +592,7 @@ class PageView(QAbstractScrollArea):
             if self.tool == "image":
                 self._targets[key] = edit_ops.image_targets(self.pdf, i)
             else:
-                kind = "block" if self.tool == "edit_block" else "line"
-                self._targets[key] = edit_ops.text_targets(self.pdf, i, kind)
+                self._targets[key] = reflow.blocks(self.pdf, i)
         return self._targets[key]
 
     def _target_at(self, i: int, pt):
@@ -603,7 +605,10 @@ class PageView(QAbstractScrollArea):
 
     def mousePressEvent(self, e) -> None:
         self.setFocus(Qt.FocusReason.MouseFocusReason)
+        writing = self.blocks.isVisible()
         self.close_editor()
+        if writing and self.tool == "text_new":     # il primo tocco fuori conferma soltanto
+            return
         pos = e.position()
         if e.button() == Qt.MouseButton.MiddleButton or (e.button() == Qt.MouseButton.LeftButton
                                                          and self.tool == "hand"):
@@ -628,10 +633,11 @@ class PageView(QAbstractScrollArea):
             self.clear_selection()
             return
         i, pt = here
-        if self.tool in ("edit_line", "edit_block"):
+        if self.tool == "edit_text":
             target = self._target_at(i, pt)
             if target:
-                self.textPicked.emit(target)
+                self._hover = None
+                self.blocks.open_block(target, pos.toPoint())
             else:
                 self.message.emit("Qui non c'è testo modificabile. Se la pagina è una scansione, "
                                   "usa prima Riconosci testo.", "info")
@@ -640,7 +646,10 @@ class PageView(QAbstractScrollArea):
             self.selected = self._target_at(i, pt)
             self.viewport().update()
             return
-        if self.tool in ("note", "text_new"):
+        if self.tool == "text_new":
+            self.blocks.open_new(i, tuple(pt))
+            return
+        if self.tool == "note":
             self.pointPicked.emit(self.tool, i, pt)
             return
         if self.tool == "eraser":
@@ -732,7 +741,7 @@ class PageView(QAbstractScrollArea):
 
     def _hover_at(self, e, pos) -> None:
         here = self._locate(pos)
-        if self.tool in ("edit_line", "edit_block", "image"):
+        if self.tool in ("edit_text", "image"):
             t = self._target_at(*here) if here else None
             hover = (here[0], t) if t else None
             if (hover and hover[1]) != (self._hover and self._hover[1]):
@@ -940,6 +949,8 @@ class PageView(QAbstractScrollArea):
                 self.clear_selection()
             else:
                 self.toolFinished.emit()
+        elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._hover and self.tool == "edit_text":
+            self.blocks.open_block(self._hover[1])
         elif k == Qt.Key.Key_Delete and self.selected:
             self.delete_selected()
         elif self.selected and self._movable() and k in ARROWS and plain:
@@ -952,6 +963,37 @@ class PageView(QAbstractScrollArea):
             self.go_to(self._page + (1 if k == Qt.Key.Key_Right else -1) * (2 if self.columns > 1 else 1))
         else:
             super().keyPressEvent(e)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        """Con gli strumenti di modifica, Tab passa da un testo o da un'immagine alla successiva."""
+        if self.tool in ("edit_text", "image") and self._step_target(forward):
+            return True
+        return super().focusNextPrevChild(forward)
+
+    def _step_target(self, forward: bool) -> bool:
+        i = self._hover[0] if self._hover else self._page
+        found = self._targets_for(i)
+        k = next((n for n, t in enumerate(found) if self._hover and t is self._hover[1]), None)
+        k = (0 if forward else len(found) - 1) if k is None else k + (1 if forward else -1)
+        while not 0 <= k < len(found):
+            i += 1 if forward else -1
+            if not 0 <= i < self.pdf.count:
+                self._hover = None
+                self.viewport().update()
+                return False
+            found = self._targets_for(i)
+            k = 0 if forward else len(found) - 1
+        self._hover = (i, found[k])
+        self.show_rect(i, found[k].bbox)
+        if self.tool == "image":
+            self.selected = found[k]
+            text = f"Immagine {k + 1} di {len(found)}, pagina {i + 1}. Frecce per spostarla, Canc per eliminarla."
+        else:
+            text = f"Premi Invio per modificare: {found[k].text[:300]}"
+        self.setAccessibleDescription(text)
+        QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.DescriptionChanged))
+        self.viewport().update()
+        return True
 
     # ------------------------------------------------------------ campi dei moduli
     def next_field(self, back: bool = False) -> bool:
@@ -1040,6 +1082,8 @@ class PageView(QAbstractScrollArea):
             self._try(lambda: self.pdf.set_field(i, xref, value))
 
     def close_editor(self, save: bool = True) -> None:
+        if self.blocks.isVisible():
+            self.blocks.commit() if save else self.blocks.cancel()
         ed = self._editor
         if ed is None:
             return
@@ -1052,6 +1096,7 @@ class PageView(QAbstractScrollArea):
         ed.deleteLater()
 
     def _place_editor(self) -> None:
+        self.blocks.place()
         ed = self._editor
         if ed is None or ed.field[0] >= len(self._rects):
             return

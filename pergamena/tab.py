@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .dialogs import EditCard
 from .engine import PdfDoc
 from .pages import ThumbList
 from .panels import AttachmentsPanel, CommentsPanel, ReaderPanel, SearchPanel, SignaturesPanel, TocPanel
@@ -96,7 +95,6 @@ class DocTab(QWidget):
         for k, stretch in enumerate((0, 1, 0)):
             self.splitter.setStretchFactor(k, stretch)
         self.splitter.setSizes([theme.px(226), theme.px(900), theme.px(360)])
-        self.card = EditCard(self.view)
         self.set_widths()
 
         self.panel = ""
@@ -115,7 +113,6 @@ class DocTab(QWidget):
         self.reader.closed.connect(lambda: self.show_reader(False))
         self.reader.highlight.connect(self._reading)
         self.reader.pageRequested.connect(self.view.go_to)
-        self.card.closed.connect(self.view.setFocus)
         QTimer.singleShot(0, lambda: self.thumbs.select_pages([self.view.page]))
 
     def set_widths(self) -> None:
@@ -156,7 +153,6 @@ class DocTab(QWidget):
 
     def _changed(self, _pages) -> None:
         self._late.start()
-        self.card.hide()
 
     def _refresh(self) -> None:
         """Aggiorna solo ciò che si vede, dopo una raffica di modifiche."""
@@ -212,7 +208,6 @@ class DocTab(QWidget):
         self.rail.setVisible(not on)
         self.sidebar.setVisible(not on and bool(self.panel))
         if on:
-            self.card.hide()
             self.view.close_editor()
             self.show_reader(False)
             self.grid.select_pages([self.view.page])

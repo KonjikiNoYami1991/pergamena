@@ -8,7 +8,7 @@ from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox
 
-from pergamena import dialogs, edit_ops, mainwindow, ocr
+from pergamena import dialogs, edit_ops, mainwindow, ocr, reflow
 from pergamena.engine import PdfDoc
 from pergamena.settings import Settings
 from pergamena.theme import PALETTES, contrast, load_fonts, theme
@@ -33,6 +33,7 @@ def win(app, monkeypatch):
     w.errors = errors
     yield w
     for tab in w.all_tabs():
+        tab.view.blocks.cancel()
         tab.pdf.modified = False
     w.close()
     assert not errors, errors
@@ -137,12 +138,79 @@ def test_edit_text_by_click(win, tmp_path, rotation):
     win.set_mode("edit")
     settle()
     QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 90, 106))
-    assert tab.card.isVisible() and "SEGRETO123" in tab.card.text.toPlainText()
-    tab.card.text.setPlainText("Riga corretta")
-    QTest.keyClick(tab.card.text, Qt.Key.Key_Return)
+    ed = v.blocks
+    assert ed.isVisible() and ed.bar.isVisible() and "SEGRETO123" in ed.text.toPlainText()
+    cur = ed.text.document().find("SEGRETO123")
+    cur.insertText("corretta")
+    QTest.keyClick(ed.text, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
     settle()
+    assert not ed.isVisible()
     text = tab.pdf.page(0).get_text()
-    assert "Riga corretta" in text and "SEGRETO" not in text and "Seconda riga vicina" in text
+    assert "corretta" in text and "SEGRETO" not in text and "Seconda riga vicina" in text
+
+
+def test_edit_text_with_keyboard(win, sample):
+    tab = win.open_path(sample)
+    v = tab.view
+    win.set_mode("edit")
+    settle()
+    v.setFocus()
+    QTest.keyClick(v, Qt.Key.Key_Tab)
+    first = v._hover[1]
+    assert first.text[:20] in v.accessibleDescription()
+    QTest.keyClick(v, Qt.Key.Key_Return)
+    ed = v.blocks
+    assert ed.isVisible() and ed.text.hasFocus()
+    QTest.keyClick(ed.text, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    QTest.keyClick(ed.text, Qt.Key.Key_B, Qt.KeyboardModifier.ControlModifier)
+    assert ed.bold.isChecked() != first.style.bold
+    QTest.keyClick(ed.text, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
+    QTest.keyClick(ed.text, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+    settle()
+    again = next(b for b in reflow.blocks(tab.pdf, 0) if b.text == first.text)
+    assert again.style.bold != first.style.bold and again.bbox.y0 > first.bbox.y0
+    win.acts["undo"].trigger()
+    QTest.keyClick(v, Qt.Key.Key_Tab)
+    QTest.keyClick(v, Qt.Key.Key_Return)
+    QTest.keyClicks(ed.text, "zzz")
+    QTest.keyClick(ed.text, Qt.Key.Key_Escape)
+    assert not ed.isVisible() and "zzz" not in tab.pdf.page(0).get_text()
+
+
+def test_write_new_text(win, sample):
+    tab = win.open_path(sample)
+    v = tab.view
+    win.use_tool("text_new")
+    settle()
+    QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 60, 420))
+    QTest.keyClicks(v.blocks.text, "Scritto qui")
+    QTest.mouseClick(v.viewport(), LEFT, pos=at(v, 0, 300, 560))
+    settle()
+    r = tab.pdf.page(0).search_for("Scritto qui")[0]
+    assert r.x0 == pytest.approx(60, abs=2) and r.y0 == pytest.approx(420, abs=4)
+    assert not v.blocks.isVisible()
+
+
+def test_find_and_replace(win, sample):
+    tab = win.open_path(sample)
+    settle()
+    win.acts["replace"].trigger()
+    settle()
+    panel = tab.search
+    assert panel.new.isVisible() and panel.field.hasFocus()
+    panel.field.setText("riga")
+    panel.start()
+    settle(200)
+    before = len(panel.hits)
+    panel.step(1)
+    panel.new.setText("frase")
+    QTest.mouseClick(panel.one, LEFT)
+    settle(200)
+    assert len(panel.hits) == before - 1 and panel.current == 1
+    assert "Seconda frase" in tab.pdf.page(0).get_text()
+    QTest.mouseClick(panel.all, LEFT)
+    settle(200)
+    assert not panel.hits and not panel.all.isEnabled() and "riga" not in tab.pdf.page(1).get_text()
 
 
 def test_move_and_resize_image(win, sample):
@@ -159,6 +227,9 @@ def test_move_and_resize_image(win, sample):
     drag(v, at(v, 0, 270, 340), at(v, 0, 210, 300))
     box = edit_ops.image_targets(tab.pdf, 0)[0].bbox
     assert box.width == pytest.approx(60, abs=2) and box.height == pytest.approx(40, abs=2)
+    win._align_image(edit_ops.image_targets(tab.pdf, 0)[0], .5, None)
+    box = edit_ops.image_targets(tab.pdf, 0)[0].bbox
+    assert (box.x0 + box.x1) / 2 == pytest.approx(210, abs=1)
 
 
 def test_fill_form_with_keyboard(win, sample):

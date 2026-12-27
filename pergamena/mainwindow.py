@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pymupdf
 from PySide6.QtCore import QObject, QProcess, QRunnable, QSize, Qt, QThreadPool, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QActionGroup, QColor, QDesktopServices, QImage, QKeySequence, QPainter
+from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor, QDesktopServices, QImage, QKeySequence, QPainter
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import APP_NAME, dialogs, edit_ops, ocr, paths, signing, tools, verifica, worker
+from . import APP_NAME, dialogs, edit_ops, ocr, paths, reflow, signing, tools, verifica, worker
 from .dialogs import ANY_FILTER, IMAGE_FILTER, OFFICE_FILTER, OPEN_FILTER, PDF_FILTER, ask, tell
 from .engine import PasswordNeeded, PdfDoc, PdfError, atomic_write, merge_files, parse_ranges
 from .home import Home
@@ -46,7 +46,7 @@ log = logging.getLogger(__name__)
 MODES = (("read", "Leggi", "book-open"), ("annotate", "Annota", "highlighter"), ("edit", "Modifica", "pencil"),
          ("pages", "Pagine", "layout-grid"), ("forms", "Moduli", "text-cursor-input"),
          ("protect", "Proteggi e firma", "shield-check"), ("convert", "Converti", "scan-text"))
-DEFAULT_TOOL = {"read": "select", "annotate": "select", "edit": "edit_line", "pages": "select", "forms": "select",
+DEFAULT_TOOL = {"read": "select", "annotate": "select", "edit": "edit_text", "pages": "select", "forms": "select",
                 "protect": "select", "convert": "select"}
 TOOLBARS = {
     "read": ("t:select", "t:hand", "|", "fit_width", "fit_page", "cols1", "cols2", "cols3", "|", "reader", "speak",
@@ -54,8 +54,8 @@ TOOLBARS = {
     "annotate": ("t:select", "|", "t:highlight", "t:underline", "t:strikeout", "t:squiggly", "|", "t:note",
                  "t:freetext", "t:stamp", "|", "t:ink", "t:line", "t:arrow", "t:rect", "t:circle", "|", "t:eraser",
                  "*color", "*width"),
-    "edit": ("t:edit_line", "t:edit_block", "t:text_new", "|", "t:image", "t:image_new", "t:qr_new", "image_replace",
-             "image_export", "delete_selected"),
+    "edit": ("t:edit_text", "t:text_new", "replace", "|", "t:image", "t:image_new", "t:qr_new", "image_replace",
+             "image_align", "image_export", "delete_selected"),
     "pages": ("page_left", "page_right", "page_delete", "|", "page_rotate_l", "page_rotate_r", "page_duplicate", "|",
               "page_blank", "page_insert", "page_extract", "split", "merge", "|", "crop", "numbers", "watermark",
               "overlay", "layout"),
@@ -83,10 +83,8 @@ TOOLS = {
     "rect": ("Riquadro", "Disegna rettangolo", "square", "R", "Trascina per disegnare un rettangolo"),
     "circle": ("Ellisse", "Disegna ellisse", "circle", "", "Trascina per disegnare un'ellisse"),
     "eraser": ("Gomma", "Cancella annotazioni", "eraser", "", "Tocca un'annotazione per eliminarla"),
-    "edit_line": ("Riga", "Modifica riga di testo", "text-cursor-input", "",
-                  "Tocca una riga del documento e riscrivila"),
-    "edit_block": ("Paragrafo", "Modifica paragrafo", "pilcrow", "",
-                   "Tocca un paragrafo: il testo va a capo da solo, con un unico stile"),
+    "edit_text": ("Modifica testo", "Modifica il testo", "text-cursor-input", "",
+                  "Tocca un paragrafo e scrivi: va a capo da solo. Da tastiera: Tab per scegliere, Invio per scrivere"),
     "text_new": ("Nuovo testo", "Aggiungi testo al documento", "type", "", "Tocca il punto dove scrivere"),
     "image": ("Immagini", "Sposta e ridimensiona immagini", "image", "",
               "Tocca un'immagine: trascinala, ridimensionala dall'angolo o eliminala"),
@@ -176,6 +174,7 @@ class MainWindow(QMainWindow):
         act("select_all", "Seleziona tutto", "square-check", self.select_all, std.SelectAll,
             "Tutto il testo della pagina, oppure tutte le pagine")
         act("find", "Cerca nel documento", "search", lambda: self.panel("search"), std.Find, words="trova")
+        act("replace", "Trova e sostituisci", "replace", self.open_replace, "Ctrl+H", words="cambia parola ovunque")
         act("find_next", "Risultato successivo", "chevron-down", lambda: self.tab.search.step(1), "F3")
         act("find_prev", "Risultato precedente", "chevron-up", lambda: self.tab.search.step(-1), "Shift+F3")
         act("palette", "Cerca un comando", "command", self.palette_, ("Ctrl+K", "Ctrl+Shift+P"), doc=False)
@@ -215,6 +214,8 @@ class MainWindow(QMainWindow):
         act("bookmark", "Aggiungi segnalibro", "bookmark", self.add_bookmark, "Ctrl+D")
         # modifica
         act("image_replace", "Sostituisci immagine…", "replace", self.replace_image, short="Sostituisci")
+        act("image_align", "Allinea immagine alla pagina…", "align-center-vertical", self.align_image, short="Allinea",
+            words="centra destra sinistra")
         act("image_export", "Estrai immagine…", "download", self.export_image, short="Estrai")
         act("delete_selected", "Elimina elemento scelto", "trash-2", self.view_delete, short="Elimina")
         # pagine
@@ -449,7 +450,7 @@ class MainWindow(QMainWindow):
                 target.addSeparator() if n == "|" else target.addAction(self.acts[n])
 
         add(("open", "save", "save_as", "print", "|"))
-        for title, names in (("Modifica", ("undo", "redo", "|", "copy", "select_all", "find")),
+        for title, names in (("Modifica", ("undo", "redo", "|", "copy", "select_all", "find", "replace")),
                              ("Vista", ("fit_width", "fit_page", "zoom_100", "zoom_in", "zoom_out", "|", "side",
                                         "reader", "ruler", "colors", "fullscreen")),
                              ("Pagine", [n for n in TOOLBARS["pages"]] + ["images_to_pdf", "office_to_pdf",
@@ -648,7 +649,7 @@ class MainWindow(QMainWindow):
         view.linkActivated.connect(self._link)
         view.message.connect(self.say)
         view.toolFinished.connect(lambda: self.use_tool("select"))
-        view.textPicked.connect(self._edit_text)
+        view.blocks.done.connect(lambda r: self._safe(lambda: self._write_block(r)))
         view.regionDrawn.connect(lambda *a: self._safe(lambda: self._region(*a)))
         view.pointPicked.connect(lambda *a: self._safe(lambda: self._point(*a)))
         view.contextRequested.connect(lambda *a: self._safe(lambda: self._context(*a)))
@@ -656,9 +657,10 @@ class MainWindow(QMainWindow):
         view.filesDropped.connect(lambda files: [self.open_path(f) for f in files])
         pdf.stateChanged.connect(lambda: self._sync_if(tab))
         pdf.pagesChanged.connect(lambda _p: QTimer.singleShot(0, lambda: self._sync_if(tab)))
-        tab.card.applied.connect(lambda *a: self._safe(lambda: self._apply_text(*a)))
         tab.toc.addRequested.connect(self.acts["bookmark"].trigger)
         tab.toc.failed.connect(self.fail)
+        tab.search.replaceOne.connect(lambda *a: self._safe(lambda: self._replace_one(*a)))
+        tab.search.replaceAll.connect(lambda *a: self._safe(lambda: self._replace_all(*a)))
         tab.search.markAll.connect(lambda hits: self._safe(lambda: self._mark_hits(hits)))
         tab.comments.editRequested.connect(lambda a: self._safe(lambda: self._edit_annot(a)))
         tab.comments.deleteRequested.connect(lambda a: self._safe(lambda: self.pdf.delete_annot(a.page, a.xref)))
@@ -1011,6 +1013,7 @@ class MainWindow(QMainWindow):
                 menu.addAction("Modifica testo del commento…", lambda: self._safe(lambda: self._edit_annot(sel)))
             else:
                 menu.addAction(self.acts["image_replace"])
+                menu.addAction(self.acts["image_align"])
                 menu.addAction(self.acts["image_export"])
             menu.addAction("Elimina", view.delete_selected)
         elif view.selection:
@@ -1049,9 +1052,6 @@ class MainWindow(QMainWindow):
             text = dialogs.TextDialog.get(self, "Nuova nota", "Testo", multi=True, ok="Aggiungi nota")
             if text:
                 self.pdf.add_note(i, tuple(pt), text, _rgb(self.view.color), self.settings.get("author"))
-            return
-        near = self.view.model_to_view(i, (pt.x, pt.y, pt.x + 1, pt.y + 1))
-        self.tab.card.open_for(("new", i, tuple(pt)), "Nuovo testo", "", 12, "#000000", False, False, near, True, False)
 
     def _region(self, tool: str, i: int, rect) -> None:
         view, author = self.view, self.settings.get("author")
@@ -1095,34 +1095,61 @@ class MainWindow(QMainWindow):
                     return
             self.pdf.add_field(i, kind, rect, name.strip(), choices)
 
-    def _edit_text(self, target) -> None:
-        if not target.upright:
-            self.say("Questo testo è in obliquo o in verticale: per ora non so modificarlo.", "warn")
-            return
-        s = target.style
-        color = QColor.fromRgbF(*s.color).name()
-        near = self.view.model_to_view(target.page, target.bbox)
-        self.tab.card.open_for(target, "Modifica paragrafo" if target.kind == "block" else "Modifica riga",
-                               target.text, s.size, color, s.bold, s.italic, near, target.kind == "block")
+    def open_replace(self) -> None:
+        self.panel("search")
+        self.tab.search.show_replace(True)
 
-    def _apply_text(self, target, text: str, style: dict) -> None:
-        color = _rgb(style.pop("color"))
-        if isinstance(target, tuple):
-            _, i, pt = target
-            edit_ops.add_text(self.pdf, i, pt, text, style["size"], color, style["bold"], style["italic"])
+    def _replace_one(self, hit, needle: str, new: str, options: dict) -> None:
+        if self._may_edit():
+            self._report(reflow.replace_one(self.pdf, hit.page, hit.quads[0].rect, needle, new, **options), new)
+
+    def _replace_all(self, needle: str, new: str, options: dict) -> None:
+        if not self._may_edit():
             return
-        old = target.style
-        if text == target.text and abs(style["size"] - old.size) < .01 and (style["bold"], style["italic"]) == (
-                old.bold, old.italic) and all(abs(a - b) < .005 for a, b in zip(color, old.color, strict=True)):
+        self.message.setText("Sostituisco…")
+        self._busy(True, self.pdf.count)
+        self.cancel_button.hide()
+        try:
+            r = reflow.replace_all(self.pdf, needle, new, list(range(self.pdf.count)), **options,
+                                   progress=lambda n, tot: (self.progress.setMaximum(tot), self.progress.setValue(n),
+                                                            self.progress.repaint()))
+        finally:
+            self._busy(False)
+        notes = ["1 sostituzione." if r["done"] == 1 else f"{r['done']} sostituzioni."]
+        if r["skipped"]:
+            notes.append(f"{r['skipped']} lasciate com'erano: riscriverle avrebbe rovinato altro.")
+        if r["font"]:
+            notes.append(f"Alcune lettere mancavano nel documento: ho usato {r['font']}.")
+        if r["overflow"]:
+            notes.append(f"In {r['overflow']} punti il testo è cresciuto e non c'è posto: controllali.")
+        self.say(" ".join(notes), "warn" if len(notes) > 1 else "ok", "Annulla", self.acts["undo"].trigger)
+
+    def _write_block(self, r: dict) -> None:
+        """Ciò che esce dal riquadro di scrittura entra nella pagina."""
+        block = r["block"]
+        if block is None:
+            reflow.insert(self.pdf, r["page"], r["point"], r["pieces"], r["width"], r["align"])
+            self.message.setText("Testo aggiunto")
             return
-        report = edit_ops.replace_text(self.pdf, target, text, color=color, **style)
+        if r["text"]:
+            move = reflow.page_delta(block, *r["move"])
+            report = reflow.rewrite(self.pdf, block, r["pieces"], align=r["align"], width=r["width"], move=move)
+        else:
+            report = reflow.move_block(self.pdf, block, *r["move"])
+        self._report(report, r["pieces"])
+
+    def _report(self, report: dict, kept) -> None:
         notes = []
         if report["font"]:
-            notes.append(f"Il carattere originale non contiene tutte le lettere: ho usato {report['font']}.")
+            notes.append(f"Il carattere originale non contiene tutte le lettere: per quelle ho usato {report['font']}.")
         if report["overflow"]:
-            notes.append("Il testo è più lungo di prima: controlla che non copra altro.")
+            notes.append("Il testo è più lungo di prima e sotto non c'è posto: controlla che non copra altro.")
         if notes:
             self.say(" ".join(notes), "warn", "Annulla modifica", self.acts["undo"].trigger)
+        elif not kept:
+            self.say("Testo eliminato.", "info", "Annulla", self.acts["undo"].trigger)
+        elif report["pushed"]:
+            self.message.setText(f"Testo modificato, {report['pushed']} righe sotto spostate per fare posto")
         else:
             self.message.setText("Testo modificato")
 
@@ -1137,6 +1164,24 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Nuova immagine", self._folder(), IMAGE_FILTER)
         if path:
             edit_ops.replace_image(self.pdf, target, path)
+
+    def align_image(self) -> None:
+        target = self._image()
+        menu = QMenu(self)
+        for name, x, y in (("Al margine sinistro", 0, None), ("Al centro in orizzontale", .5, None),
+                           ("Al margine destro", 1, None), ("In alto", None, 0), ("Al centro in verticale", None, .5),
+                           ("In basso", None, 1)):
+            menu.addAction(name, lambda x=x, y=y: self._safe(lambda: self._align_image(target, x, y)))
+        menu.exec(QCursor.pos())
+
+    def _align_image(self, target, x: float | None, y: float | None, margin: float = 36) -> None:
+        """Verso il bordo si lascia un margine; in entrambi i casi per come si vede la pagina."""
+        pdf, i = self.pdf, target.page
+        box, (w, h) = pdf.to_display(i, target.bbox), pdf.size(i)
+        left = box.x0 if x is None else margin + x * (w - 2 * margin - box.width)
+        top = box.y0 if y is None else margin + y * (h - 2 * margin - box.height)
+        moved = pymupdf.Rect(left, top, left + box.width, top + box.height)
+        edit_ops.place_image(pdf, target, tuple((moved * pdf.page(i).derotation_matrix).normalize()))
 
     def export_image(self) -> None:
         data, ext = edit_ops.image_bytes(self.pdf, self._image())
@@ -1823,5 +1868,5 @@ class MainWindow(QMainWindow):
 
 
 def edit_tools() -> set[str]:
-    return {"edit_line", "edit_block", "text_new", "image", "image_new", "qr_new", "redact", "redact_text",
+    return {"edit_text", "text_new", "image", "image_new", "qr_new", "redact", "redact_text",
             "field_text", "field_check", "field_combo"}

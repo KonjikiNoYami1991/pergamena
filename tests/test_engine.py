@@ -8,7 +8,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from pergamena import edit_ops, ocr, signing, verifica
+from pergamena import edit_ops, ocr, reflow, signing, verifica
 from pergamena.engine import PasswordNeeded, PdfDoc, PdfError, group_lines, merge_files, parse_ranges
 from tests.conftest import build_pdf, envelope
 
@@ -223,21 +223,33 @@ def test_forms(sample, tmp_path):
 
 # --- modifica del contenuto
 
+def block(pdf, word, i=0):
+    return next(b for b in reflow.blocks(pdf, i) if word in b.text)
+
+
+def rewrite(pdf, word, old, new, **kw):
+    """Sostituisce una parte del testo, come farebbe chi scrive nel riquadro."""
+    b = block(pdf, word)
+    at = b.text.index(old)
+    return reflow.rewrite(pdf, b, reflow.swap(b.pieces, [(at, at + len(old))], new), **kw)
+
+
 @pytest.mark.parametrize("rotation", [0, 90, 270])
-def test_edit_line(tmp_path, rotation):
+def test_rewrite_line(tmp_path, rotation):
     pdf = PdfDoc.open(build_pdf(tmp_path / "e.pdf", 1, rotation))
-    t = next(t for t in edit_ops.text_targets(pdf, 0, "line") if "SEGRETO" in t.text)
-    edit_ops.replace_text(pdf, t, "Prima riga con una parola perché sì")
+    before = pdf.page(0).search_for("SEGRETO123")[0]
+    rewrite(pdf, "SEGRETO", "Codice SEGRETO123 dentro", "una parola perché sì")
     again = reopen(pdf, tmp_path)
     got = text(again)
+    got = " ".join(got.split())
     assert "SEGRETO" not in got and "Prima riga con una parola perché sì" in got
     assert "Seconda riga vicina, da non toccare" in got and "Pagina numero 1" in got
     r = again.page(0).search_for("Prima riga")[0]
-    assert abs(r.x0 - 50) < 1 and abs(r.y1 - t.bbox.y1) < 3
+    assert abs(r.x0 - 50) < 1 and abs(r.y1 - before.y1) < 3
     assert len(edit_ops.image_targets(again, 0)) == 1
 
 
-def test_edit_shifts_rest_of_line(tmp_path):
+def test_rewrite_keeps_mixed_styles(tmp_path):
     doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((50, 100), "Totale ", fontname="helv", fontsize=12)
@@ -246,13 +258,13 @@ def test_edit_shifts_rest_of_line(tmp_path):
     doc.save(tmp_path / "s.pdf")
     pdf = PdfDoc.open(str(tmp_path / "s.pdf"))
     before = pdf.page(0).search_for("euro")[0].x0
-    t = next(t for t in edit_ops.text_targets(pdf, 0, "line") if t.text.startswith("Totale"))
-    edit_ops.replace_text(pdf, t, "Totale complessivo ")
+    rewrite(pdf, "Totale", "Totale ", "Totale complessivo ")
     assert text(pdf).replace("\n", "").strip() == "Totale complessivo euro 5"
     assert pdf.page(0).search_for("euro")[0].x0 > before + 40
+    assert [p.style.bold for p in block(pdf, "euro").pieces] == [False, True]
 
 
-def test_edit_subset_font_and_pending_marks(tmp_path):
+def test_rewrite_subset_font_and_pending_marks(tmp_path):
     font = next((p for p in Path("/usr/share/fonts").rglob("DejaVuSans.ttf")), None)
     if font is None:
         pytest.skip("serve DejaVu Sans")
@@ -266,11 +278,8 @@ def test_edit_subset_font_and_pending_marks(tmp_path):
     doc.save(tmp_path / "f.pdf", garbage=3)
     pdf = PdfDoc.open(str(tmp_path / "f.pdf"))
     pdf.add_redaction(0, [(50, 188, 100, 204)])
-    t = edit_ops.text_targets(pdf, 0, "line")[0]
-    assert edit_ops.replace_text(pdf, t, "cab cab")["font"] == ""        # lettere già presenti
-    t = edit_ops.text_targets(pdf, 0, "line")[0]
-    t = next(t for t in edit_ops.text_targets(pdf, 0, "line") if "cab" in t.text)
-    assert edit_ops.replace_text(pdf, t, "zuppa")["font"] != ""          # servono lettere nuove
+    assert rewrite(pdf, "abc", "abc abc", "cab cab")["font"] == ""        # lettere già presenti
+    assert rewrite(pdf, "cab", "cab cab", "zuppa")["font"] != ""          # servono lettere nuove
     assert "zuppa" in text(pdf) and "da oscurare dopo" in text(pdf)
     assert pdf.redaction_count() == 1 and len(pdf.page(0).get_links()) == 1
 
@@ -294,21 +303,19 @@ def test_edit_real_generators(tmp_path, maker):
     subprocess.run([*cmd, str(src)], capture_output=True, timeout=90, check=False)
     pdf = PdfDoc.open(str(tmp_path / "d.pdf"))
 
-    def find(word, kind="line"):
-        return next(t for t in edit_ops.text_targets(pdf, 0, kind) if word in t.text)
-
-    before = find("Importo")
+    before = block(pdf, "Importo")
     # stesse lettere: deve restare il carattere originale
-    assert edit_ops.replace_text(pdf, before, "Importo totale: 5.210,00 euro")["font"] == ""
-    after = find("Importo")
+    assert rewrite(pdf, "Importo", "1.250", "5.210")["font"] == ""
+    after = block(pdf, "Importo")
     assert after.style.font == before.style.font and after.style.color == before.style.color
     assert abs(after.bbox.x1 - before.bbox.x1) < 1 and abs(after.bbox.y0 - before.bbox.y0) < 1
     # lettere nuove: carattere di sistema, ma il testo è giusto
-    edit_ops.replace_text(pdf, find("Importo"), "Somma: 9 ¥ €")
-    edit_ops.replace_text(pdf, find("paragrafo importante"), "testo che si allunga parecchio")
-    edit_ops.replace_text(pdf, find("andare a capo", "block"), "Tutto più corto, su una riga o due.")
+    rewrite(pdf, "Importo", "Importo totale: 5.210,00 euro", "Somma: 9 ¥ €")
+    rewrite(pdf, "paragrafo importante", "paragrafo importante", "testo che si allunga parecchio")
+    b = block(pdf, "allunga")
+    assert any(p.style.bold for p in b.pieces) and any(p.style.italic for p in b.pieces)
     got = " ".join(text(reopen(pdf, tmp_path)).split())
-    assert "Somma: 9 ¥ €" in got and "Tutto più corto, su una riga o due." in got
+    assert "Somma: 9 ¥ €" in got and "un testo che si allunga parecchio con parole in corsivo" in got
     assert "Relazione annuale 2026" in got and "importante" not in got and "\ufffd" not in got
 
 
@@ -323,20 +330,80 @@ def test_group_lines():
     assert group_lines(rows) == [0, 0, 0, 1, 2, 3, 4, 5, 6]
 
 
-def test_edit_block(tmp_path):
+def columns(tmp_path):
     doc = pymupdf.open()
     page = doc.new_page(width=400, height=400)
     page.insert_textbox((50, 50, 250, 200), "Un paragrafo lungo che va a capo più volte "
                         "perché la colonna è stretta e il testo non basta.", fontsize=12)
-    page.insert_text((50, 300), "Piede", fontsize=12)
+    page.insert_textbox((50, 130, 250, 200), "Il paragrafo dopo, che deve scendere.", fontsize=12)
+    page.insert_text((300, 60), "A lato", fontsize=12)
+    page.insert_text((50, 380), "Piede", fontsize=12)
     doc.save(tmp_path / "b.pdf")
-    pdf = PdfDoc.open(str(tmp_path / "b.pdf"))
-    t = edit_ops.text_targets(pdf, 0, "block")[0]
-    assert "stretta" in t.text and "\n" not in t.text
-    edit_ops.replace_text(pdf, t, "Testo nuovo, molto più corto ma comunque su un paio di righe.")
-    got = pdf.page(0).get_text("blocks")
-    assert "paragrafo" not in text(pdf) and "Piede" in text(pdf)
-    assert max(b[2] for b in got if "nuovo" in b[4]) < 256
+    return PdfDoc.open(str(tmp_path / "b.pdf"))
+
+
+def test_rewrite_wraps_and_pushes(tmp_path):
+    pdf = columns(tmp_path)
+    b = block(pdf, "stretta")
+    assert "\n" not in b.text
+    where = {w: pdf.page(0).search_for(w)[0] for w in ("Il paragrafo", "A lato", "Piede")}
+    report = rewrite(pdf, "stretta", "è stretta",
+                     "è davvero molto stretta, tanto che ci vogliono altre righe, e non poche, per starci")
+    now = {w: pdf.page(0).search_for(w)[0] for w in where}
+    assert report["pushed"] == 1 or report["pushed"] == 2
+    assert now["Il paragrafo"].y0 > where["Il paragrafo"].y0 + 10
+    assert now["A lato"] == where["A lato"] and now["Piede"] == where["Piede"] and not report["overflow"]
+    assert block(pdf, "stretta").bbox.x1 < 256
+    pdf.undo()
+    assert pdf.page(0).search_for("Il paragrafo")[0] == where["Il paragrafo"]
+
+
+def test_move_block_and_align(tmp_path):
+    pdf = columns(tmp_path)
+    old = block(pdf, "Piede").bbox
+    reflow.move_block(pdf, block(pdf, "Piede"), 100, -20)
+    new = block(pdf, "Piede").bbox
+    assert new.x0 - old.x0 == pytest.approx(100, abs=.5) and new.y0 - old.y0 == pytest.approx(-20, abs=.5)
+    b = block(pdf, "stretta")
+    reflow.rewrite(pdf, b, b.pieces, align="right")
+    ends = [ln["bbox"][2] for bl in pdf.page(0).get_text("dict")["blocks"] for ln in bl["lines"]
+            if ln["bbox"][3] < 125 and ln["bbox"][0] < 260]
+    assert len(ends) >= 3 and max(ends) - min(ends) < 1
+
+
+def test_superscript_survives(tmp_path):
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((50, 100), "Superficie di 40 m", fontsize=12)
+    x = 50 + pymupdf.get_text_length("Superficie di 40 m", "helv", 12)
+    page.insert_text((x, 95.5), "2", fontsize=7)
+    page.insert_text((x + 4, 100), " netti", fontsize=12)
+    doc.save(tmp_path / "a.pdf")
+    pdf = PdfDoc.open(str(tmp_path / "a.pdf"))
+    assert block(pdf, "Superficie").text == "Superficie di 40 m2 netti"
+    rewrite(pdf, "Superficie", "Superficie", "Area totale")
+    spans = [s for b in pdf.page(0).get_text("dict")["blocks"] for ln in b["lines"] for s in ln["spans"]]
+    two = next(s for s in spans if s["text"].strip() == "2")
+    assert two["size"] == pytest.approx(7, abs=.1) and two["origin"][1] == pytest.approx(95.5, abs=.2)
+    assert next(s for s in spans if "netti" in s["text"])["origin"][1] == pytest.approx(100, abs=.2)
+
+
+def test_replace_all(sample):
+    pdf = PdfDoc.open(sample)
+    done = reflow.replace_all(pdf, "riga", "linea", list(range(pdf.count)))["done"]
+    assert done >= pdf.count and "riga" not in text(pdf).lower() and "linea" in text(pdf)
+    pdf.undo()
+    assert "linea" not in text(pdf)
+    assert reflow.replace_all(pdf, "rig", "x", [0], whole=True)["done"] == 0
+    assert not pdf.search(0, "rig", whole=True) and len(pdf.search(0, "riga", whole=True)) == 3
+
+
+def test_replace_one(sample):
+    pdf = PdfDoc.open(sample)
+    hits = pdf.search(0, "riga")
+    reflow.replace_one(pdf, 0, hits[1].quads[0].rect, "riga", "frase")
+    got = " ".join(text(pdf).split())
+    assert "Seconda frase vicina" in got and "Prima riga" in got and "Terza riga" in got
 
 
 @pytest.mark.parametrize("rotation", [0, 90])
@@ -377,9 +444,38 @@ def test_delete_one_of_two_shared_images(tmp_path):
 def test_add_text(tmp_path, rotation):
     pdf = PdfDoc.open(build_pdf(tmp_path / "t.pdf", 1, rotation))
     p = pdf.to_model(0, 100, 350)
-    edit_ops.add_text(pdf, 0, tuple(p), "Riga nuova\ncon seconda", 14, (0, 0, 1))
+    style = edit_ops.Style("Helvetica", 14, (0, 0, 1), False, False, False, False)
+    reflow.insert(pdf, 0, tuple(p), [reflow.Piece("Riga nuova\ncon seconda", style)])
     r = pdf.to_display(0, pdf.page(0).search_for("Riga nuova")[0])
-    assert r.width > r.height and abs(r.x0 - 100) < 2 and abs(r.y1 - 350) < 6
+    assert r.width > r.height and abs(r.x0 - 100) < 2 and abs(r.y0 - 350) < 6
+
+
+def test_images_inside_forms(tmp_path):
+    """Un'immagine dentro un blocco composto usato su due pagine: cambia solo dove la si tocca."""
+    src = pymupdf.open()
+    page = src.new_page(width=300, height=300)
+    pix = pymupdf.Pixmap(pymupdf.csRGB, (0, 0, 20, 20), False)
+    pix.set_rect(pix.irect, (200, 30, 30))
+    page.insert_image((50, 50, 100, 100), pixmap=pix)
+    page.insert_text((50, 200), "Testo del blocco")
+    doc = pymupdf.open()
+    for _ in range(2):
+        doc.new_page(width=600, height=600).show_pdf_page(pymupdf.Rect(0, 0, 600, 600), src, 0)
+    doc.save(tmp_path / "f.pdf")
+    pdf = PdfDoc.open(str(tmp_path / "f.pdf"))
+    t = edit_ops.image_targets(pdf, 0)[0]
+    assert tuple(t.bbox) == pytest.approx((100, 100, 200, 200), abs=.5)
+    edit_ops.place_image(pdf, t, (300, 300, 350, 350))
+    first, second = edit_ops.image_targets(pdf, 0), edit_ops.image_targets(pdf, 1)
+    assert [tuple(x.bbox) for x in first] == [pytest.approx((300, 300, 350, 350), abs=.5)]
+    assert [tuple(x.bbox) for x in second] == [pytest.approx((100, 100, 200, 200), abs=.5)]
+    edit_ops.delete_image(pdf, first[0])
+    again = reopen(pdf, tmp_path)
+    assert not edit_ops.image_targets(again, 0) and len(edit_ops.image_targets(again, 1)) == 1
+    assert "Testo del blocco" in text(again) and "Testo del blocco" in text(again, 1)
+    b = block(again, "blocco")
+    reflow.rewrite(again, b, reflow.swap(b.pieces, [(0, 5)], "Scritta"))
+    assert "Scritta del blocco" in text(again) and "Testo del blocco" in text(again, 1)
 
 
 # --- ricerca

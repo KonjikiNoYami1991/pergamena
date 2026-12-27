@@ -91,6 +91,8 @@ class TocPanel(QWidget):
 class SearchPanel(QWidget):
     hitsChanged = Signal(list, int)
     markAll = Signal(list)
+    replaceOne = Signal(object, str, str, dict)     # risultato, cercato, nuovo, opzioni
+    replaceAll = Signal(str, str, dict)
 
     def __init__(self, pdf: PdfDoc) -> None:
         super().__init__()
@@ -100,15 +102,18 @@ class SearchPanel(QWidget):
         self._page = 0
         self._start = 0
         self._needle = ""
+        self._after = -1
         box = _column(self, "Cerca")
         self.field = QLineEdit(placeholderText="Parola o frase, poi Invio")
         self.field.setAccessibleName("Testo da cercare")
         self.field.setClearButtonEnabled(True)
         box.addWidget(self.field)
         self.case = QCheckBox("Maiuscole e minuscole")
+        self.whole = QCheckBox("Solo parole intere")
         self.fuzzy = QCheckBox("Tollera errori di battitura")
         self.fuzzy.setToolTip("Trova anche parole quasi uguali: utile sui documenti passati dall'OCR")
         box.addWidget(self.case)
+        box.addWidget(self.whole)
         box.addWidget(self.fuzzy)
         row = QHBoxLayout()
         self.status = label("", "muted")
@@ -118,6 +123,25 @@ class SearchPanel(QWidget):
             b = icon_button(name, tip, lambda d=by: self.step(d))
             row.addWidget(b)
         box.addLayout(row)
+        self.swap = QWidget()
+        grid = QVBoxLayout(self.swap)
+        grid.setContentsMargins(0, 0, 0, 4)
+        self.new = QLineEdit(placeholderText="Sostituisci con")
+        self.new.setAccessibleName("Testo nuovo")
+        self.new.returnPressed.connect(self._replace)
+        grid.addWidget(self.new)
+        line = QHBoxLayout()
+        self.one = button("Sostituisci", slot=self._replace, tip="Cambia il risultato scelto e passa al successivo")
+        self.all = button("Tutti", slot=self._replace_all, tip="Cambia tutti i risultati in un colpo solo. "
+                                                               "Un solo Annulla riporta tutto com'era")
+        line.addWidget(self.one, 1)
+        line.addWidget(self.all, 1)
+        grid.addLayout(line)
+        self.swap.hide()
+        self.opener = button("Sostituisci…", icon="replace", slot=lambda: self.show_replace(True),
+                             tip="Scrivi al posto del testo trovato (Ctrl+H)")
+        box.addWidget(self.opener)
+        box.addWidget(self.swap)
         self.list = QListWidget()
         self.list.setWordWrap(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -135,11 +159,39 @@ class SearchPanel(QWidget):
         self.field.textChanged.connect(lambda _t: self.debounce.start())
         self.field.returnPressed.connect(self._enter)
         self.case.toggled.connect(lambda _v: self.start())
+        self.whole.toggled.connect(lambda _v: self.start())
         self.fuzzy.toggled.connect(lambda _v: self.start())
         self.list.currentRowChanged.connect(self._select)
 
     def set_start(self, page: int) -> None:
         self._start = page
+
+    def show_replace(self, on: bool) -> None:
+        self.swap.setVisible(on)
+        self.opener.setVisible(not on)
+        if on:
+            self.fuzzy.setChecked(False)
+            self._sync()
+            (self.new if self.field.text() else self.field).setFocus()
+
+    def _options(self) -> dict:
+        return {"case": self.case.isChecked(), "whole": self.whole.isChecked()}
+
+    def _sync(self) -> None:
+        self.fuzzy.setEnabled(not (self.case.isChecked() or self.whole.isChecked() or self.swap.isVisibleTo(self)))
+        for w in (self.one, self.all):
+            w.setEnabled(bool(self.hits))
+
+    def _replace(self) -> None:
+        if 0 <= self.current < len(self.hits):
+            self._start, self._after = self.hits[self.current].page, self.current
+            self.replaceOne.emit(self.hits[self.current], self._needle, self.new.text(), self._options())
+            self.start()
+
+    def _replace_all(self) -> None:
+        if self.hits:
+            self.replaceAll.emit(self._needle, self.new.text(), self._options())
+            self.start()
 
     def _enter(self) -> None:
         if self.field.text().strip() != self._needle:
@@ -155,7 +207,7 @@ class SearchPanel(QWidget):
         self.list.clear()
         self.mark.hide()
         self.hitsChanged.emit([], -1)
-        self.fuzzy.setEnabled(not self.case.isChecked())
+        self._sync()
         self.status.setText("Cerco…" if self._needle else "")
         if self._needle:
             self.timer.start()
@@ -167,7 +219,8 @@ class SearchPanel(QWidget):
             if self._page >= self.pdf.count:
                 break
             found = self.pdf.search(self._page, self._needle, case=self.case.isChecked(),
-                                    fuzzy=self.fuzzy.isChecked() and not self.case.isChecked())
+                                    whole=self.whole.isChecked(),
+                                    fuzzy=self.fuzzy.isChecked() and self.fuzzy.isEnabled())
             for hit in found:
                 self.hits.append(hit)
                 if len(self.hits) <= 2000:
@@ -175,14 +228,17 @@ class SearchPanel(QWidget):
                     self.list.addItem(item)
             self._page += 1
         n = len(self.hits)
-        if self.current < 0 and n:
+        if self.current < 0 and n and (self._after < 0 or n > self._after or self._page >= self.pdf.count):
             first = next((k for k, h in enumerate(self.hits) if h.page >= self._start), None)
+            if self._after >= 0:                    # dopo una sostituzione si resta dove si era
+                first, self._after = min(self._after, n - 1), -1
             if first is not None or self._page >= self.pdf.count:
                 self._show(first or 0)
         if self._page < self.pdf.count:
             self.status.setText(f"{n} risultati, pagina {self._page} di {self.pdf.count}…")
             self.timer.start()
         else:
+            self._sync()
             self._summary()
             self.mark.setVisible(bool(n))
             self.hitsChanged.emit(self.hits, self.current)
