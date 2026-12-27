@@ -260,6 +260,68 @@ class SignDialog(FormDialog):
             raise PdfError("Scegli il file del certificato (.p12 o .pfx).")
 
 
+class ConvertDialog(FormDialog):
+    """Da PDF a documento modificabile: formato, pagine e, per le scansioni, la lettura del testo."""
+    KINDS = (
+        ("docx", "Word (.docx)", "Stessi caratteri, colori, tabelle, colonne e margini, tutto modificabile. Si apre "
+                                 "anche con LibreOffice, Google Documenti e Pages."),
+        ("xlsx", "Excel (.xlsx)", "Solo le tabelle, una per foglio, con bordi, colori, celle unite e numeri veri."),
+        ("odt", "LibreOffice (.odt)", "Come Word, nel formato aperto di LibreOffice."),
+        ("rtf", "Rich Text (.rtf)", "Per programmi vecchi o molto semplici."),
+        ("html", "Pagina web (.html)", "Un solo file, immagini comprese, che si adatta allo schermo."),
+        ("md", "Markdown (.md)", "Titoli, elenchi e tabelle in testo semplice, senza immagini né colori."),
+    )
+
+    def __init__(self, parent, count: int, scans: int, kind: str, langs: str, office: bool) -> None:
+        super().__init__(parent, "Converti in documento modificabile", "Il PDF resta com'è: si crea un file nuovo.",
+                         "Converti", 520)
+        self.count, self.office = count, office
+        self.kind = QComboBox()
+        for code, name, _ in self.KINDS:
+            self.kind.addItem(name, code)
+        self.kind.setCurrentIndex(max(0, self.kind.findData(kind)))
+        self.row("Formato", self.kind)
+        self.about = label("", "small", True)
+        self.form.addRow("", self.about)
+        self.kind.currentIndexChanged.connect(self._explain)
+        self.pages = pages_field(count, "")
+        self.row("Pagine", self.pages)
+        self.read = QCheckBox("Leggi il testo delle scansioni (OCR)")
+        self.langs = QComboBox()
+        if scans:
+            known = ocr.languages()
+            self.read.setChecked(bool(known))
+            self.read.setEnabled(bool(known))
+            self.form.addRow("", self.read)
+            both = "+".join(c for c in ("ita", "eng") if c in known)
+            for code in dict.fromkeys([langs, both, *known]):
+                if code and all(c in known for c in code.split("+")):
+                    self.langs.addItem(" e ".join(ocr.name(c) for c in code.split("+")), code)
+            self.row("Lingua", self.langs)
+            self.read.toggled.connect(self.langs.setEnabled)
+            what = "Una pagina è una fotografia" if scans == 1 else f"{scans} pagine sono fotografie"
+            self.note(f"{what}, senza testo: per modificarle va prima letto. Dopo, controlla: "
+                      "la lettura può sbagliare qualche lettera.")
+        self._explain()
+
+    def _explain(self) -> None:
+        code, _, text = self.KINDS[self.kind.currentIndex()]
+        if code in ("odt", "rtf") and not self.office:
+            text += " Serve LibreOffice, che qui non è installato."
+        self.about.setText(text)
+
+    def check(self) -> None:
+        parse_ranges(self.pages.text(), self.count)
+        if self.kind.currentData() in ("odt", "rtf") and not self.office:
+            raise PdfError("Per questo formato serve LibreOffice. Scegli Word: LibreOffice lo apre comunque.")
+
+    def ocr_langs(self) -> str:
+        return self.langs.currentData() or "" if self.read.isChecked() else ""
+
+    def chosen(self) -> list[int]:
+        return parse_ranges(self.pages.text(), self.count)
+
+
 class OcrDialog(FormDialog):
     def __init__(self, parent, count: int, scans: list[int], langs: str) -> None:
         super().__init__(parent, "Riconosci testo (OCR)", "Rende le scansioni ricercabili, copiabili e leggibili ad "

@@ -1,7 +1,6 @@
-"""Esportazione in Word, Excel, HTML e Markdown.
+"""Conversioni in Excel, HTML, Markdown, ODT e RTF. Quella in Word è in word.py.
 
-Il PDF non conosce paragrafi né titoli: si ricostruiscono da posizione, corpo e stile.
-Il risultato è testo che scorre, non una copia identica dell'impaginazione.
+Partono tutte dalla lettura della pagina fatta in layout.py: paragrafi, titoli, elenchi, tabelle e colonne.
 """
 from __future__ import annotations
 
@@ -9,291 +8,388 @@ import base64
 import html
 import io
 import re
-from collections import Counter
-from dataclasses import dataclass, field
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
 
 import pymupdf
 
-from .engine import PdfError, group_lines
+from . import paths, tools
+from .engine import PdfError
+from .layout import Cell, Columns, Layout, Look, Para, Picture, Span, Table, walk
 from .tools import Progress, quiet
-
-
-@dataclass
-class Run:
-    text: str
-    bold: bool = False
-    italic: bool = False
-    color: int = 0
-
-
-@dataclass
-class Block:
-    kind: str                           # para, table, image, break
-    runs: list[Run] = field(default_factory=list)
-    size: float = 0
-    heading: int = 0
-    bullet: bool = False
-    rows: list[list[str]] = field(default_factory=list)
-    image: bytes = b""
-    width: float = 0
-
-    @property
-    def text(self) -> str:
-        return "".join(r.text for r in self.runs)
-
-
-def ruled_tables(page: pymupdf.Page, strategy: str = "lines") -> list:
-    """Tabelle vere: almeno due righe e due colonne, con qualcosa scritto dentro."""
-    out = []
-    # senza modello di analisi della pagina: non è nei pacchetti e scarterebbe tabelle vere
-    finder = page.find_tables(strategy=strategy, use_layout=False)
-    for t in finder.tables if finder else ():
-        rows = [[(c or "").strip() for c in row] for row in t.extract()]
-        if len(rows) > 1 and len(rows[0]) > 1 and any(any(r) for r in rows):
-            out.append((pymupdf.Rect(t.bbox), rows))
-    return out
-
-
-def _png(data: bytes, ext: str) -> bytes:
-    if ext in ("png", "jpeg", "jpg"):
-        return data
-    pix = pymupdf.Pixmap(data)
-    if pix.colorspace and pix.colorspace.n > 3:
-        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
-    return pix.tobytes("png")
-
-
-def _paragraph(lines: list[dict]) -> Block:
-    runs: list[Run] = []
-    for line in lines:
-        first = True
-        for s in line["spans"]:
-            run = Run(s["text"], bool(s["flags"] & 16), bool(s["flags"] & 2), s["color"])
-            if first and runs:
-                last = runs[-1]
-                if len(last.text) > 1 and last.text[-1] == "-" and last.text[-2].isalpha() and run.text[:1].islower():
-                    last.text = last.text[:-1]
-                elif not last.text.endswith(" "):
-                    last.text += " "
-            first = False
-            if runs and (runs[-1].bold, runs[-1].italic, runs[-1].color) == (run.bold, run.italic, run.color):
-                runs[-1].text += run.text
-            else:
-                runs.append(run)
-    sizes = Counter()
-    for line in lines:
-        for s in line["spans"]:
-            sizes[round(s["size"] * 2) / 2] += len(s["text"].strip())
-    block = Block("para", runs, sizes.most_common(1)[0][0])
-    if re.match(r"\s*[•◦▪‣·]\s", block.text):
-        block.bullet = True
-        runs[0].text = re.sub(r"^\s*[•◦▪‣·]\s*", "", runs[0].text)
-    return block
-
-
-def page_blocks(page: pymupdf.Page) -> list[Block]:
-    tables = ruled_tables(page)
-    done, out, lines = set(), [], []
-
-    def flush() -> None:
-        if lines:
-            ids = group_lines([(pymupdf.Rect(ln["bbox"]), max(s["size"] for s in ln["spans"]), b,
-                                "".join(s["text"] for s in ln["spans"])) for b, ln in lines])
-            for k in dict.fromkeys(ids):
-                out.append(_paragraph([ln for (_, ln), i in zip(lines, ids, strict=True) if i == k]))
-            lines.clear()
-
-    data = page.get_text("dict", flags=pymupdf.TEXTFLAGS_DICT | pymupdf.TEXT_PRESERVE_IMAGES)
-    for n, block in enumerate(data["blocks"]):
-        if block["type"] == 1:
-            r = pymupdf.Rect(block["bbox"])
-            if min(r.width, r.height) > 8:
-                flush()
-                out.append(Block("image", image=_png(block["image"], block["ext"]), width=r.width))
-            continue
-        for line in block["lines"]:
-            if not "".join(s["text"] for s in line["spans"]).strip():
-                continue
-            mid = pymupdf.Rect(line["bbox"])
-            mid = pymupdf.Point((mid.x0 + mid.x1) / 2, (mid.y0 + mid.y1) / 2)
-            inside = next((k for k, (r, _) in enumerate(tables) if mid in r), None)
-            if inside is None:
-                lines.append((n, line))
-            elif inside not in done:
-                flush()
-                done.add(inside)
-                out.append(Block("table", rows=tables[inside][1]))
-    flush()
-    return out
-
-
-def read(doc: pymupdf.Document, progress: Progress = quiet) -> list[Block]:
-    out: list[Block] = []
-    for i, page in enumerate(doc):
-        if i:
-            out.append(Block("break"))
-        out += page_blocks(page)
-        progress(i + 1, len(doc))
-    sizes = Counter()
-    for b in out:
-        if b.kind == "para":
-            sizes[b.size] += len(b.text)
-    if not sizes and not any(b.kind == "table" for b in out):
-        raise PdfError("Il documento non contiene testo: usa prima Riconosci testo.")
-    body = sizes.most_common(1)[0][0] if sizes else 11
-    big = sorted({b.size for b in out if b.kind == "para" and b.size > 1.15 * body and len(b.text) < 200}, reverse=True)
-    for b in out:
-        if b.kind == "para" and b.size in big and len(b.text) < 200 and not b.bullet:
-            b.heading = min(3, big.index(b.size) + 1)
-    return out
-
 
 _BAD_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 
-def to_docx(blocks: list[Block], title: str, size: tuple[float, float]) -> bytes:
-    from docx import Document
-    from docx.shared import Pt, RGBColor
-    out = Document()
-    out.core_properties.author = ""
-    out.core_properties.title = title
-    out.core_properties.comments = ""
-    section = out.sections[0]
-    section.page_width, section.page_height = Pt(size[0]), Pt(size[1])
-    section.left_margin = section.right_margin = Pt(min(56, size[0] * .1))
-    room = size[0] - 2 * min(56, size[0] * .1)
-    for b in blocks:
-        if b.kind == "break":
-            out.add_page_break()
-        elif b.kind == "image":
-            try:
-                out.add_picture(io.BytesIO(b.image), width=Pt(min(b.width, room)))
-            except Exception:                       # formato che Word non accetta
-                png = pymupdf.Pixmap(b.image).tobytes("png")
-                out.add_picture(io.BytesIO(png), width=Pt(min(b.width, room)))
-        elif b.kind == "table":
-            table = out.add_table(rows=len(b.rows), cols=max(map(len, b.rows)), style="Table Grid")
-            for r, row in enumerate(b.rows):
-                for c, text in enumerate(row):
-                    table.cell(r, c).text = _BAD_XML.sub("", text)
-            out.add_paragraph()
-        else:
-            p = out.add_heading(level=b.heading) if b.heading else out.add_paragraph(
-                style="List Bullet" if b.bullet else None)
-            for r in b.runs:
-                run = p.add_run(_BAD_XML.sub("", r.text))
-                run.bold, run.italic = r.bold or None, r.italic or None
-                run.font.size = Pt(b.size)
-                if r.color or b.heading:
-                    run.font.color.rgb = RGBColor.from_string(f"{r.color:06X}")
-    buf = io.BytesIO()
-    out.save(buf)
-    return buf.getvalue()
+def recognise(doc: pymupdf.Document, langs: str, progress: Progress = quiet) -> int:
+    """Aggiunge il testo alle pagine che sono solo fotografie. Lavora sulla copia da convertire."""
+    from . import ocr
+    todo = [i for i, page in enumerate(doc) if not page.get_text().strip() and page.get_images()]
+    for n, i in enumerate(todo):
+        page = doc[i]
+        if page.rotation:
+            page.remove_rotation()
+        pix = page.get_pixmap(dpi=ocr.DPI, colorspace=pymupdf.csGRAY, alpha=False)
+        layer = pymupdf.open("pdf", ocr.read_page(pix.tobytes("png"), langs))
+        page.show_pdf_page(page.rect, layer, 0, keep_proportion=False)
+        progress(n + 1, len(todo))
+    return len(todo)
 
 
-def to_html(blocks: list[Block], title: str, lang: str) -> bytes:
-    esc = html.escape
-    out = [f'<!DOCTYPE html>\n<html lang="{esc(lang or "it")}">\n<head>\n<meta charset="utf-8">\n'
-           f'<meta name="viewport" content="width=device-width">\n<title>{esc(title)}</title>\n<style>body{{max-width:'
-           '46rem;margin:2rem auto;padding:0 1rem;font:1rem/1.6 sans-serif}img{max-width:100%}table{border-collapse:'
-           'collapse}td,th{border:1px solid #888;padding:.3rem .6rem;text-align:left}</style>\n</head>\n<body>']
-    listing = False
-    for b in blocks:
-        if b.bullet != listing:
-            out.append("<ul>" if b.bullet else "</ul>")
-            listing = b.bullet
-        if b.kind == "image":
-            kind = "png" if b.image[:4] == b"\x89PNG" else "jpeg"
-            out.append(f'<p><img alt="" src="data:image/{kind};base64,{base64.b64encode(b.image).decode()}"></p>')
-        elif b.kind == "table":
-            rows = ["".join(f"<{t}>{esc(c)}</{t}>" for c in row) for k, row in enumerate(b.rows)
-                    for t in ("th" if k == 0 else "td",)]
-            out.append("<table>\n" + "\n".join(f"<tr>{r}</tr>" for r in rows) + "\n</table>")
-        elif b.kind == "para":
-            text = ""
-            for r in b.runs:
-                part = esc(r.text)
-                part = f"<em>{part}</em>" if r.italic else part
-                text += f"<strong>{part}</strong>" if r.bold and not b.heading else part
-            tag = f"h{b.heading}" if b.heading else "li" if b.bullet else "p"
-            out.append(f"<{tag}>{text.strip()}</{tag}>")
-    if listing:
-        out.append("</ul>")
-    return "\n".join([*out, "</body>\n</html>\n"]).encode()
+def require_text(layout: Layout) -> None:
+    if not any(p.text.strip() for page in layout.pages for p in walk(page.blocks)) and not any(
+            isinstance(b, Picture) for page in layout.pages for b in page.blocks):
+        raise PdfError("Il documento non contiene testo: usa prima Riconosci testo.")
 
 
+# ---------------------------------------------------------------- HTML
+def _hex(color: int) -> str:
+    return f"#{color:06x}"
+
+
+def _uri(data: bytes) -> str:
+    kind = "png" if data[:4] == b"\x89PNG" else "jpeg"
+    return f"data:image/{kind};base64,{base64.b64encode(data).decode()}"
+
+
+NUMBERS = {"lowerLetter": "a", "upperLetter": "A", "lowerRoman": "i", "upperRoman": "I"}
+
+
+class _Html:
+    def __init__(self, layout: Layout) -> None:
+        self.layout = layout
+        self.out: list[str] = []
+        self.cell = 0                                   # quante celle ci stanno intorno
+        self.open: list[tuple[object, str]] = []        # elenchi aperti: chi sono e con che etichetta
+
+    def look(self, look: Look, base: Look) -> str:
+        css = []
+        if look.font != base.font:
+            css.append(f"font-family:'{look.font}',sans-serif")
+        if look.size != base.size and not look.script:
+            css.append(f"font-size:{look.size:g}pt")
+        if look.color != base.color:
+            css.append(f"color:{_hex(look.color)}")
+        if look.shade >= 0:
+            css.append(f"background:{_hex(look.shade)}")
+        return ";".join(css)
+
+    def runs(self, runs: list[Span], base: Look, bold: bool = False) -> str:
+        text = ""
+        for s in runs:
+            part = html.escape(s.text)
+            for on, tag in ((s.look.script > 0, "sup"), (s.look.script < 0, "sub"), (s.look.strike, "s"),
+                            (s.look.underline and not s.look.link, "u"), (s.look.italic, "em"),
+                            (s.look.bold and not bold, "strong")):
+                if on and part.strip():
+                    part = f"<{tag}>{part}</{tag}>"
+            if css := self.look(s.look, base):
+                part = f'<span style="{css}">{part}</span>'
+            if s.look.link:
+                part = f'<a href="{html.escape(s.look.link)}">{part}</a>'
+            text += part
+        return text.strip()
+
+    def close(self, keep: int = 0) -> None:
+        while len(self.open) > keep:
+            self.out.append(f"</{self.open.pop()[1]}>")
+
+    def para(self, p: Para) -> None:
+        body = self.layout.body
+        css = []
+        if p.align != "left":
+            css.append(f"text-align:{p.align}")
+        look = p.look
+        if look.size and p.step:
+            css.append(f"line-height:{p.step / look.size:.2f}")
+        inner = replace_look(body, look)
+        if whole := self.look(look, body):
+            css.append(whole)
+        if p.heading and look.size == body.size:        # i titoli della pagina web sarebbero più grandi
+            css.append(f"font-size:{look.size:g}pt")
+        if self.cell and len(p.lines) == 1:
+            css.append("white-space:nowrap")
+        if p.border:
+            css.append(f"border-bottom:{max(.5, p.border.width):.1f}pt solid {_hex(p.border.color)}")
+        if p.bar:
+            css.append(f"border-left:{max(1, p.bar.width):.1f}pt solid {_hex(p.bar.color)};padding-left:8pt")
+        if p.listing:
+            group, level, kind, start = p.listing
+            tag = "ul" if kind == "bullet" else "ol"
+            key = (tag, level) if tag == "ul" else (group, level)
+            while self.open and self.open[-1][0] != key and len(self.open) > level:
+                self.out.append(f"</{self.open.pop()[1]}>")
+            if not self.open or self.open[-1][0] != key:
+                extra = "" if tag == "ul" else f' type="{NUMBERS.get(kind[0], "1")}"' + (
+                    f' start="{start}"' if start > 1 else "")
+                self.out.append(f"<{tag}{extra}>")
+                self.open.append((key, tag))
+            style = f' style="{";".join(css)}"' if css else ""
+            self.out.append(f"<li{style}>{self.runs(p.runs, inner)}</li>")
+            return
+        self.close()
+        css.append(f"margin:{max(0, p.before):.0f}pt {max(0, p.right):.0f}pt 0 {max(0, p.left):.0f}pt")
+        if abs(p.first) > .7:
+            css.append(f"text-indent:{p.first:.0f}pt")
+        tag = f"h{p.heading}" if p.heading else "p"
+        self.out.append(f'<{tag} style="{";".join(css)}">{self.runs(p.runs, inner, bool(p.heading))}</{tag}>')
+
+    def table(self, t: Table) -> None:
+        total = sum(t.widths) or 1
+        plain = not any(c.edges or c.fill >= 0 for c in t.cells)
+        self.out.append(f'<table{" role=presentation" if plain else ""} style="width:{total:.0f}pt;'
+                        f'margin-top:{max(0, t.before):.0f}pt"><colgroup>'
+                        + "".join(f'<col style="width:{100 * w / total:.1f}%">' for w in t.widths) + "</colgroup>")
+        row = -1
+        for c in t.cells:
+            while row < c.row:
+                self.out.append("<tr>" if row < 0 else "</tr>\n<tr>")
+                row += 1
+            css = [f"padding:2pt {max(2, t.pad):.0f}pt", f"vertical-align:{'middle' if c.middle else 'top'}"]
+            css += [f"border-{side}:{max(.5, e.width):.1f}pt solid {_hex(e.color)}" for side, e in c.edges.items()]
+            if c.fill >= 0:
+                css.append(f"background:{_hex(c.fill)}")
+            tag = "td" if plain or c.row or len(t.heights) < 2 else "th"
+            spans = (f' rowspan="{c.rows}"' if c.rows > 1 else "") + (f' colspan="{c.cols}"' if c.cols > 1 else "")
+            self.out.append(f'<{tag}{spans} style="{";".join(css)}">')
+            self.cell += 1
+            self.blocks(c.blocks)
+            self.cell -= 1
+            self.out.append(f"</{tag}>")
+        self.out.append("</tr></table>")
+
+    def blocks(self, blocks: list) -> None:
+        for b in blocks:
+            if isinstance(b, Para):
+                self.para(b)
+                continue
+            self.close()
+            if isinstance(b, Picture):
+                self.out.append(f'<p style="text-align:{b.align}"><img alt="" style="width:{b.rect.width:.0f}pt" '
+                                f'src="{_uri(b.data)}"></p>')
+            elif isinstance(b, Table):
+                self.table(b)
+            elif isinstance(b, Columns):
+                self.out.append('<div class="colonne">')
+                for _, _, inner in b.boxes:
+                    self.out.append("<div>")
+                    self.blocks(inner)
+                    self.out.append("</div>")
+                self.out.append("</div>")
+        self.close()
+
+
+def replace_look(body: Look, look: Look) -> Look:
+    """L'aspetto già dato dal paragrafo: sui pezzi di testo si scrive solo ciò che cambia."""
+    return Look(look.font, look.size, body.bold, body.italic, look.color)
+
+
+def to_html(layout: Layout, title: str, lang: str) -> bytes:
+    body = layout.body
+    page = layout.pages[0]
+    left, _, right, _ = layout.margins.get((round(page.width), round(page.height)), (56, 56, 56, 56))
+    w = _Html(layout)
+    for n, page in enumerate(layout.pages):
+        if n:
+            w.out.append('<hr class="pagina">')
+        for s in page.shapes:
+            if s.image and not s.behind:
+                w.out.append(f'<p><img alt="" style="width:{s.rect.width:.0f}pt" src="{_uri(s.image)}"></p>')
+        w.blocks(page.blocks)
+    head = (f'<!DOCTYPE html>\n<html lang="{html.escape(lang or "it")}">\n<head>\n<meta charset="utf-8">\n'
+            f'<meta name="viewport" content="width=device-width">\n<title>{html.escape(title)}</title>\n<style>\n'
+            f"body{{max-width:{page.width - left - right:.0f}pt;margin:2rem auto;padding:0 1rem;"
+            f"font:{body.size:g}pt '{body.font}',sans-serif;color:{_hex(body.color)}}}\n"
+            "img{max-width:100%;height:auto}table{border-collapse:collapse;max-width:100%}th{text-align:left}"
+            "ul,ol{margin:0}.colonne{display:flex;flex-wrap:wrap;gap:1.5rem}.colonne>div{flex:1 1 14rem}"
+            "hr.pagina{border:0;margin:2rem 0}\n</style>\n</head>\n<body>\n")
+    return (head + "\n".join(w.out) + "\n</body>\n</html>\n").encode()
+
+
+# ---------------------------------------------------------------- Markdown
 def _mark(text: str, sign: str) -> str:
     """I segni Markdown vanno attaccati alle parole, non agli spazi."""
     core = text.strip()
     return text.replace(core, f"{sign}{core}{sign}", 1) if core else text
 
 
-def to_markdown(blocks: list[Block]) -> bytes:
-    out = []
+def _md_text(p: Para) -> str:
+    text = ""
+    for s in p.runs:
+        part = re.sub(r"([\\`*_\[\]<>])", r"\\\1", s.text.replace("\t", " "))
+        part = _mark(part, "*") if s.look.italic else part
+        part = _mark(part, "**") if s.look.bold and not p.heading else part
+        text += f"[{part.strip()}]({s.look.link})" if s.look.link else part
+    return text.strip()
+
+
+def grid(t: Table) -> list[list[str]]:
+    rows = [["" for _ in t.widths] for _ in t.heights]
+    for c in t.cells:
+        rows[c.row][c.col] = "\n".join(p.text.strip() for p in walk(c.blocks) if p.text.strip())
+    return rows
+
+
+def _md_blocks(blocks: list) -> list[str]:
+    out: list[str] = []
+    listing = False
     for b in blocks:
-        if b.kind == "table":
-            width = max(map(len, b.rows))
-            rows = [[c.replace("|", "\\|").replace("\n", "<br>") for c in r] + [""] * (width - len(r)) for r in b.rows]
-            rows.insert(1, ["---"] * width)
-            out.append("\n".join("| " + " | ".join(r) + " |" for r in rows))
-        elif b.kind == "para":
-            text = ""
-            for r in b.runs:
-                part = re.sub(r"([\\`*_\[\]<>])", r"\\\1", r.text)
-                part = _mark(part, "*") if r.italic else part
-                text += _mark(part, "**") if r.bold and not b.heading else part
-            text = text.strip()
-            if not b.heading and not b.bullet:
+        item = isinstance(b, Para) and b.listing
+        if isinstance(b, Table):
+            if any(c.edges or c.fill >= 0 for c in b.cells) or len(b.heights) > 2:
+                rows = [[c.replace("|", "\\|").replace("\n", "<br>") for c in r] for r in grid(b)]
+                rows.insert(1, ["---"] * len(b.widths))
+                out.append("\n".join("| " + " | ".join(r) + " |" for r in rows))
+            else:                                       # tabella usata solo per affiancare
+                for c in b.cells:
+                    out += _md_blocks(c.blocks)
+        elif isinstance(b, Columns):
+            for _, _, inner in b.boxes:
+                out += _md_blocks(inner)
+        elif isinstance(b, Para) and b.text.strip():
+            text = _md_text(b)
+            if item:
+                _, level, kind, _ = b.listing
+                text = "   " * level + ("- " if kind == "bullet" else f"{b.marker.strip('()')} ") + text
+                if listing:
+                    out[-1] += "\n" + text
+                    continue
+            elif b.heading:
+                text = "#" * b.heading + " " + text
+            else:
                 text = re.sub(r"^(#|[+-] |\d+(?=[.)] ))", r"\\\1" if text[:1] in "#+-" else r"\1", text)
-            out.append("#" * b.heading + " " + text if b.heading else f"- {text}" if b.bullet else text)
+            out.append(text)
+        listing = item
+    return out
+
+
+def to_markdown(layout: Layout) -> bytes:
+    out = [part for page in layout.pages for part in _md_blocks(page.blocks)]
     return ("\n\n".join(out) + "\n").encode()
+
+
+# ---------------------------------------------------------------- Excel
+@dataclass
+class Sheet:
+    page: int
+    table: Table
 
 
 def _cell(text: str) -> tuple[object, str]:
     """Numeri veri per Excel. I casi ambigui (1.234, 00123) restano testo."""
     if re.fullmatch(r"-?(0|[1-9]\d{0,14})", text):
         return int(text), "0"
-    if m := re.fullmatch(r"(-?)(\d{1,3}(?:\.\d{3})*|\d+),(\d{1,6})", text):
-        return float(f"{m[1]}{m[2].replace('.', '')}.{m[3]}"), "#,##0." + "0" * len(m[3])
+    if m := re.fullmatch(r"(-?)(?:€ ?)?(\d{1,3}(?:\.\d{3})*|\d+),(\d{1,6})(?: ?([€%]))?", text):
+        value = float(f"{m[1]}{m[2].replace('.', '')}.{m[3]}")
+        shape = "#,##0." + "0" * len(m[3])
+        if m[4] == "%":
+            return value / 100, "0." + "0" * len(m[3]) + "%"
+        return value, shape + (' "€"' if "€" in text else "")
     return _BAD_XML.sub("", text), "@"
 
 
-def tables(doc: pymupdf.Document, progress: Progress = quiet) -> tuple[list[tuple[int, list]], bool]:
-    """Tabelle (pagina, righe). Se nessuna ha i bordi si prova dagli allineamenti: secondo valore True."""
-    for guessed, strategy in ((False, "lines"), (True, "text")):
-        found = []
-        for i, page in enumerate(doc):
-            found += [(i, rows) for _, rows in ruled_tables(page, strategy)]
-            progress(i + 1, len(doc))
-        if found:
-            return found, guessed
+def _guess(doc: pymupdf.Document, progress: Progress) -> list[Sheet]:
+    """Nessun bordo da nessuna parte: si prova dagli allineamenti del testo."""
+    out = []
+    for i, page in enumerate(doc):
+        finder = page.find_tables(strategy="text", use_layout=False)
+        for t in finder.tables if finder else ():
+            rows = [[(c or "").strip() for c in row] for row in t.extract()]
+            if len(rows) < 2 or len(rows[0]) < 2 or not any(any(r) for r in rows):
+                continue
+            size = pymupdf.Rect(t.bbox)
+            cells = [Cell(r, c, 1, 1, size, [Para([], runs=[Span(text, Look(bold=not r), 0, 0)])])
+                     for r, row in enumerate(rows) for c, text in enumerate(row)]
+            out.append(Sheet(i, Table(size, [size.width / len(rows[0])] * len(rows[0]), [15.0] * len(rows), cells)))
+        progress(i + 1, len(doc))
+    return out
+
+
+def tables(doc: pymupdf.Document, layout: Layout, progress: Progress = quiet) -> tuple[list[Sheet], bool]:
+    """Le tabelle del documento; il secondo valore dice se le colonne sono solo dedotte."""
+    def inside(blocks: list):
+        for b in blocks:
+            if isinstance(b, Table):
+                ruled = any(c.edges or c.fill >= 0 for c in b.cells)
+                if len(b.cells) > 1 and (ruled or (len(b.heights) > 1 and len(b.widths) > 1)):
+                    yield b, ruled
+                else:
+                    for c in b.cells:
+                        yield from inside(c.blocks)
+            elif isinstance(b, Columns):
+                for _, _, inner in b.boxes:
+                    yield from inside(inner)
+
+    every = [(Sheet(n, t), ruled) for n, page in enumerate(layout.pages) for t, ruled in inside(page.blocks)]
+    if found := [s for s, ruled in every if ruled]:
+        return found, False
+    if every:
+        return [s for s, _ in every], True
+    if found := _guess(doc, progress):
+        return found, True
     raise PdfError("Non ho trovato tabelle. Se è una scansione, usa prima Riconosci testo.")
 
 
-def to_xlsx(found: list[tuple[int, list]]) -> bytes:
+def to_xlsx(found: list[Sheet]) -> bytes:
     from openpyxl import Workbook
-    from openpyxl.styles import Font
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
     book = Workbook()
     book.remove(book.active)
-    for n, (page, rows) in enumerate(found):
-        sheet = book.create_sheet(f"Tabella {n + 1} (pag. {page + 1})")
-        widths: Counter = Counter()
-        for r, row in enumerate(rows, 1):
-            for c, text in enumerate(row, 1):
-                value, fmt = _cell(text)
-                cell = sheet.cell(r, c)
-                cell.value = value
-                if isinstance(value, str):
-                    cell.data_type = "s"            # «=1+1» resta testo, mai formula
-                cell.number_format = fmt
-                if r == 1:
-                    cell.font = Font(bold=True)
-                widths[c] = max(widths[c], min(60, len(text) + 2))
-        for c, w in widths.items():
-            sheet.column_dimensions[get_column_letter(c)].width = w
-        sheet.freeze_panes = "A2"
+    for n, item in enumerate(found):
+        t = item.table
+        sheet = book.create_sheet(f"Tabella {n + 1} (pag. {item.page + 1})")
+        rows = grid(t)
+        for c in t.cells:
+            value, fmt = _cell(rows[c.row][c.col])
+            cell = sheet.cell(c.row + 1, c.col + 1)
+            cell.value = value
+            if isinstance(value, str):
+                cell.data_type = "s"                    # «=1+1» resta testo, mai formula
+            cell.number_format = fmt
+            paras = list(walk(c.blocks))
+            if paras:
+                look = paras[0].look
+                cell.font = Font(name=look.font, size=look.size, bold=look.bold, italic=look.italic,
+                                 color=f"FF{look.color:06X}")
+            align = paras[0].align if paras else "left"
+            cell.alignment = Alignment(horizontal=align if align != "left" else None, wrap_text="\n" in str(value) or (
+                bool(paras) and len(paras[0].lines) > 1), vertical="center" if c.middle else "top")
+            if c.fill >= 0:
+                cell.fill = PatternFill("solid", fgColor=f"FF{c.fill:06X}")
+            sides = {k: Side("thin" if e.width < 1.2 else "medium", color=f"FF{e.color:06X}")
+                     for k, e in c.edges.items()}
+            for r in range(c.row, c.row + c.rows):      # il bordo di una cella unita va dato a tutte le sue parti
+                for k in range(c.col, c.col + c.cols):
+                    if sides:
+                        sheet.cell(r + 1, k + 1).border = Border(**sides)
+            if c.rows > 1 or c.cols > 1:
+                sheet.merge_cells(start_row=c.row + 1, start_column=c.col + 1, end_row=c.row + c.rows,
+                                  end_column=c.col + c.cols)
+        for k, w in enumerate(t.widths):
+            text = max((len(line) for r in rows for line in r[k].split("\n")), default=0)
+            sheet.column_dimensions[get_column_letter(k + 1)].width = max(4, min(70, max(w / 5.6, min(text, 18) + 2)))
+        if len(rows) > 2:
+            sheet.freeze_panes = "A2"
     buf = io.BytesIO()
     book.save(buf)
     return buf.getvalue()
 
+
+# ---------------------------------------------------------------- passando da LibreOffice
+def from_docx(data: bytes, kind: str) -> bytes:
+    """ODT e RTF li scrive LibreOffice, a partire dal documento Word."""
+    program = tools.find_office()
+    if not program:
+        raise PdfError("Per ODT e RTF serve LibreOffice, che non è installato. Scegli Word: si apre anche lì.")
+    with tempfile.TemporaryDirectory(prefix="pergamena-lo-", ignore_cleanup_errors=True) as tmp:
+        folder = Path(tmp)
+        (folder / "doc.docx").write_bytes(data)
+        res = paths.run([program, f"-env:UserInstallation={(folder / 'profilo').as_uri()}", "--headless",
+                         "--convert-to", kind, "--outdir", tmp, str(folder / "doc.docx")], timeout=600)
+        out = folder / f"doc.{kind}"
+        if not out.exists():
+            raise PdfError("LibreOffice non è riuscito a creare il file. "
+                           + res.stderr.decode(errors="replace").strip()[-200:])
+        return out.read_bytes()

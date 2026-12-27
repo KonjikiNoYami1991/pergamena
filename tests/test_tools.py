@@ -6,7 +6,7 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from pergamena import edit_ops, export, tools
+from pergamena import edit_ops, export, layout, tools, word
 from pergamena.engine import PdfDoc, PdfError
 from tests.conftest import build_pdf
 
@@ -201,7 +201,7 @@ def report():
 
 def test_docx(report):
     from docx import Document
-    doc = Document(io.BytesIO(export.to_docx(export.read(report), "Relazione", (595, 842))))
+    doc = Document(io.BytesIO(word.to_docx(layout.analyse(layout.copy(report)), "Relazione")))
     texts = [p.text for p in doc.paragraphs]
     assert doc.paragraphs[0].style.name == "Heading 1" and texts[0] == "Relazione annuale"
     assert "Questo paragrafo occupa due righe intere e quindi va riunito in una sola frase, " \
@@ -212,24 +212,73 @@ def test_docx(report):
     assert doc.core_properties.author == ""
 
 
+def test_word_layout(tmp_path):
+    """Due colonne, piè di pagina che si ripete, tabella con sole righe orizzontali, elenco e testo rosso."""
+    from docx import Document
+    doc = pymupdf.open()
+    text = ("Le parole di questa colonna riempiono tutta la riga e vanno a capo da sole, così il programma deve "
+            "capire che si tratta di un solo paragrafo e non di tante righe staccate fra loro. ") * 3
+    for n in range(2):
+        page = doc.new_page()
+        for k in range(2):
+            page.insert_textbox((60 + 245 * k, 60, 290 + 245 * k, 400), text, fontsize=10, align=3)
+        page.insert_text((270, 810), f"Pagina {n + 1}", fontsize=8)
+    page = doc.new_page()
+    for r, row in enumerate((("Voce", "Prezzo"), ("Cornice", "45,00"), ("Vetro", "12,50"))):
+        page.insert_text((62, 100 + 24 * r), row[0], fontsize=11)
+        page.insert_text((400 - pymupdf.get_text_length(row[1], fontsize=11), 100 + 24 * r), row[1], fontsize=11)
+        page.draw_line((60, 108 + 24 * r), (402, 108 + 24 * r))
+    page.insert_text((60, 250), "Attenzione", fontsize=11, color=(1, 0, 0))
+    for r, item in enumerate(("primo", "secondo")):
+        page.insert_text((60, 280 + 16 * r), f"{r + 1}. {item}", fontsize=11)
+    page.insert_text((270, 810), "Pagina 3", fontsize=8)
+    out = Document(io.BytesIO(word.to_docx(layout.analyse(layout.copy(doc)), "Prova")))
+    xml = out.element.xml
+    assert 'w:num="2"' in xml and "PAGE" in out.sections[-1].footer._element.xml
+    assert not any("Pagina" in p.text for p in out.paragraphs)
+    assert any(p.text.count("un solo paragrafo") >= 3 and p.alignment == 3 for p in out.paragraphs)
+    assert [[c.text for c in r.cells] for r in out.tables[-1].rows][1] == ["Cornice", "45,00"]
+    red = next(p for p in out.paragraphs if p.text == "Attenzione")
+    assert str(red.runs[0].font.color.rgb) == "FF0000"
+    item = next(p for p in out.paragraphs if p.text == "secondo")
+    assert item._element.pPr.numPr is not None
+
+
+def test_scan_to_word():
+    from docx import Document
+
+    from pergamena import ocr
+    if not ocr.languages():
+        pytest.skip("Tesseract non c'è")
+    source = pymupdf.open()
+    source.new_page().insert_text((72, 100), "Verbale della riunione", fontsize=16)
+    scan = pymupdf.open()
+    page = scan.new_page()
+    page.insert_image(page.rect, pixmap=source[0].get_pixmap(dpi=200))
+    assert export.recognise(scan, "ita") == 1
+    out = Document(io.BytesIO(word.to_docx(layout.analyse(layout.copy(scan)), "Prova")))
+    assert "Verbale della riunione" in "\n".join(p.text for p in out.paragraphs)
+
+
 def test_html_and_markdown(report):
-    blocks = export.read(report)
-    page = export.to_html(blocks, "A & B", "it").decode()
-    assert "<h1>Relazione annuale</h1>" in page and "<title>A &amp; B</title>" in page and "{{" not in page
-    assert "<strong>Parola in grassetto</strong>" in page and "<th>Voce</th><th>Importo</th>" in page
-    md = export.to_markdown(blocks).decode()
+    model = layout.analyse(layout.copy(report))
+    page = export.to_html(model, "A & B", "it").decode()
+    assert ">Relazione annuale</h1>" in page and "<title>A &amp; B</title>" in page and "{{" not in page
+    assert "<strong>Parola in grassetto</strong>" in page and page.count("<th ") == 2
+    md = export.to_markdown(model).decode()
     assert "# Relazione annuale" in md and "| Affitto | 1.234,50 |" in md and "**Parola in grassetto**" in md
 
 
 def test_xlsx(report):
     from openpyxl import load_workbook
-    found_tables, guessed = export.tables(report)
+    found_tables, guessed = export.tables(report, layout.analyse(layout.copy(report)))
     sheet = load_workbook(io.BytesIO(export.to_xlsx(found_tables))).active
     assert not guessed and sheet["B2"].value == 1234.5
     assert sheet["B3"].value == "00123"
     assert sheet["A3"].value == "=1+1" and sheet["A3"].data_type != "f" or sheet["A3"].data_type == "s"
     with pytest.raises(PdfError):
-        export.tables(pymupdf.open("pdf", pymupdf.open(stream=_blank(), filetype="pdf").tobytes()))
+        blank = pymupdf.open("pdf", _blank())
+        export.tables(blank, layout.analyse(layout.copy(blank)))
 
 
 def _blank():
@@ -242,7 +291,7 @@ def _blank():
 @pytest.mark.skipif(not tools.find_office(), reason="serve LibreOffice")
 def test_office(report, tmp_path):
     src = tmp_path / "Relazione finale è.docx"
-    src.write_bytes(export.to_docx(export.read(report), "Relazione", (595, 842)))
+    src.write_bytes(word.to_docx(layout.analyse(layout.copy(report)), "Relazione"))
     out = tools.office_to_pdf(src, tmp_path)
     assert "Relazione annuale" in pymupdf.open(out)[0].get_text()
 

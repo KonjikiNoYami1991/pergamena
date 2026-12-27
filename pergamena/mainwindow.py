@@ -262,9 +262,9 @@ class MainWindow(QMainWindow):
         act("deskew", "Raddrizza scansioni", "scan-line", self.deskew, short="Raddrizza", words="storto inclinato")
         act("office_to_pdf", "Da Word, Excel o PowerPoint a PDF…", "file-type", self.office_to_pdf, doc=False,
             words="docx xlsx pptx odt libreoffice")
-        act("export_word", "Esporta in Word, HTML o Markdown…", "file-type", self.export_document, short="In Word",
+        act("export_word", "Converti in Word o altro documento…", "file-type", self.export_document, short="In Word",
             words="docx html md converti")
-        act("export_tables", "Esporta tabelle in Excel…", "file-spreadsheet", self.export_tables, short="In Excel",
+        act("export_tables", "Converti le tabelle in Excel…", "file-spreadsheet", self.export_tables, short="In Excel",
             words="xlsx foglio di calcolo")
         act("save_images", "Estrai tutte le immagini…", "images", self.save_images, short="Estrai foto")
         act("gray", "Converti in scala di grigi", "blend", self.gray, short="Grigi", words="bianco e nero toner")
@@ -1664,35 +1664,40 @@ class MainWindow(QMainWindow):
                      else QDesktopServices.openUrl(QUrl.fromLocalFile(out)))
         self._process(args, self.pdf.export_bytes(), done)
 
-    def export_document(self) -> None:
+    def export_document(self, kind: str = "") -> None:
         self._free()
-        self.pdf.require(pymupdf.PDF_PERM_COPY, "copiare il testo")
-        stem = Path(self.pdf.title).stem
-        out = self._ask_save("Esporta documento", f"{stem}.docx",
-                             "Word e LibreOffice (*.docx);;Pagina web (*.html);;Markdown (*.md)", "docx")
+        pdf = self.pdf
+        pdf.require(pymupdf.PDF_PERM_COPY, "copiare il testo")
+        scans = sum(1 for i in range(pdf.count) if not pdf.has_text(i))
+        d = dialogs.ConvertDialog(self, pdf.count, scans, kind or self.settings.get("convert_kind"),
+                                  self.settings.get("ocr_langs"), bool(tools.find_office()))
+        if not d.exec():
+            return
+        kind, langs, pages = d.kind.currentData(), d.ocr_langs(), d.chosen()
+        stem = Path(pdf.title).stem
+        out = self._ask_save("Salva il documento convertito", f"{stem}.{kind}",
+                             f"{d.kind.currentText()} (*.{kind})", kind)
         if not out:
             return
-        kind = {".html": "html", ".htm": "html", ".md": "md"}.get(Path(out).suffix.lower(), "docx")
+        if kind != "xlsx":
+            self.settings.set("convert_kind", kind)
 
         def message(info: dict) -> str:
-            extra = f" {info['scans']} pagine sono scansioni senza testo." if info.get("scans") else ""
-            return f"Creato {os.path.basename(out)}: testo, stili, tabelle e immagini. L'impaginazione cambia.{extra}"
-        if kind == "md":
-            def message(_info: dict) -> str:
-                return f"Creato {os.path.basename(out)}: testo e tabelle, senza immagini."
-        self.message.setText("Ricostruisco il testo…")
-        self._save_result(["document", f"{{tmp}}/out.{kind}", kind, stem], out, f"out.{kind}", message)
+            if kind == "xlsx":
+                return f"Tabelle esportate: {info['count']}." + (
+                    " Erano senza bordi, quindi le colonne sono dedotte: controllale." if info["guessed"] else "")
+            text = f"Creato {os.path.basename(out)}."
+            if info["read"]:
+                text += f" Testo letto da {info['read']} scansioni: controllalo."
+            if info["scans"]:
+                text += f" {info['scans']} pagine sono rimaste immagini."
+            return text
+        self.message.setText("Leggo le scansioni e ricostruisco le pagine…" if langs else "Ricostruisco le pagine…")
+        chosen = "" if len(pages) == pdf.count else ",".join(map(str, pages))
+        self._save_result(["document", f"{{tmp}}/out.{kind}", kind, stem, langs, chosen], out, f"out.{kind}", message)
 
     def export_tables(self) -> None:
-        self._free()
-        self.pdf.require(pymupdf.PDF_PERM_COPY, "copiare le tabelle")
-        stem = Path(self.pdf.title).stem
-        out = self._ask_save("Esporta tabelle", f"{stem}.xlsx", "Foglio di calcolo (*.xlsx)", "xlsx")
-        if out:
-            self.message.setText("Cerco le tabelle…")
-            self._save_result(["document", "{tmp}/out.xlsx", "xlsx", stem], out, "out.xlsx", lambda info: (
-                f"Tabelle esportate: {info['count']}." + (" Erano senza bordi, quindi le colonne sono dedotte: "
-                                                          "controllale." if info["guessed"] else "")))
+        self.export_document("xlsx")
 
     def save_images(self) -> None:
         self._free()

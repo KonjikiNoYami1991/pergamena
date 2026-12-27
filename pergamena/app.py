@@ -29,7 +29,7 @@ def selftest() -> int:
 
     from PySide6.QtWidgets import QApplication
 
-    from . import edit_ops, export, ocr, speech, tools, verifica
+    from . import edit_ops, export, layout, ocr, speech, tools, verifica, word
     from .engine import PdfDoc
     from .paths import ASSETS
     from .settings import Settings
@@ -62,9 +62,11 @@ def selftest() -> int:
             doc[0].draw_line((72, 400 + 30 * r), (272, 400 + 30 * r))
             doc[0].draw_line((72 + 100 * r, 400), (72 + 100 * r, 460))
         doc[0].insert_text((80, 420), "Voce")
-        found, guessed = export.tables(doc)
+        doc[0].insert_text((180, 420), "Importo")
+        model = layout.analyse(layout.copy(doc))
+        found, guessed = export.tables(doc, model)
         ok = ok and not guessed and export.to_xlsx(found)[:2] == b"PK"
-        ok = ok and export.to_docx(export.read(doc), "prova", (595, 842))[:2] == b"PK"
+        ok = ok and word.to_docx(model, "prova")[:2] == b"PK"
         ok = ok and tools.compare(doc, doc, ("a", "b"))[1] == 0 and tools.qr_png("prova")[:4] == b"\x89PNG"
         win.close()
     print(f"{APP_NAME} {__version__}: {'ok' if ok else 'ERRORE'}; OCR: "

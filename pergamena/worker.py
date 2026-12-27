@@ -44,21 +44,32 @@ def _images(doc, folder: str, stem: str, dpi: str, fmt: str, pages: str) -> None
         progress(n + 1, len(chosen))
 
 
-def _document(doc, out: str, kind: str, title: str) -> dict:
-    from . import export
+def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str = "") -> dict:
+    """Da PDF a documento modificabile. `langs`: lingue con cui leggere prima le scansioni."""
+    from . import export, layout, word
+    if pages:
+        doc.select([int(v) for v in pages.split(",")])
+    lang = doc.language or ""
+    doc = layout.copy(doc)
+    read = export.recognise(doc, langs, progress) if langs else 0
+    model = layout.analyse(doc, progress)
+    info = {"read": read, "scans": sum(p.empty_scan for p in model.pages)}
     if kind == "xlsx":
-        found, guessed = export.tables(doc, progress)
-        Path(out).write_bytes(export.to_xlsx(found))
-        return {"count": len(found), "guessed": guessed}
-    blocks = export.read(doc, progress)
-    if kind == "docx":
-        data = export.to_docx(blocks, title, tuple(doc[0].rect.br))
-    elif kind == "html":
-        data = export.to_html(blocks, title, doc.language or "")
+        found, info["guessed"] = export.tables(doc, model, progress)
+        info["count"] = len(found)
+        data = export.to_xlsx(found)
     else:
-        data = export.to_markdown(blocks)
+        export.require_text(model)
+        if kind == "html":
+            data = export.to_html(model, title, lang)
+        elif kind == "md":
+            data = export.to_markdown(model)
+        else:
+            data = word.to_docx(model, title, lang)
+            if kind != "docx":
+                data = export.from_docx(data, kind)
     Path(out).write_bytes(data)
-    return {"scans": sum(1 for p in doc if not p.get_text().strip() and p.get_images())}
+    return info
 
 
 def _new(doc, out: str, job: str, *args: str) -> dict | None:

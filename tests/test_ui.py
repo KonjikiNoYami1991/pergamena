@@ -442,6 +442,8 @@ def test_export_jobs(win, sample, tmp_path, monkeypatch):
     for name, out in (("export_word", "a.docx"), ("export_word", "a.html"), ("export_word", "a.md"),
                       ("export_tables", "a.xlsx")):
         monkeypatch.setattr(win, "_ask_save", lambda *a, _o=out, **k: str(tmp_path / _o))
+        monkeypatch.setattr(dialogs.ConvertDialog, "exec", lambda self, _k=out[2:]: (
+            self.kind.setCurrentIndex(self.kind.findData(_k)), self._submit(), self.result())[-1])
         win.acts[name].trigger()
         wait_job(win)
         assert (tmp_path / out).exists() == (name == "export_word"), out
