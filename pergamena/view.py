@@ -52,6 +52,7 @@ class PageView(QAbstractScrollArea):
     regionDrawn = Signal(str, int, object)  # strumento, pagina, rettangolo modello
     pointPicked = Signal(str, int, object)
     contextRequested = Signal(object, object)
+    selectionSettled = Signal()
     failed = Signal(object)
     filesDropped = Signal(list)
 
@@ -78,6 +79,7 @@ class PageView(QAbstractScrollArea):
         self._drag: dict | None = None
         self._stroke: list[QPointF] = []
         self._editor = None
+        self._by_key = False
         self.blocks = BlockEditor(self, settings)
         self.blocks.closed.connect(self.setFocus)
         self._page = 0
@@ -318,6 +320,7 @@ class PageView(QAbstractScrollArea):
             if self.selected and self.selected.page in pages:
                 self.selected = None
         self._schedule()
+        self._later_settle()
 
     def _setting_changed(self, key: str) -> None:
         if key == "page_colors":
@@ -436,7 +439,7 @@ class PageView(QAbstractScrollArea):
                 p.drawRect(r)
             self._paint_overlays(p, i)
         self._paint_ruler(p)
-        if self.hasFocus():
+        if self.hasFocus() and self._by_key:            # il bordo serve a chi si muove da tastiera
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QPen(QColor(pal.focus), 2))
             p.drawRect(self.viewport().rect().adjusted(1, 1, -1, -1))
@@ -554,6 +557,7 @@ class PageView(QAbstractScrollArea):
 
     def select_page_text(self) -> None:
         self.selection = (self._page, 0, len(self.pdf.chars(self._page)))
+        self._later_settle()
         self.viewport().update()
 
     def _word_at(self, i: int, k: int) -> tuple[int, int]:
@@ -566,13 +570,34 @@ class PageView(QAbstractScrollArea):
             b += 1
         return a, max(b, a + 1)
 
+    def selection_box(self) -> QRect | None:
+        """Ciò che è scelto, in coordinate della finestra."""
+        if self.selection:
+            i, a, b = self.selection
+            a, b = sorted((a, b))
+            rects = self.pdf.line_rects(self.pdf.chars(i)[a:b])
+            if not rects:
+                return None
+            box = QRectF()
+            for q in rects:
+                box = box.united(self.model_to_view(i, q))
+            return box.toRect()
+        if self.selected is not None:
+            return self.model_to_view(self.selected.page, self._selected_rect()).toRect()
+        return None
+
     def clear_selection(self) -> None:
         self.selection = self.selected = None
+        self.selectionSettled.emit()
         self.viewport().update()
+
+    def _later_settle(self) -> None:
+        QTimer.singleShot(0, self, self.selectionSettled.emit)
 
     # ------------------------------------------------------------ mouse
     def set_tool(self, tool: str) -> None:
         self.tool = tool
+        self._later_settle()
         self._hover = self._drag = None
         self._stroke = []
         self.close_editor()
@@ -766,6 +791,10 @@ class PageView(QAbstractScrollArea):
                 QToolTip.hideText()
 
     def mouseReleaseEvent(self, e) -> None:
+        self._released(e)
+        self.selectionSettled.emit()
+
+    def _released(self, e) -> None:
         press, self._press = self._press, None
         if press and press[0] == "pan":
             self.set_cursor_back()
@@ -1096,6 +1125,7 @@ class PageView(QAbstractScrollArea):
         ed.deleteLater()
 
     def _place_editor(self) -> None:
+        self.selectionSettled.emit()
         self.blocks.place()
         ed = self._editor
         if ed is None or ed.field[0] >= len(self._rects):
@@ -1109,6 +1139,8 @@ class PageView(QAbstractScrollArea):
 
     def focusInEvent(self, e) -> None:
         super().focusInEvent(e)
+        self._by_key = e.reason() in (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason,
+                                      Qt.FocusReason.ShortcutFocusReason)
         self.viewport().update()
 
     def focusOutEvent(self, e) -> None:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import weakref
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import shiboken6
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
@@ -33,21 +33,31 @@ class Palette:
     warn: str
     bad: str
     focus: str
+    hues: dict = field(default_factory=dict)
 
+
+# (icona, sfondo) delle famiglie di strumenti: aiutano l'occhio, il nome c'è sempre
+_LIGHT = {"read": ("#a3341f", "#fae3db"), "convert": ("#1d5a9e", "#dfeaf7"), "pages": ("#1d6b45", "#dcefe3"),
+          "sign": ("#6b3fa0", "#ece3f7"), "edit": ("#865000", "#f8e8cb"), "protect": ("#2f5d66", "#dcecee")}
+_DARK = {"read": ("#ff9d82", "#43271f"), "convert": ("#8fc1ff", "#1d2f47"), "pages": ("#7fd6a2", "#1c3527"),
+         "sign": ("#cdaaff", "#33264a"), "edit": ("#f2bf62", "#3d2f16"), "protect": ("#8fd3df", "#1a343a")}
+_MEDIUM = {"read": ("#ffcdba", "#69503f"), "convert": ("#c3dcff", "#40536d"), "pages": ("#b5ecc8", "#3d5a48"),
+           "sign": ("#e3d0ff", "#574a6d"), "edit": ("#ffe0a3", "#62532f"), "protect": ("#c2eaf1", "#3c585e")}
+_PLAIN = {k: ("#ffff00", "#000000") for k in _LIGHT}
 
 PALETTES = {
-    "light": Palette("Chiaro", False, "#eceff3", "#ffffff", "#f3f5f8", "#d9dee6", "#d3d9e2", "#7b8696",
-                     "#1a2130", "#525e70", "#a3341f", "#b23a22", "#ffffff", "#fbe6e0",
-                     "#1d7040", "#8a5300", "#b3261e", "#1c5fd1"),
-    "medium": Palette("Intermedio", True, "#3a404b", "#454c58", "#525a68", "#2f343d", "#5d6675", "#a9b2c1",
-                      "#f5f6f8", "#d8dde5", "#ffcdba", "#ffb39a", "#33150c", "#665552",
-                      "#a5e3ba", "#ffd890", "#ffc2bb", "#a9ccff"),
-    "dark": Palette("Scuro", True, "#13151a", "#1c1f26", "#282c35", "#0d0f13", "#323742", "#727c8e",
-                    "#eceef2", "#a5aebd", "#ff9d82", "#ff8a6b", "#2c0f07", "#40261f",
-                    "#74d397", "#f2bf62", "#ff938a", "#7db4ff"),
+    "light": Palette("Chiaro", False, "#ede8df", "#fffdf9", "#f5f1e9", "#dcd6ca", "#ded6c8", "#867b6a",
+                     "#241e17", "#5e5447", "#a3341f", "#b23a22", "#ffffff", "#fae3db",
+                     "#1d6b3d", "#855000", "#b3261e", "#1c5fd1", _LIGHT),
+    "medium": Palette("Intermedio", True, "#403c38", "#4b4641", "#59534d", "#34302d", "#655e57", "#b4aa9e",
+                      "#f8f5f0", "#ded7cd", "#ffcdba", "#ffb39a", "#33150c", "#6a5349",
+                      "#a5e3ba", "#ffd890", "#ffc2bb", "#a9ccff", _MEDIUM),
+    "dark": Palette("Scuro", True, "#141210", "#1e1b18", "#2b2723", "#0e0c0b", "#38332d", "#857b6f",
+                    "#f1ece5", "#b3a99c", "#ff9d82", "#ff8a6b", "#2c0f07", "#43271f",
+                    "#74d397", "#f2bf62", "#ff938a", "#7db4ff", _DARK),
     "contrast": Palette("Alto contrasto", True, "#000000", "#000000", "#000000", "#000000", "#ffffff", "#ffffff",
                         "#ffffff", "#ffffff", "#ffff00", "#ffff00", "#000000", "#3d3d00",
-                        "#00ff6a", "#ffff00", "#ff9c9c", "#00ffff"),
+                        "#00ff6a", "#ffff00", "#ff9c9c", "#00ffff", _PLAIN),
 }
 
 
@@ -180,20 +190,50 @@ QPushButton[role="primary"]:hover {{ border-color: {p.text}; }}
 QPushButton[role="primary"]:focus {{ border-color: {p.focus}; }}
 QPushButton[role="primary"]:disabled {{ background: {p.raised}; color: {p.muted}; border-color: {p.border}; }}
 QPushButton[role="danger"] {{ color: {p.bad}; border-color: {p.bad}; background: transparent; }}
-QToolButton[role="mode"] {{ font-weight: 600; padding: {x(6)}px {x(13)}px; }}
+QToolButton[role="mode"] {{ font-weight: 600; color: {p.muted}; padding: {x(6)}px {x(11)}px {x(5)}px;
+    border-radius: {x(9)}px; }}
+QToolButton[role="mode"]:hover {{ color: {p.text}; }}
 QToolButton[role="mode"]:checked {{ background: {p.fill}; color: {p.on_fill}; }}
-QToolButton[role="tool"] {{ font-size: {x(12)}px; padding: {x(4)}px {x(6)}px; min-width: {x(58)}px; }}
-QToolButton[role="rail"] {{ padding: {x(8)}px; }}
+QToolButton[role="tool"] {{ font-size: {x(12)}px; padding: {x(4)}px {x(6)}px {x(3)}px; min-width: {x(48)}px; }}
+QToolButton[role="tool"]:checked {{ font-weight: 600; }}
+QToolButton[role="rail"] {{ font-size: {x(11)}px; padding: {x(6)}px {x(2)}px {x(5)}px; min-width: {x(62)}px; }}
+QToolButton[role="rail"]:checked {{ font-weight: 600; }}
+QLabel[role="caption"] {{ color: {p.muted}; font-size: {x(11)}px; }}
+QLabel[role="tile"] {{ border-radius: {x(11)}px; }}
+#rule {{ background: {p.border}; }}
 #sidebar QPushButton {{ padding: {x(6)}px {x(9)}px; }}
 QPushButton[role="card"] {{ background: {p.surface}; border: 2px solid {p.border}; border-radius: {x(14)}px;
     padding: {x(14)}px; text-align: left; font-weight: 600; }}
-QPushButton[role="card"]:hover {{ border-color: {p.accent}; }}
+QPushButton[role="card"]:hover {{ border-color: {p.accent}; background: {p.surface}; }}
+QPushButton[role="tile"] {{ background: transparent; border: 2px solid transparent; border-radius: {x(12)}px;
+    padding: {x(8)}px; text-align: left; }}
+QPushButton[role="tile"]:hover {{ background: {p.surface}; border-color: {p.border}; }}
+QPushButton[role="tile"]:focus {{ border-color: {p.focus}; }}
+QPushButton[role="hero"] {{ background: {p.fill}; border: 2px solid {p.fill}; border-radius: {x(16)}px; }}
+QPushButton[role="hero"]:hover {{ border-color: {p.text}; }}
+QPushButton[role="hero"]:focus {{ border-color: {p.focus}; }}
+QPushButton[role="hero"] QLabel {{ color: {p.on_fill}; }}
+QPushButton[role="pill"] {{ background: {p.surface}; color: {p.muted}; border-color: {p.border};
+    border-radius: {x(13)}px; padding: {x(4)}px {x(16)}px {x(4)}px {x(10)}px; }}
+QPushButton[role="pill"]:hover {{ border-color: {p.accent}; color: {p.text}; }}
+QPushButton[role="pill"]:focus {{ border-color: {p.focus}; }}
+#search {{ border-radius: {x(16)}px; padding: {x(9)}px {x(16)}px; background: {p.surface}; }}
+#recent {{ background: transparent; border-color: transparent; padding: 0; }}
+#recent:focus {{ border-color: {p.focus}; }}
+#recent::item {{ color: {p.text}; padding: {x(8)}px; border: 2px solid transparent; border-radius: {x(12)}px; }}
+#recent::item:hover {{ background: {p.surface}; }}
+#recent::item:selected {{ background: {p.surface}; color: {p.text}; border-color: {p.accent}; }}
+#floating {{ background: {p.surface}; border: 1px solid {p.control}; border-radius: {x(12)}px; }}
 QPushButton[role="card"]:focus {{ border-color: {p.focus}; }}
 
 #topbar, #toolbar, #statusbar, #sidebar, #rail, #reader {{ background: {p.surface}; }}
 #topbar {{ background: {p.bg}; }}
 #toolbar {{ border-bottom: 1px solid {p.border}; }}
 #statusbar {{ border-top: 1px solid {p.border}; }}
+#dialogfoot {{ background: {p.raised}; border-top: 1px solid {p.border}; }}
+#dialogfoot QPushButton:!default {{ background: {p.surface}; border-color: {p.control}; }}
+#dialogfoot QPushButton:!default:hover {{ background: {hover}; }}
+#dialogfoot QPushButton:!default:focus {{ border-color: {p.focus}; }}
 #rail, #sidebar {{ border-right: 1px solid {p.border}; }}
 #reader {{ border-left: 1px solid {p.border}; }}
 #banner {{ background: {p.tint}; border-bottom: 1px solid {p.border}; }}

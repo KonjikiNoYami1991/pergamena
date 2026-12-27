@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 import pymupdf
-from PySide6.QtCore import QEvent, Qt, QThread, Signal
+from PySide6.QtCore import QEvent, QSize, Qt, QThread, Signal
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLineEdit,
     QListWidget,
@@ -32,7 +33,7 @@ from .paths import log_file
 from .panels import SignaturesPanel
 from .theme import theme
 from .tools import LAYOUTS, OFFICE, PAPERS
-from .widgets import ColorButton, button, label
+from .widgets import ColorButton, IconTile, button, label
 
 PDF_FILTER = "PDF (*.pdf);;Tutti i file (*)"
 OFFICE_FILTER = f"Documenti da ufficio ({' '.join('*' + e for e in OFFICE)})"
@@ -66,19 +67,56 @@ def tell(parent, title: str, text: str, icon=QMessageBox.Icon.Information) -> No
     box.exec()
 
 
+class _Body(QScrollArea):
+    """Il contenuto di una finestra: alto quanto serve, e scorre se lo schermo è basso o il testo ingrandito."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setWidget(QWidget())
+
+    def sizeHint(self) -> QSize:
+        inner = self.widget()
+        width = max(inner.sizeHint().width(), self.window().minimumWidth())
+        layout = inner.layout()
+        height = layout.heightForWidth(width) if layout.hasHeightForWidth() else inner.sizeHint().height()
+        most = self.screen().availableGeometry().height() * 8 // 10
+        return QSize(width, min(height, most))
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.widget().minimumSizeHint().width(), min(self.sizeHint().height(), theme.px(160)))
+
+
 class FormDialog(QDialog):
-    """Base: titolo, spiegazione, campi, errore in linea, pulsanti con verbi chiari."""
+    """Base: icona, titolo, spiegazione, campi, errore in linea, pulsanti con verbi chiari."""
+    ICON = ("settings", "read")
 
     def __init__(self, parent, title: str, intro: str = "", ok: str = "Applica", width: int = 460) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setMinimumWidth(theme.px(width))
-        self.outer = QVBoxLayout(self)
-        self.outer.setContentsMargins(22, 20, 22, 18)
+        whole = QVBoxLayout(self)
+        whole.setContentsMargins(0, 0, 0, 0)
+        whole.setSpacing(0)
+        self.body = body = _Body()
+        self.outer = QVBoxLayout(body.widget())
+        self.outer.setContentsMargins(24, 22, 24, 20)
         self.outer.setSpacing(12)
-        self.outer.addWidget(label(title, "h2"))
+        whole.addWidget(body, 1)
+        head = QHBoxLayout()
+        head.setSpacing(14)
+        head.addWidget(IconTile(*self.ICON, 42), 0, Qt.AlignmentFlag.AlignTop)
+        titles = QVBoxLayout()
+        titles.setSpacing(3)
+        titles.addWidget(label(title, "h2", True))
         if intro:
-            self.outer.addWidget(label(intro, "muted", True))
+            titles.addWidget(label(intro, "muted", True))
+        titles.addStretch(1)
+        head.addLayout(titles, 1)
+        self.outer.addLayout(head)
+        self.outer.addSpacing(4)
         self.form = QFormLayout()
         self.form.setSpacing(10)
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
@@ -87,14 +125,27 @@ class FormDialog(QDialog):
         self.error = label("", "bad", True)
         self.error.hide()
         self.outer.addWidget(self.error)
-        self.buttons = QHBoxLayout()
+        foot = QFrame(objectName="dialogfoot")
+        self.buttons = QHBoxLayout(foot)
+        self.buttons.setContentsMargins(24, 12, 24, 12)
         self.buttons.addStretch(1)
         self.cancel = button("Annulla", slot=self.reject)
         self.ok = button(ok, "primary", slot=self._submit)
         self.ok.setDefault(True)
         self.buttons.addWidget(self.cancel)
         self.buttons.addWidget(self.ok)
-        self.outer.addLayout(self.buttons)
+        whole.addWidget(foot)
+
+    def showEvent(self, e) -> None:
+        """Si parte dal primo campo, e i pulsanti in fondo vengono per ultimi anche con Tab."""
+        super().showEvent(e)
+        fields = [w for w in self.body.widget().findChildren(QWidget)
+                  if w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisible() and w.isEnabled()]
+        chain = [*fields, *(b for b in (self.cancel, self.ok) if b.isVisible())]
+        for a, b in zip(chain, chain[1:], strict=False):
+            QWidget.setTabOrder(a, b)
+        if fields and self.focusWidget() not in fields:
+            fields[0].setFocus(Qt.FocusReason.OtherFocusReason)
 
     def row(self, title: str, w: QWidget, tip: str = "") -> QWidget:
         lab = label(title)
@@ -129,6 +180,7 @@ def pages_field(count: int, default: str = "") -> QLineEdit:
 
 class TextDialog(FormDialog):
     """Una riga o più righe di testo."""
+    ICON = ("text-cursor-input", "edit")
 
     def __init__(self, parent, title: str, field: str, value: str = "", *, multi: bool = False,
                  ok: str = "Salva", intro: str = "", required: bool = True, password: bool = False) -> None:
@@ -157,6 +209,8 @@ class TextDialog(FormDialog):
 
 
 class ProtectDialog(FormDialog):
+    ICON = ("lock", "protect")
+
     def __init__(self, parent) -> None:
         super().__init__(parent, "Proteggi con password", "Il file sarà cifrato con AES a 256 bit al prossimo "
                          "salvataggio. Se perdi la password, nessuno può recuperare il contenuto.",
@@ -232,6 +286,8 @@ class FilePick(QWidget):
 
 
 class SignDialog(FormDialog):
+    ICON = ("signature", "sign")
+
     PLACES = (("In basso a destra", (1, 1)), ("In basso a sinistra", (0, 1)), ("In alto a destra", (1, 0)),
               ("In alto a sinistra", (0, 0)), ("Firma invisibile", None))
 
@@ -261,6 +317,7 @@ class SignDialog(FormDialog):
 
 class ConvertDialog(FormDialog):
     """Da PDF a documento modificabile: formato, pagine e, per le scansioni, la lettura del testo."""
+    ICON = ("file-type", "convert")
     KINDS = (
         ("docx", "Word (.docx)", "Stessi caratteri, colori, tabelle, colonne e margini, tutto modificabile. Si apre "
                                  "anche con LibreOffice, Google Documenti e Pages."),
@@ -322,6 +379,8 @@ class ConvertDialog(FormDialog):
 
 
 class OcrDialog(FormDialog):
+    ICON = ("scan-text", "read")
+
     def __init__(self, parent, count: int, scans: list[int], langs: str) -> None:
         super().__init__(parent, "Riconosci testo (OCR)", "Rende le scansioni ricercabili, copiabili e leggibili ad "
                          "alta voce. L'aspetto delle pagine non cambia e tutto resta sul tuo computer.", "Avvia")
@@ -393,6 +452,7 @@ class _Download(QThread):
 
 class LanguagesDialog(FormDialog):
     """Lingue di Tesseract: si scaricano una alla volta dal sito ufficiale del progetto."""
+    ICON = ("globe", "read")
 
     def __init__(self, parent) -> None:
         super().__init__(parent, "Lingue per il riconoscimento", "Italiano e inglese sono già dentro Pergamena. Le "
@@ -487,6 +547,8 @@ def _compact(pages: list[int]) -> str:
 
 
 class StampDialog(FormDialog):
+    ICON = ("hash", "pages")
+
     def __init__(self, parent, count: int, watermark: bool) -> None:
         super().__init__(parent, "Filigrana" if watermark else "Numeri, intestazione e piè di pagina",
                          "" if watermark else "Scrivi un testo qualsiasi: {n} diventa il numero della pagina, {tot} il "
@@ -517,6 +579,7 @@ class StampDialog(FormDialog):
 
 
 class LayoutDialog(FormDialog):
+    ICON = ("grid-2x2", "pages")
     HELP = {"booklet": "Stampa fronte-retro girando sul lato corto, poi piega e pinza al centro.",
             "poster2": "Le pagine vicine ripetono 10 mm: servono per incollare i fogli.",
             "halves": "Per le scansioni di libri aperti. Ogni pagina larga ne diventa due."}
@@ -552,6 +615,8 @@ class LayoutDialog(FormDialog):
 
 
 class OverlayDialog(FormDialog):
+    ICON = ("layers", "pages")
+
     def __init__(self, parent, count: int) -> None:
         super().__init__(parent, "Sovrapponi un PDF", "Per esempio una carta intestata o un modulo già stampato.",
                          "Sovrapponi")
@@ -573,6 +638,8 @@ class OverlayDialog(FormDialog):
 
 
 class CropDialog(FormDialog):
+    ICON = ("minimize-2", "pages")
+
     def __init__(self, parent, count: int, page: int) -> None:
         super().__init__(parent, "Ritaglia margini", "Millimetri da nascondere su ogni lato. Il contenuto tagliato "
                          "resta nel file: per eliminarlo davvero usa Oscura.", "Ritaglia")
@@ -596,6 +663,8 @@ class CropDialog(FormDialog):
 
 
 class CompressDialog(FormDialog):
+    ICON = ("gauge", "convert")
+
     LEVELS = (("Equilibrata: immagini a 150 dpi", 150, 75), ("Piccola: immagini a 96 dpi, per lo schermo", 96, 60),
               ("Senza perdita: solo riordino interno", 0, 0))
 
@@ -609,6 +678,8 @@ class CompressDialog(FormDialog):
 
 
 class ImagesDialog(FormDialog):
+    ICON = ("file-image", "convert")
+
     def __init__(self, parent, count: int) -> None:
         super().__init__(parent, "Esporta come immagini", "Un file per ogni pagina, nella cartella che scegli dopo.",
                          "Scegli cartella")
@@ -629,6 +700,8 @@ class ImagesDialog(FormDialog):
 
 
 class SplitDialog(FormDialog):
+    ICON = ("scissors", "pages")
+
     def __init__(self, parent, count: int) -> None:
         super().__init__(parent, "Dividi documento", f"Il documento ha {count} pagine. L'originale non cambia.",
                          "Scegli cartella")
@@ -639,6 +712,8 @@ class SplitDialog(FormDialog):
 
 
 class MergeDialog(FormDialog):
+    ICON = ("merge", "pages")
+
     def __init__(self, parent, files: list[str]) -> None:
         super().__init__(parent, "Unisci file", "PDF e immagini, nell'ordine della lista. Ogni file diventa un "
                          "segnalibro.", "Unisci", 560)
@@ -682,6 +757,8 @@ class MergeDialog(FormDialog):
 
 
 class PropertiesDialog(FormDialog):
+    ICON = ("info", "read")
+
     FIELDS = (("title", "Titolo"), ("author", "Autore"), ("subject", "Argomento"), ("keywords", "Parole chiave"))
 
     def __init__(self, parent, pdf) -> None:
@@ -701,6 +778,8 @@ class PropertiesDialog(FormDialog):
 
 
 class AccessibilityDialog(FormDialog):
+    ICON = ("accessibility", "protect")
+
     def __init__(self, parent, report: list) -> None:
         super().__init__(parent, "Controllo accessibilità", "Verifiche essenziali per chi usa uno screen reader. "
                          "Non è una certificazione PDF/UA.", "Chiudi", 520)
@@ -790,6 +869,8 @@ class SignedFileDialog(QDialog):
 
 
 class AboutDialog(FormDialog):
+    ICON = ("info", "read")
+
     def __init__(self, parent) -> None:
         super().__init__(parent, f"{APP_NAME} {__version__}", "Lettore ed editor PDF. Niente pubblicità, "
                          "niente account, i tuoi documenti restano sul computer. In rete va solo la verifica "
@@ -803,6 +884,8 @@ class AboutDialog(FormDialog):
 
 
 class ShortcutsDialog(FormDialog):
+    ICON = ("keyboard", "read")
+
     def __init__(self, parent, actions) -> None:
         super().__init__(parent, "Scorciatoie da tastiera", ok="Chiudi", width=520)
         self.cancel.hide()

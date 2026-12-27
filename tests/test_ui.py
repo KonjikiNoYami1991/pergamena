@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pymupdf
 import pytest
-from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+from PySide6.QtCore import QEvent, QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox, QToolButton
 
 from pergamena import dialogs, edit_ops, mainwindow, ocr, reflow
 from pergamena.engine import PdfDoc
@@ -36,6 +36,9 @@ def win(app, monkeypatch):
         tab.view.blocks.cancel()
         tab.pdf.modified = False
     w.close()
+    w.deleteLater()
+    settle(1)
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)     # le finestre vecchie rallenterebbero i temi
     assert not errors, errors
 
 
@@ -65,6 +68,9 @@ def test_palettes_meet_wcag():
             for bg in ("bg", "surface", "raised", "tint"):
                 assert contrast(getattr(p, fg), getattr(p, bg)) >= 4.5, (name, fg, bg)
         assert contrast(p.on_fill, p.fill) >= 4.5
+        assert contrast(p.accent, p.tint) >= 4.5 and contrast(p.text, p.tint) >= 4.5
+        for ink, back in p.hues.values():
+            assert contrast(ink, back) >= 4.5, (name, ink, back)
         for fg in ("control", "focus"):
             for bg in ("bg", "surface", "raised"):
                 assert contrast(getattr(p, fg), getattr(p, bg)) >= 3, (name, fg, bg)
@@ -77,6 +83,57 @@ def test_every_button_has_a_name(win, sample):
            if b.isVisibleTo(win) and not (b.accessibleName() or b.text())
            and "close" not in b.metaObject().className().lower()]
     assert not bad, [(type(b), b.parent()) for b in bad]
+
+
+def test_targets_are_big_enough(win, sample):
+    """WCAG 2.2, 2.5.8: almeno 24 per 24 pixel."""
+    from PySide6.QtWidgets import QAbstractButton
+    win.open_path(sample)
+    for mode, *_ in mainwindow.MODES:
+        win.set_mode(mode)
+        settle(5)
+        small = [(b.text() or b.accessibleName(), b.size()) for b in win.findChildren(QAbstractButton)
+                 if b.isVisible() and min(b.width(), b.height()) < 24
+                 and "close" not in b.metaObject().className().lower()]
+        assert not small, small
+
+
+def test_home_search_and_dialog_focus(win):
+    from pergamena.home import Tool
+    seen = []
+    win.home.command.disconnect()
+    win.home.command.connect(seen.append)
+    win.home.find.setText("scala di grìgi")
+    shown = [t for t in win.home.findChildren(Tool) if t.isVisible()]
+    assert [t.accessibleName() for t in shown] == ["Scala di grigi"]
+    QTest.keyClick(win.home.find, Qt.Key.Key_Return)
+    assert seen == ["gray"]
+    win.home.find.clear()
+    d = dialogs.ProtectDialog(win)
+    d.show()
+    assert d.focusWidget() is d.user
+    order, w = [], d.user
+    for _ in range(20):
+        order.append(w)
+        w = w.nextInFocusChain()
+        while not (w.focusPolicy() & Qt.FocusPolicy.TabFocus and w.isVisible()):
+            w = w.nextInFocusChain()
+        if w is d.user:
+            break
+    assert order[-2:] == [d.cancel, d.ok]
+    d.close()
+
+
+def test_quick_bar(win, sample):
+    tab = win.open_path(sample)
+    v = tab.view
+    settle()
+    drag(v, at(v, 0, 51, 106), at(v, 0, 300, 106))
+    assert tab.quick.isVisible()
+    names = [b.accessibleName() for b in tab.quick.findChildren(QToolButton)]
+    assert "Evidenzia testo" in names and "Copia testo" in names
+    v.clear_selection()
+    assert not tab.quick.isVisible()
 
 
 def test_modes_themes_scale(win, sample):
@@ -524,7 +581,7 @@ def test_export_jobs(win, sample, tmp_path, monkeypatch):
 
 def test_home_tools_and_missing_programs(win, sample, monkeypatch):
     from pergamena.home import Home
-    names = [n for _, items in Home.TOOLS for n, *_ in items]
+    names = [n for _, _, items in Home.TOOLS for n, *_ in items]
     assert all(n in win.acts for n in names)
     monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a: (sample, ""))
     ran = []

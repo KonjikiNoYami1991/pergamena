@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QLayout,
     QPushButton,
+    QMenu,
     QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -52,6 +54,24 @@ def icon_button(icon: str, tip: str, slot=None, role: str = "") -> QToolButton:
     if slot:
         w.clicked.connect(lambda _=False: slot())
     return w
+
+
+class IconTile(QLabel):
+    """Icona su un quadrato del colore della sua famiglia."""
+
+    def __init__(self, icon: str, hue: str, size: int = 38) -> None:
+        super().__init__()
+        self.icon, self.hue, self.side = icon, hue, size
+        self.setProperty("role", "tile")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.restyle()
+
+    def restyle(self) -> None:
+        ink, back = theme.p.hues[self.hue]
+        self.setFixedSize(theme.px(self.side), theme.px(self.side))
+        self.setPixmap(theme.pixmap(self.icon, ink, theme.px(self.side * .55)))
+        line = f"border: 1px solid {ink};" if ink == "#ffff00" else ""
+        self.setStyleSheet(f"background: {back}; {line} border-radius: {theme.px(self.side * .29)}px;")
 
 
 def separator() -> QFrame:
@@ -121,6 +141,8 @@ class FlowLayout(QLayout):
             if it.widget() and it.widget().isHidden():
                 continue
             size = it.sizeHint()
+            if size.width() > right - x0 > 0 and it.hasHeightForWidth():
+                size = QSize(right - x0, it.heightForWidth(right - x0))
             if x + size.width() > right and row:
                 flush()
                 x, y, row, line = x0, y + line + self.gap, [], 0
@@ -129,6 +151,109 @@ class FlowLayout(QLayout):
             line = max(line, size.height())
         flush()
         return y + line + m.bottom() - rect.y()
+
+
+class Cluster(QWidget):
+    """Gruppo di comandi con il suo nome sotto; il nome accompagna anche gli screen reader."""
+
+    def __init__(self, title: str, widgets: list) -> None:
+        super().__init__()
+        self.setAccessibleName(title)
+        self.row = FlowLayout(gap=2, margins=(0, 0, 0, 0))
+        box = QVBoxLayout(self)
+        box.setContentsMargins(6, 0, 6, 0)
+        box.setSpacing(1)
+        for w in widgets:
+            self.row.addWidget(w)
+        box.addLayout(self.row)
+        self.title = label(title, "caption")
+        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        box.addWidget(self.title)
+
+    def sizeHint(self) -> QSize:
+        items = [self.row.itemAt(k).sizeHint() for k in range(self.row.count())]
+        width = sum(s.width() + self.row.gap for s in items) - self.row.gap
+        width = max(width, self.title.sizeHint().width()) + 13
+        return QSize(width, self.heightForWidth(width))
+
+    def hasHeightForWidth(self) -> bool:
+        return True
+
+    def heightForWidth(self, width: int) -> int:
+        return self.row.heightForWidth(width - 12) + 1 + self.title.sizeHint().height()
+
+
+class ToolStrip(QWidget):
+    """Una sola riga di gruppi: quelli che non ci stanno passano nel menu «Altro», con gli stessi nomi."""
+
+    def __init__(self, groups: list[tuple[str, list[QWidget], list]]) -> None:
+        """`groups`: titolo, widget, azioni da mettere nel menu (vuoto se il gruppo deve restare sempre in vista)."""
+        super().__init__()
+        self.groups = [(Cluster(title, widgets), separator(), title, actions) for title, widgets, actions in groups]
+        self.more = QToolButton()
+        self.more.setText("Altro")
+        self.more.setAccessibleName("Altri comandi di questa barra")
+        self.more.setToolTip("Altri comandi che qui non trovano posto")
+        self.more.setProperty("role", "tool")
+        self.more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        self.more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        theme.set_icon(self.more, "ellipsis")
+        self.menu = QMenu(self.more)
+        self.more.setMenu(self.menu)
+        for w in (*(w for g in self.groups for w in g[:2]), self.more):
+            w.setParent(self)
+        self._shown: tuple | None = None
+
+    def strip_height(self) -> int:
+        return max(c.sizeHint().height() for c, *_ in self.groups) + 8
+
+    def sizeHint(self) -> QSize:
+        return QSize(theme.px(300), self.strip_height())
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(theme.px(120), self.strip_height())
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self.arrange()
+
+    def showEvent(self, e) -> None:
+        super().showEvent(e)
+        self.arrange()
+
+    def arrange(self) -> None:
+        gap, width = 4, self.width() - 12
+        sizes = [c.sizeHint().width() + 2 * gap + 1 for c, *_ in self.groups]
+        room = width - (self.more.sizeHint().width() + gap if sum(sizes) > width else 0)
+        # chi non ha azioni da menu (colore, spessore) prende posto per primo
+        keep = {k for k, g in enumerate(self.groups) if not g[3]}
+        room -= sum(sizes[k] for k in keep)
+        for k in range(len(self.groups)):
+            if k in keep:
+                continue
+            if sizes[k] > room:
+                break
+            keep.add(k)
+            room -= sizes[k]
+        x, height = 6, self.height()
+        for k, (cluster, line, _, _) in enumerate(self.groups):
+            cluster.setVisible(k in keep)
+            line.setVisible(k in keep and k + 1 < len(self.groups))
+            if k in keep:
+                cluster.setGeometry(x, 5, sizes[k] - 2 * gap - 1, height - 8)
+                x += sizes[k] - gap - 1
+                line.setGeometry(x, 10, 1, height - 20)
+                x += gap + 1
+        rest = [g for k, g in enumerate(self.groups) if k not in keep]
+        self.more.setVisible(bool(rest))
+        size = self.more.sizeHint()
+        self.more.setGeometry(x + 2, 5, size.width(), size.height())
+        if self._shown != tuple(keep):
+            self._shown = tuple(keep)
+            self.menu.clear()
+            for _, _, title, actions in rest:
+                sub = self.menu if len(rest) == 1 else self.menu.addMenu(title)
+                sub.addActions(actions)
 
 
 def flow(*widgets, gap: int = 6) -> QWidget:
@@ -152,7 +277,6 @@ class ColorButton(QToolButton):
 
     def __init__(self, color: str, name: str = "Colore", parent=None) -> None:
         super().__init__(parent)
-        from PySide6.QtWidgets import QMenu
         self.color, self.name = color, name
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         menu = QMenu(self)

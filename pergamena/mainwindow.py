@@ -36,36 +36,51 @@ from .dialogs import ANY_FILTER, IMAGE_FILTER, OFFICE_FILTER, OPEN_FILTER, PDF_F
 from .engine import PasswordNeeded, PdfDoc, PdfError, atomic_write, merge_files, parse_ranges
 from .home import Home
 from .paths import log_file
+from .quickbar import QuickBar
+from .speech import Speaker, guess_language, sentences
 from .tab import DocTab
 from .theme import theme
 from .view import _rgb
-from .widgets import ColorButton, FlowLayout, Toast, icon_button, label, separator
+from .widgets import ColorButton, FlowLayout, Toast, ToolStrip, button, icon_button, label
 
 log = logging.getLogger(__name__)
 
-MODES = (("read", "Leggi", "book-open"), ("annotate", "Annota", "highlighter"), ("edit", "Modifica", "pencil"),
-         ("pages", "Pagine", "layout-grid"), ("forms", "Moduli", "text-cursor-input"),
-         ("protect", "Proteggi e firma", "shield-check"), ("convert", "Converti", "scan-text"))
-DEFAULT_TOOL = {"read": "select", "annotate": "select", "edit": "edit_text", "pages": "select", "forms": "select",
-                "protect": "select", "convert": "select"}
-TOOLBARS = {
-    "read": ("t:select", "t:hand", "|", "fit_width", "fit_page", "cols1", "cols2", "cols3", "|", "reader", "speak",
-             "ruler", "colors", "|", "fullscreen", "print"),
-    "annotate": ("t:select", "|", "t:highlight", "t:underline", "t:strikeout", "t:squiggly", "|", "t:note",
-                 "t:freetext", "t:stamp", "|", "t:ink", "t:line", "t:arrow", "t:rect", "t:circle", "|", "t:eraser",
-                 "*color", "*width"),
-    "edit": ("t:edit_text", "t:text_new", "replace", "|", "t:image", "t:image_new", "t:qr_new", "image_replace",
-             "image_align", "image_export", "delete_selected"),
-    "pages": ("page_left", "page_right", "page_delete", "|", "page_rotate_l", "page_rotate_r", "page_duplicate", "|",
-              "page_blank", "page_insert", "page_extract", "split", "merge", "|", "crop", "numbers", "watermark",
-              "overlay", "layout"),
-    "forms": ("t:select", "next_field", "|", "t:field_text", "t:field_check", "t:field_combo", "delete_field", "|",
-              "flatten"),
-    "protect": ("t:select", "t:redact_text", "t:redact", "redact_apply", "|", "scrub", "protect", "unprotect",
-                "|", "sign", "verify"),
-    "convert": ("ocr", "deskew", "|", "export_word", "export_tables", "export_text", "export_images", "save_images",
-                "|", "compress", "gray", "raster", "pdfa", "|", "compare", "a11y", "properties"),
+MODES = (("read", "Leggi", "book-open"), ("annotate", "Annota", "highlighter"),
+         ("forms", "Compila e firma", "pen-tool"), ("edit", "Modifica", "pencil"), ("pages", "Pagine", "layout-grid"),
+         ("convert", "Converti ed esporta", "arrow-right-left"), ("protect", "Proteggi e verifica", "shield-check"))
+DEFAULT_TOOL = {"edit": "edit_text"}
+GROUPS = {
+    "read": (("Puntatore", ("t:select", "t:hand")),
+             ("Vista", ("fit_width", "fit_page", "cols1", "cols2", "cols3")),
+             ("Leggere meglio", ("reader", "speak", "ruler", "colors")),
+             ("Documento", ("fullscreen", "print", "properties"))),
+    "annotate": (("Sul testo", ("t:highlight", "t:underline", "t:strikeout", "t:squiggly")),
+                 ("Commenti", ("t:note", "t:freetext", "t:stamp")),
+                 ("Disegno", ("t:ink", "t:line", "t:arrow", "t:rect", "t:circle")),
+                 ("Aspetto", ("*color", "*width")),
+                 ("Correggi", ("t:select", "t:eraser"))),
+    "forms": (("Compila", ("t:select", "next_field")),
+              ("Firma", ("sign", "verify")),
+              ("Crea un modulo", ("t:field_text", "t:field_check", "t:field_combo", "delete_field")),
+              ("Concludi", ("flatten",))),
+    "edit": (("Testo", ("t:edit_text", "t:text_new", "replace")),
+             ("Immagini", ("t:image", "t:image_new", "image_replace", "image_align", "image_export")),
+             ("Altro", ("t:qr_new", "delete_selected"))),
+    "pages": (("Ordina", ("page_left", "page_right", "page_rotate_l", "page_rotate_r", "page_duplicate",
+                          "page_delete")),
+              ("Aggiungi", ("page_blank", "page_insert", "merge")),
+              ("Separa", ("page_extract", "split")),
+              ("Aspetto", ("crop", "numbers", "watermark", "overlay", "layout"))),
+    "convert": (("In documento modificabile", ("export_word", "export_tables", "export_text")),
+                ("In immagini", ("export_images", "save_images")),
+                ("Scansioni", ("ocr", "deskew")),
+                ("Altre versioni del PDF", ("compress", "gray", "raster", "pdfa")),
+                ("Verso il PDF", ("office_to_pdf", "images_to_pdf"))),
+    "protect": (("Oscura per sempre", ("t:redact_text", "t:redact", "redact_apply")),
+                ("Proteggi", ("protect", "unprotect", "scrub")),
+                ("Verifica", ("verify", "compare", "a11y", "properties"))),
 }
+TOOLBARS = {mode: tuple(n for _, names in groups for n in names) for mode, groups in GROUPS.items()}
 TOOLS = {
     # nome: (testo breve, nome completo, icona, scorciatoia, spiegazione)
     "select": ("Seleziona", "Seleziona testo e oggetti", "text-cursor", "V", "Seleziona testo, note e campi"),
@@ -93,7 +108,7 @@ TOOLS = {
     "field_text": ("Testo", "Aggiungi campo di testo", "text-cursor-input", "", "Trascina l'area del campo"),
     "field_check": ("Casella", "Aggiungi casella di spunta", "square-check", "", "Tocca il punto o trascina l'area"),
     "field_combo": ("Elenco", "Aggiungi elenco a discesa", "list", "", "Trascina l'area dell'elenco"),
-    "redact_text": ("Oscura testo", "Segna testo da oscurare", "text-cursor", "",
+    "redact_text": ("Oscura testo", "Segna testo da oscurare", "eye-off", "",
                     "Trascina sul testo. Nulla è rimosso finché non applichi"),
     "redact": ("Oscura area", "Segna area da oscurare", "square-check", "",
                "Trascina un riquadro. Nulla è rimosso finché non applichi"),
@@ -129,6 +144,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(APP_NAME)
         self.setMinimumSize(640, 480)
         self.acts: dict[str, QAction] = {}
+        self.voice = Speaker(self)
+        self.voice.failed.connect(lambda t: tell(self, "Voce non disponibile", t))
         self._actions()
         self._build()
         self._menus()
@@ -142,6 +159,7 @@ class MainWindow(QMainWindow):
         a = QAction(text, self)
         if icon:
             theme.set_icon(a, icon)
+            a.setProperty("icon_name", icon)
         a.setIconText(short or text)
         keys = [keys] if isinstance(keys, (str, QKeySequence.StandardKey)) else list(keys)
         seqs = list(dict.fromkeys(QKeySequence(k) for k in keys if k and QKeySequence(k).count()))
@@ -175,6 +193,9 @@ class MainWindow(QMainWindow):
             "Tutto il testo della pagina, oppure tutte le pagine")
         act("find", "Cerca nel documento", "search", lambda: self.panel("search"), std.Find, words="trova")
         act("replace", "Trova e sostituisci", "replace", self.open_replace, "Ctrl+H", words="cambia parola ovunque")
+        act("find_selected", "Cerca il testo scelto nel documento", "search", self.find_selected)
+        act("speak_selected", "Ascolta il testo scelto", "volume-2", self.speak_selected, words="voce")
+        act("edit_note", "Scrivi o cambia il commento…", "message-square", lambda: self._edit_annot(self._annot()))
         act("find_next", "Risultato successivo", "chevron-down", lambda: self.tab.search.step(1), "F3")
         act("find_prev", "Risultato precedente", "chevron-up", lambda: self.tab.search.step(-1), "Shift+F3")
         act("palette", "Cerca un comando", "command", self.palette_, ("Ctrl+K", "Ctrl+Shift+P"), doc=False)
@@ -223,8 +244,9 @@ class MainWindow(QMainWindow):
         act("page_right", "Sposta pagine dopo", "arrow-right", lambda: self.shift_pages(1), "Alt+Right", short="Dopo")
         act("page_delete", "Elimina pagine", "trash-2", self.delete_pages, short="Elimina")
         act("page_rotate_l", "Ruota a sinistra", "rotate-ccw", lambda: self.rotate(-90), "Ctrl+Shift+L",
-            short="Sinistra")
-        act("page_rotate_r", "Ruota a destra", "rotate-cw", lambda: self.rotate(90), "Ctrl+Shift+R", short="Destra")
+            short="Ruota a sin.")
+        act("page_rotate_r", "Ruota a destra", "rotate-cw", lambda: self.rotate(90), "Ctrl+Shift+R",
+            short="Ruota a des.")
         act("page_duplicate", "Duplica pagine", "copy", lambda: self.pdf.duplicate_pages(self.chosen()),
             short="Duplica")
         act("page_blank", "Inserisci pagina vuota", "file-plus", self.insert_blank, short="Vuota")
@@ -232,7 +254,8 @@ class MainWindow(QMainWindow):
         act("page_extract", "Estrai pagine in un nuovo documento", "file-output", self.extract, short="Estrai")
         act("split", "Dividi documento…", "scissors", self.split, short="Dividi")
         act("merge", "Unisci file…", "merge", self.merge, short="Unisci", doc=False, words="combina")
-        act("images_to_pdf", "Crea PDF da immagini…", "file-image", self.images_to_pdf, doc=False, words="foto")
+        act("images_to_pdf", "Crea PDF da immagini…", "images", self.images_to_pdf, doc=False, short="Da foto",
+            words="foto")
         act("crop", "Ritaglia margini…", "minimize-2", self.crop, short="Ritaglia")
         act("numbers", "Numeri, intestazione e piè di pagina…", "hash", lambda: self.stamp_pages(False), short="Numeri",
             words="testata")
@@ -261,7 +284,8 @@ class MainWindow(QMainWindow):
         # conversione
         act("ocr", "Riconosci testo (OCR)…", "scan-text", self.run_ocr, short="OCR", words="scansione tesseract lingue")
         act("deskew", "Raddrizza scansioni", "scan-line", self.deskew, short="Raddrizza", words="storto inclinato")
-        act("office_to_pdf", "Da Word, Excel o PowerPoint a PDF…", "file-type", self.office_to_pdf, doc=False,
+        act("office_to_pdf", "Da Word, Excel o PowerPoint a PDF…", "arrow-right-left", self.office_to_pdf, doc=False,
+            short="Da Word o Excel",
             words="docx xlsx pptx odt libreoffice")
         act("export_word", "Converti in Word o altro documento…", "file-type", self.export_document, short="In Word",
             words="docx html md converti")
@@ -269,7 +293,7 @@ class MainWindow(QMainWindow):
             words="xlsx foglio di calcolo")
         act("save_images", "Estrai tutte le immagini…", "images", self.save_images, short="Estrai foto")
         act("gray", "Converti in scala di grigi", "blend", self.gray, short="Grigi", words="bianco e nero toner")
-        act("raster", "Trasforma le pagine in immagini…", "camera", self.raster, short="Blocca",
+        act("raster", "Trasforma le pagine in immagini…", "camera", self.raster, short="Solo immagini",
             tip="Copia fatta di sole immagini: il testo non si può copiare né modificare", words="rasterizza")
         act("pdfa", "Converti in PDF/A per l'archivio…", "archive", self.pdfa, short="PDF/A", words="conservazione")
         act("compare", "Confronta con una versione precedente…", "git-compare", self.compare, short="Confronta",
@@ -322,7 +346,9 @@ class MainWindow(QMainWindow):
         self.tabs.tabMoved.connect(self._tab_moved)
         top.addWidget(self.tabs, 1)
         top.addWidget(self._tool_button("open", text=False))
-        top.addWidget(self._tool_button("palette", text=False))
+        self.ask_button = button("Cerca un comando", "pill", "search", self.acts["palette"].trigger,
+                                 self.acts["palette"].toolTip())
+        top.addWidget(self.ask_button)
         self.theme_button = icon_button("sun", "Tema")
         self.theme_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         top.addWidget(self.theme_button)
@@ -335,6 +361,7 @@ class MainWindow(QMainWindow):
         box = QWidget()
         flow = FlowLayout(box, margins=(0, 0, 0, 0))
         self.mode_buttons = {}
+        self.mode_box = box
         for name, text, icon in MODES:
             b = QToolButton()
             b.setText(f" {text}")        # lo spazio stacca il testo dall'icona
@@ -348,35 +375,19 @@ class MainWindow(QMainWindow):
             self.mode_buttons[name] = b
             flow.addWidget(b)
         modes.addWidget(box, 1)
-        for name in ("undo", "redo", "find", "save"):
+        for name in ("undo", "redo", "find"):
             modes.addWidget(self._tool_button(name, text=False))
+        self.save_button = button("Salva", icon="save", slot=self.acts["save"].trigger, tip=self.acts["save"].toolTip())
+        modes.addWidget(self.save_button)
         outer.addWidget(self.modebar)
 
         self.toolstack = QStackedWidget()
         self.toolstack.setObjectName("toolbar")
         self.toolbars = {}
         self.color_buttons = []
-        for mode, names in TOOLBARS.items():
-            bar = QWidget()
-            flow = FlowLayout(bar, gap=2)
-            for name in names:
-                if name == "|":
-                    flow.addWidget(separator())
-                elif name == "*color":
-                    self.color_button = ColorButton(self.settings.get("annot_color"), "Colore")
-                    self.color_button.picked.connect(self._color)
-                    flow.addWidget(self.color_button)
-                elif name == "*width":
-                    self.width_box = QSpinBox()
-                    self.width_box.setRange(1, 24)
-                    self.width_box.setValue(2)
-                    self.width_box.setSuffix(" pt")
-                    self.width_box.setAccessibleName("Spessore")
-                    self.width_box.setToolTip("Spessore di penna, linee e forme")
-                    self.width_box.valueChanged.connect(self._apply_tool)
-                    flow.addWidget(self.width_box)
-                else:
-                    flow.addWidget(self._tool_button(name))
+        for mode, groups in GROUPS.items():
+            bar = ToolStrip([(title, [self._bar_item(n) for n in names],
+                              [self.acts[n] for n in names if n in self.acts]) for title, names in groups])
             self.toolbars[mode] = bar
             self.toolstack.addWidget(bar)
         outer.addWidget(self.toolstack)
@@ -386,6 +397,7 @@ class MainWindow(QMainWindow):
         self.home.openPath.connect(self.open_path)
         self.home.command.connect(self._from_home)
         self.stack.addWidget(self.home)
+        self.home.find.setFocus()
         outer.addWidget(self.stack, 1)
 
         self.status = QFrame(objectName="statusbar")
@@ -431,6 +443,22 @@ class MainWindow(QMainWindow):
         outer.addWidget(self.status)
         self.toast = Toast(root)
 
+    def _bar_item(self, name: str) -> QWidget:
+        if name == "*color":
+            self.color_button = ColorButton(self.settings.get("annot_color"), "Colore")
+            self.color_button.picked.connect(self._color)
+            return self.color_button
+        if name == "*width":
+            self.width_box = QSpinBox()
+            self.width_box.setRange(1, 24)
+            self.width_box.setValue(2)
+            self.width_box.setSuffix(" pt")
+            self.width_box.setAccessibleName("Spessore")
+            self.width_box.setToolTip("Spessore di penna, linee e forme")
+            self.width_box.valueChanged.connect(self._apply_tool)
+            return self.width_box
+        return self._tool_button(name)
+
     def _tool_button(self, name: str, text: bool = True) -> QToolButton:
         a = self.acts[name]
         b = QToolButton()
@@ -450,15 +478,17 @@ class MainWindow(QMainWindow):
                 target.addSeparator() if n == "|" else target.addAction(self.acts[n])
 
         add(("open", "save", "save_as", "print", "|"))
-        for title, names in (("Modifica", ("undo", "redo", "|", "copy", "select_all", "find", "replace")),
-                             ("Vista", ("fit_width", "fit_page", "zoom_100", "zoom_in", "zoom_out", "|", "side",
-                                        "reader", "ruler", "colors", "fullscreen")),
-                             ("Pagine", [n for n in TOOLBARS["pages"]] + ["images_to_pdf", "office_to_pdf",
-                                                                                   "bookmark"]),
-                             ("Proteggi e firma", ("redact_apply", "scrub", "|", "protect", "unprotect", "|", "sign",
-                                                   "verify")),
-                             ("Converti e controlla", TOOLBARS["convert"][:-1])):
+        hidden = {"*color", "*width"}
+        for title, names in (("Documento aperto", ("undo", "redo", "|", "copy", "select_all", "find", "replace", "|",
+                                                   "bookmark", "side")),
+                             ("Vista", ("fit_width", "fit_page", "zoom_100", "zoom_in", "zoom_out", "|", "cols1",
+                                        "cols2", "cols3", "|", "reader", "speak", "ruler", "colors", "fullscreen"))):
             add(names, menu.addMenu(title))
+        for mode, title, icon in MODES[1:]:         # stessi nomi e stesso ordine delle barre
+            sub = menu.addMenu(title)
+            theme.set_icon(sub, icon)
+            for k, (_, names) in enumerate(GROUPS[mode]):
+                add((*(["|"] if k else []), *(n for n in names if n not in hidden)), sub)
         add(("properties", "|", "settings", "shortcuts", "about", "|", "close_tab", "quit"))
         self.menu_button.setMenu(menu)
         if paths.MACOS:
@@ -535,6 +565,7 @@ class MainWindow(QMainWindow):
         self.acts["undo"].setText(f"Annulla {pdf.undo_label().lower()}" if pdf.undo_label() else "Annulla")
         self.acts["redo"].setText(f"Ripeti {pdf.redo_label().lower()}" if pdf.redo_label() else "Ripeti")
         self.acts["save"].setEnabled(pdf.modified)
+        self.save_button.setEnabled(pdf.modified)
         self.acts["reader"].setChecked(tab.reader.isVisible())
         self.acts[f"cols{tab.view.columns}"].setChecked(True)
         k = self.tabs.currentIndex()
@@ -549,7 +580,7 @@ class MainWindow(QMainWindow):
         self._zoom(tab.view.zoom)
         for name, b in self.mode_buttons.items():
             b.setChecked(name == self.mode)
-            theme.set_icon(b, next(i for m, _, i in MODES if m == name), "on_fill" if name == self.mode else "")
+            theme.set_icon(b, next(i for m, _, i in MODES if m == name), "on_fill" if name == self.mode else "muted")
 
     def set_mode(self, mode: str) -> None:
         self.mode = mode
@@ -559,7 +590,7 @@ class MainWindow(QMainWindow):
         self.toolstack.setCurrentWidget(bar)
         self._fit_toolbar()
         self.tab.show_grid(mode == "pages")
-        self.use_tool(DEFAULT_TOOL[mode])
+        self.use_tool(DEFAULT_TOOL.get(mode, "select"))
         self._sync()
         if mode == "forms":
             if self.pdf.is_xfa():
@@ -567,10 +598,21 @@ class MainWindow(QMainWindow):
             elif not any(self.pdf.widgets(i) for i in range(min(self.pdf.count, 40))):
                 self.message.setText("Nessun campo compilabile: puoi aggiungerne, oppure scrivere con Annota, Testo.")
 
+    def _fit_modes(self) -> None:
+        """Se i nomi non stanno su una riga resta scritto quello attivo; gli altri tengono icona e suggerimento."""
+        def show(full: bool) -> int:
+            for name, b in self.mode_buttons.items():
+                b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if full or name == self.mode
+                                     else Qt.ToolButtonStyle.ToolButtonIconOnly)
+            return sum(b.sizeHint().width() + 4 for b in self.mode_buttons.values())
+        if show(True) > self.width() - self.save_button.sizeHint().width() - theme.px(150):
+            show(False)
+
     def _fit_toolbar(self) -> None:
+        self._fit_modes()
         bar = self.toolstack.currentWidget()
         if bar:
-            self.toolstack.setFixedHeight(bar.layout().heightForWidth(self.width()))
+            self.toolstack.setFixedHeight(bar.strip_height())
 
     def resizeEvent(self, e) -> None:
         super().resizeEvent(e)
@@ -649,6 +691,7 @@ class MainWindow(QMainWindow):
         view.linkActivated.connect(self._link)
         view.message.connect(self.say)
         view.toolFinished.connect(lambda: self.use_tool("select"))
+        tab.quick = QuickBar(view, self)
         view.blocks.done.connect(lambda r: self._safe(lambda: self._write_block(r)))
         view.regionDrawn.connect(lambda *a: self._safe(lambda: self._region(*a)))
         view.pointPicked.connect(lambda *a: self._safe(lambda: self._point(*a)))
@@ -1094,6 +1137,39 @@ class MainWindow(QMainWindow):
                 if not choices:
                     return
             self.pdf.add_field(i, kind, rect, name.strip(), choices)
+
+    def _annot(self):
+        sel = self.view.selected
+        if sel is None or not hasattr(sel, "kind"):
+            raise PdfError("Scegli prima un commento o un disegno sulla pagina.")
+        return sel
+
+    def _chosen_text(self) -> str:
+        text = " ".join(self.view.selected_text().split())
+        if not text:
+            raise PdfError("Scegli prima del testo sulla pagina.")
+        return text
+
+    def find_selected(self) -> None:
+        text = self._chosen_text()
+        self.panel("search")
+        self.tab.search.field.setText(text[:120])
+        self.tab.search.start()
+
+    def speak_selected(self) -> None:
+        """Legge solo ciò che è scelto; premuto di nuovo si ferma."""
+        if self.voice.state == "playing":
+            self.voice.stop()
+            return
+        text = self._chosen_text()
+        self.voice.lang, self.voice.rate = guess_language(text), self.settings.get("speech_rate")
+        self.voice.start(sentences(text) or [text])
+
+    def recolor_selected(self, value: str) -> None:
+        sel = self._annot()
+        self._safe(lambda: self.pdf.set_annot_color(sel.page, sel.xref, _rgb(value)))
+        self.view.selected = next((a for a in self.pdf.annots(sel.page) if a.xref == sel.xref), None)
+        self.view.selectionSettled.emit()
 
     def open_replace(self) -> None:
         self.panel("search")

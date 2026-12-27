@@ -85,9 +85,10 @@ Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto
 
 ### Android (telefoni e tablet, da Android 8)
 
-Prima versione, nella cartella [android/](android/README.md): lettura, annotazioni, moduli, organizzazione delle pagine,
-oscuramento, password, lettura ad alta voce e verifica delle firme, senza alcun permesso. Provata solo con Android
-simulato, non ancora su un dispositivo vero. Non fa parte delle release.
+Nella cartella [android/](android/README.md): lettura, annotazioni, modifica di testo e immagini col dito, compilazione
+e firma, scansione con la fotocamera, OCR con Tesseract (italiano e inglese, processori ARM a 64 bit), strumenti per le
+pagine, verifica e firma digitale. L'unico permesso è la rete, usata solo per controllare la revoca delle firme quando
+lo si chiede. Provata solo con Android simulato, mai su un dispositivo vero.
 
 ### Programmi facoltativi
 

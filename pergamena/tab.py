@@ -20,7 +20,7 @@ from .theme import theme
 from .view import PageView
 from .widgets import button, icon_button, label
 
-PANELS = (("thumbs", "file", "Miniature"), ("toc", "bookmark", "Segnalibri"), ("search", "search", "Cerca"),
+PANELS = (("thumbs", "file", "Pagine"), ("toc", "bookmark", "Segnalibri"), ("search", "search", "Cerca"),
           ("comments", "message-square", "Commenti"), ("signatures", "signature", "Firme"),
           ("attachments", "paperclip", "Allegati"))
 
@@ -53,12 +53,14 @@ class DocTab(QWidget):
         outer.addLayout(body, 1)
         self.rail = QFrame(objectName="rail")
         rail = QVBoxLayout(self.rail)
-        rail.setContentsMargins(6, 8, 6, 8)
+        rail.setContentsMargins(4, 8, 4, 8)
         self.group = QButtonGroup(self)
         self.group.setExclusive(False)
         self.rail_buttons = {}
         for key, icon, name in PANELS:
             b = icon_button(icon, name, lambda k=key: self.toggle_panel(k), "rail")
+            b.setText(name)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             b.setCheckable(True)
             self.rail_buttons[key] = b
             rail.addWidget(b)
@@ -115,10 +117,25 @@ class DocTab(QWidget):
         self.reader.pageRequested.connect(self.view.go_to)
         QTimer.singleShot(0, lambda: self.thumbs.select_pages([self.view.page]))
 
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._fit_rail()
+
+    def _fit_rail(self) -> None:
+        """In una finestra bassa restano le icone, senza schiacciarle."""
+        style = Qt.ToolButtonStyle
+        for kind in (style.ToolButtonTextUnderIcon, style.ToolButtonIconOnly):
+            for b in self.rail_buttons.values():
+                b.setToolButtonStyle(kind)
+            if sum(b.sizeHint().height() + 6 for b in self.rail_buttons.values()) + 16 < self.height():
+                break
+
     def set_widths(self) -> None:
+        self._fit_rail()
         self.sidebar.setMinimumWidth(theme.px(214))
         self.center.setMinimumWidth(theme.px(240))
         self.reader.setMinimumWidth(theme.px(280))
+        self.splitter.setSizes([theme.px(226), theme.px(900), theme.px(360)])
 
     # ------------------------------------------------------------ pannelli
     def toggle_panel(self, key: str) -> None:
