@@ -801,12 +801,14 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         }
 
         fun open(file: File, password: String? = null): Engine {
-            val doc = Document.openDocument(file.path)      // il tipo si riconosce dal contenuto e dall'estensione
+            // I documenti d'ufficio diventano prima una pagina XHTML: MuPDF li impagina come un libro.
+            val office = Office.kind(file)
+            val doc = Document.openDocument((office?.let { Office.convert(file, it) } ?: file).path)      // il tipo si riconosce dal contenuto e dall'estensione
             try {
                 if (doc.needsPassword() && (password == null || !doc.authenticatePassword(password))) {
                     throw PasswordNeeded(password != null)
                 }
-                if (doc.isReflowable) doc.layout(420f, 595f, 11f)
+                if (doc.isReflowable) if (office?.sheet == true) doc.layout(842f, 595f, 10f) else doc.layout(420f, 595f, 11f)
                 check(doc.countPages() > 0) { "Il documento non ha pagine" }
                 return Engine(doc, file)
             } catch (e: Throwable) {

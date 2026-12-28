@@ -488,7 +488,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     override fun <T> change(block: (Engine) -> T, done: (T) -> Unit) = edit(true, block, done)
 
     internal fun <T> edit(structure: Boolean, block: (Engine) -> T, done: (T) -> Unit = {}) {
-        if (!state.editable) return ui.toast("Questo tipo di documento si può solo leggere")
+        if (!state.editable) return ui.toast("Questo documento si può solo leggere. Per modificarlo apri Strumenti e scegli «Salva come PDF».")
         if (state.signatures > 0 && !warned) {
             return ui.confirm("Il documento è firmato", "Le modifiche si aggiungono in fondo e la firma resta, ma chi la verifica vedrà che il documento " +
                 "è cambiato dopo. Se ti serve intatto, salva con un altro nome.", "Modifica lo stesso") {
@@ -963,7 +963,7 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
     private val Tool.markup get() = this == Tool.HIGHLIGHT || this == Tool.UNDERLINE || this == Tool.STRIKE
 
     private fun work(j: Job) {
-        if (j != Job.READ && !state.editable) return ui.toast("Questo tipo di documento si può solo leggere")
+        if (j != Job.READ && !state.editable) return ui.toast("Questo documento si può solo leggere. Per modificarlo apri Strumenti e scegli «Salva come PDF».")
         closeDock(true)
         finishMode()
         job = j

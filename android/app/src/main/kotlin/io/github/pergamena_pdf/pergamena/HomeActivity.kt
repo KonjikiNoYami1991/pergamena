@@ -146,7 +146,7 @@ class HomeActivity : Activity() {
         addView(ui.icon(R.drawable.ic_folder_open, ui.p.onFill, 32))
         addView(ui.vbox().apply {
             addView(ui.text("Apri un documento", 18f, ui.p.onFill, 700))
-            addView(ui.text("PDF, .p7m firmati, EPUB, XPS e CBZ", 14f, ui.p.onFill))
+            addView(ui.text("PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB", 14f, ui.p.onFill))
         }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(16) })
         isFocusable = true
         ui.role(this, Button::class.java.name)
@@ -193,6 +193,7 @@ class HomeActivity : Activity() {
                 i(R.drawable.ic_file_type, "PDF in Word", "Un documento .docx da modificare", "converti docx", "Documento Word"),
                 i(R.drawable.ic_file_image, "PDF in immagini", "Una immagine PNG per pagina", "foto", "Pagine come immagini"),
                 Item(R.drawable.ic_images, "Da immagini a PDF", "Foto e scansioni in un documento", "galleria jpg png") { scan(true) },
+                i(R.drawable.ic_file_output, "Da Word, Excel o LibreOffice a PDF", "Anche PowerPoint, RTF e CSV", "docx xlsx pptx odt ods odp converti", "Salva come PDF"),
                 i(R.drawable.ic_gauge, "Riduci il peso", "Per inviarlo per email o PEC", "comprimi leggero", "Copia più leggera"))),
             Family("Proteggi e verifica", listOf(
                 i(R.drawable.ic_shield_check, "Verifica le firme", "Chi ha firmato, e se il file è cambiato dopo", "controlla p7m", "signatures"),
@@ -396,6 +397,6 @@ class HomeActivity : Activity() {
 
     private companion object {
         /** Gli strumenti che servono anche con i documenti che non sono PDF. */
-        val ANY = setOf(null, "read", "signatures", "Documento Word", "Pagine come immagini")
+        val ANY = setOf(null, "read", "signatures", "Documento Word", "Pagine come immagini", "Salva come PDF")
     }
 }

@@ -655,6 +655,38 @@ class ScreensTest {
         d.pause().stop().destroy()
     }
 
+    @Test fun documentiDUfficio() {
+        val f = File(app.cacheDir, "verbale.docx")
+        javaClass.getResourceAsStream("/office/verbale.docx")!!.use { i -> f.outputStream().use { i.copyTo(it) } }
+        val c = reader(f)
+        val a = c.get()
+        assertTrue(a.state.sizes.isNotEmpty() && !a.state.editable)
+        shot(a, "ufficio-telefono")
+        accessible(a)
+        tap(a, "Tutti gli strumenti")
+        tap(a, "Salva come PDF")
+        assertNotNull(shadowOf(a).nextStartedActivityForResult)
+        c.pause().stop().destroy()
+    }
+
+    @Test fun altreLingue() {
+        val c = reader()
+        val a = c.get()
+        a.ocrLanguages { }
+        settle()
+        shot(a, "lingue")
+        accessible(a)
+        assertTrue(views(root(a)).any { (it as? TextView)?.text?.toString() == "Francese" })
+        ShadowDialog.getLatestDialog().dismiss()
+        tap(a, "Tutti gli strumenti")
+        tap(a, "Documento Word")
+        shot(a, "word")
+        accessible(a)
+        tap(a, "Uguale alla pagina")
+        ShadowDialog.getLatestDialog().dismiss()
+        c.pause().stop().destroy()
+    }
+
     private fun signatures(name: String) {
         val f = File(app.cacheDir, "firmato.pdf")
         javaClass.getResourceAsStream("/firme/")

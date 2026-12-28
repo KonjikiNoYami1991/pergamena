@@ -74,7 +74,7 @@ internal fun ReaderActivity.commands(): List<Command> {
     c("Converti ed esporta", "Documento Word", R.drawable.ic_file_text, words = "docx") { word() }
     c("Converti ed esporta", "Solo testo", R.drawable.ic_file_type, words = "txt") { export("$stem.txt", "text/plain") { x, f -> f.writeText(x.plainText()) } }
     c("Converti ed esporta", "Pagine come immagini", R.drawable.ic_images, words = "png foto") { pictures() }
-    c("Converti ed esporta", "Salva come PDF", R.drawable.ic_file_output, !e, "converti epub") { export("$stem.pdf", Engine.PDF) { x, f -> x.convert(f, "pdf") } }
+    c("Converti ed esporta", "Salva come PDF", R.drawable.ic_file_output, !e, "converti epub word excel writer") { export("$stem.pdf", Engine.PDF) { x, f -> x.convert(f, "pdf") } }
     c("Converti ed esporta", "Copia più leggera", R.drawable.ic_minimize_2, e, "comprimi riduci") { lighter() }
 
     c("Proteggi e verifica", "Verifica le firme", R.drawable.ic_shield_check, words = "digitale") { panel(SidePanel.Tab.SIGNATURES) }
@@ -299,9 +299,18 @@ private fun ReaderActivity.many(title: String, tree: Uri, count: Int, make: (Eng
 
 // ---- conversioni
 
-private fun ReaderActivity.word() = ui.confirm("Esporta in Word",
-    "Passano il testo, l'impostazione dei paragrafi e le immagini. Tabelle e impaginazioni complesse possono spostarsi: per la conversione più fedele usa Pergamena sul computer.", "Esporta") {
-    export("$stem.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document") { e, f -> e.convert(f, "docx") }
+private fun ReaderActivity.word() {
+    var easy = true
+    val note = ui.note("")
+    fun tell() {
+        note.text = if (easy) "Paragrafi interi con il loro carattere e colore, titoli, tabelle vere e immagini, in ordine di lettura. È il documento più comodo da correggere."
+        else "Ogni riga resta dov'era nella pagina, dentro riquadri di testo. Somiglia di più all'originale ma si corregge peggio, e le tabelle non sono tabelle."
+    }
+    tell()
+    dialog("Esporta in Word", "Esporta", listOf(ui.chips(listOf("Da modificare", "Uguale alla pagina"), 0, "Tipo di documento") { easy = it == 0; tell() }, note)) {
+        export("$stem.docx", Files.mime("a.docx")) { e, f -> if (easy) e.word(f) else e.convert(f, "docx") }
+        true
+    }
 }
 
 private fun ReaderActivity.pictures() {
@@ -365,14 +374,56 @@ internal fun ReaderActivity.readScans(auto: Boolean = false) {
     val which = Which(this)
     var language = 0
     var skip = true
-    dialog("Riconosci il testo", "Comincia", listOf(
-        ui.note("Legge le parole nelle pagine scansionate, così si cercano, si copiano e si ascoltano. Lavora sul dispositivo, senza internet. Qualche secondo per pagina."),
-        ui.chips(Tesseract.LANGUAGES.map { it.second }, 0, "Lingua") { language = it },
-        which.view, ui.check("Salta le pagine che hanno già il testo", true) { skip = it })) {
-        val l = which.get()
-        if (l != null) recognize(l, Tesseract.LANGUAGES[language].first, skip)
-        l != null
+    val languages = Tesseract.LANGUAGES + Tesseract.installed(this).map { it.code to it.label }
+    lateinit var d: Dialog
+    d = ui.sheet("Riconosci il testo", ui.vbox().apply {
+        addView(ui.note("Legge le parole nelle pagine scansionate, così si cercano, si copiano e si ascoltano. Lavora sul dispositivo, senza internet. Qualche secondo per pagina."))
+        addView(ui.chips(languages.map { it.second }, 0, "Lingua") { language = it })
+        addView(ui.button("Altre lingue", icon = R.drawable.ic_download) { d.dismiss(); ocrLanguages { readScans() } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = ui.dp(8) })
+        addView(which.view)
+        addView(ui.check("Salta le pagine che hanno già il testo", true) { skip = it })
+    }, listOf(ui.button("Annulla") { d.dismiss() }, ui.button("Comincia", true) {
+        which.get()?.let {
+            d.dismiss()
+            recognize(it, languages[language].first, skip)
+        }
+    }))
+}
+
+private fun megabytes(n: Int) = "%.1f MB".format(java.util.Locale.ITALY, n / 1048576f)
+
+/** Elenco delle lingue da aggiungere: ognuna si scarica una volta, a richiesta, e si può togliere. */
+internal fun ReaderActivity.ocrLanguages(done: () -> Unit) {
+    lateinit var d: Dialog
+    val box = ui.vbox()
+    fun fill() {
+        box.removeAllViews()
+        box.addView(ui.note("Italiano e inglese sono già nell'app. Le altre lingue si scaricano dal deposito pubblico di Tesseract su GitHub: arriva solo il file della lingua, le tue pagine restano sul dispositivo."))
+        val have = Tesseract.installed(this)
+        for (l in Tesseract.EXTRA) {
+            val here = l in have
+            box.addView(ui.row(if (here) R.drawable.ic_check else R.drawable.ic_download, l.label, if (here) "Già scaricata: tocca per toglierla" else "Scarica, ${megabytes(l.size)}", if (here) ui.p.ok else ui.p.accent) {
+                if (here) {
+                    Tesseract.remove(this, l)
+                    fill()
+                } else {
+                    var stop = false
+                    val wait = ui.progress("Scarico ${l.label}") { stop = true }
+                    Thread {
+                        val r = runCatching { Tesseract.download(this, l, { stop }) { p -> runOnUiThread { wait.at(p, 100, "$p per cento") } } }
+                        runOnUiThread {
+                            wait.close()
+                            r.onFailure { if (!stop) ui.message("Lingua non scaricata", if (it is java.net.UnknownHostException || it is java.net.SocketTimeoutException) "Non riesco a raggiungere internet." else it.readable()) }
+                            if (d.isShowing) fill()
+                        }
+                    }.start()
+                }
+            })
+        }
     }
+    fill()
+    d = ui.sheet("Altre lingue", box, listOf(ui.button("Fatto", true) { d.dismiss() }))
+    d.setOnDismissListener { done() }
 }
 
 private fun ReaderActivity.recognize(pages: List<Int>, languages: String, skip: Boolean) {

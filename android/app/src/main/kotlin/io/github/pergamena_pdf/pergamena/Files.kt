@@ -19,7 +19,7 @@ object Files {
     val DOCUMENTS = arrayOf(
         "application/pdf", "application/epub+zip", "application/oxps", "application/vnd.ms-xpsdocument", "application/x-cbz",
         "application/vnd.comicbook+zip", "application/pkcs7-mime", "application/x-pkcs7-mime",
-    )
+    ) + Office.MIMES
 
     fun workDir(ctx: Context) = File(ctx.filesDir, "aperti")
     fun scanDir(ctx: Context) = File(ctx.filesDir, "scansioni")
@@ -84,6 +84,13 @@ object Files {
         "xml" -> "text/xml"
         "p7m" -> "application/pkcs7-mime"
         "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        "odt" -> "application/vnd.oasis.opendocument.text"
+        "ods" -> "application/vnd.oasis.opendocument.spreadsheet"
+        "odp" -> "application/vnd.oasis.opendocument.presentation"
+        "rtf" -> "application/rtf"
+        "csv" -> "text/csv"
         else -> "application/octet-stream"
     }
 }

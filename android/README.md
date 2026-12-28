@@ -6,12 +6,13 @@ raccolta di dati. L'unico permesso è la rete, usata solo per controllare se un 
 ![Schermata iniziale, lettore, editor del testo, firma, scansione e strumenti su un telefono](docs/telefono.png)
 ![Schermata iniziale, editor e annotazioni su un tablet, chiaro e scuro](docs/tablet.png)
 
-Versione 0.2.1. È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi
+Versione 0.3.0. È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi
 [Che cosa è stato provato](#che-cosa-è-stato-provato).
 
 ## Che cosa fa
 
-- **Leggi**: PDF, documenti firmati `.p7m`, EPUB, XPS e CBZ; una o due pagine, margini bianchi nascosti, indice e segnalibri da aggiungere e
+- **Leggi**: PDF, documenti firmati `.p7m`, EPUB, XPS e CBZ; i documenti di **Microsoft Office e di LibreOffice** (Word, Excel, PowerPoint, Writer,
+  Calc, Impress, più RTF e CSV) con testo, titoli, elenchi, tabelle e immagini, da leggere e da salvare come PDF; una o due pagine, margini bianchi nascosti, indice e segnalibri da aggiungere e
   rinominare, ricerca, colori delle pagine. **Lettura facile** in colonna con Atkinson Hyperlegible, letta ad alta voce.
 - **Annota**: evidenziare, sottolineare, barrare, penna, gomma, testo, note, forme e frecce, da spostare e ridimensionare.
 - **Modifica**: si tocca un paragrafo e lo si riscrive, con l'anteprima direttamente nella pagina; corpo, grassetto, colore, posizione. Le parole
@@ -19,9 +20,10 @@ Versione 0.2.1. È stata provata con un Android simulato, **mai su un dispositiv
   tolgono e aggiungono. Una sessione di scrittura si annulla con un tocco solo.
 - **Compila e firma**: campi del modulo, firma disegnata col dito, testo, spunte, crocette, data, timbri, immagini.
 - **Scansiona**: foto con l'app fotocamera del dispositivo, bordi del foglio trovati da soli e correggibili, carta ripulita, più fogli in un PDF.
-- **Riconosci il testo** con Tesseract 5.5, italiano e inglese, senza internet. Solo su processori ARM a 64 bit.
+- **Riconosci il testo** con Tesseract 5.5, italiano e inglese, senza internet. Altre dodici lingue si scaricano a richiesta, una volta, e il file
+  viene accettato solo se ha l'impronta attesa. Solo su processori ARM a 64 bit.
 - **Pagine**: riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri, 2 o 4 pagine per foglio, opuscolo.
-- **Converti ed esporta**: Word, testo, immagini, copia più leggera, libri in PDF; confronto fra due versioni; unione di PDF e immagini.
+- **Converti ed esporta**: Word da correggere, con paragrafi interi, titoli, elenchi, **tabelle vere** e immagini, oppure uguale alla pagina; testo, immagini, copia più leggera, libri in PDF; confronto fra due versioni; unione di PDF e immagini.
 - **Proteggi e verifica**: oscuramento vero, password AES-256, verifica delle firme con le regole di P7MReader, firma digitale con certificato `.p12`
   (PAdES nel PDF o CAdES in `.p7m`).
 - **Accessibilità**: ogni paragrafo, campo e collegamento è un elemento per TalkBack; tutto ciò che si trascina si fa anche con pulsanti; comandi di
@@ -32,11 +34,13 @@ Sui telefoni i lavori stanno in basso, sugli schermi larghi almeno 720 dp in una
 
 ## Che cosa manca, e perché
 
-- **Aprire Word, Excel e PowerPoint**: la parte di MuPDF disponibile per Android non li legge. Li apre la versione per computer.
-- **Word fedele**: qui passano testo, paragrafi e immagini, non le tabelle e le impaginazioni complesse. La conversione curata è sul computer.
-- **Smart card, chiavette e firma a distanza**: ogni fornitore ha il suo programma chiuso, e molti non esistono per Android.
-- **PDF/A, Excel, creazione di campi dei moduli, carta intestata, QR**: su uno schermo da toccare servono poco o non verrebbero bene.
-- **Riconoscimento del testo su processori diversi da ARM a 64 bit** e in altre lingue.
+- **Office e LibreOffice si leggono, non si modificano**: l'impaginazione è quella di un libro, non quella del programma d'origine. Grafici, formule,
+  forme disegnate e i vecchi `.doc`, `.xls` e `.ppt` non passano. Per modificarli si salva come PDF.
+- **Le tabelle in Word** si riconoscono dall'allineamento del testo, non dalle linee: celle unite e tabelle senza colonne nette possono sfuggire.
+- **Smart card, chiavette e firma a distanza**: in valutazione. Android non ha i driver delle tessere che ha un computer.
+- **PDF/A, Excel, creazione di campi dei moduli, carta intestata, QR**: lasciati fuori di proposito. Pergamena non vuole essere una cassetta di
+  tutti gli attrezzi: questi stanno meglio nella versione per computer o in programmi nati per quello.
+- **Riconoscimento del testo su processori diversi da ARM a 64 bit**.
 - Il testo ruotato e quello dentro le foto non si riscrivono. L'interfaccia è solo in italiano.
 
 La verifica firme non è lo stesso programma del computer: il motore di P7MReader è in Python e qui è stato riscritto in Kotlin.
@@ -58,8 +62,10 @@ Le prove che aprono PDF hanno bisogno di MuPDF compilato per il computer (`libmu
 
 | | |
 |---|---|
-| Motore PDF, editor, firme, revoca, scansione, schermate | 63 prove, con Robolectric (Android 16 simulato) e MuPDF per computer; ripetute con AddressSanitizer |
+| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 81 prove, con Robolectric (Android 16 simulato) e MuPDF per computer; ripetute con AddressSanitizer |
 | Firme create | confermate valide anche da Poppler (`pdfsig`) e OpenSSL |
+| Documenti d'ufficio | file scritti da LibreOffice, python-docx, openpyxl e python-pptx; i caratteri per Android non sono quelli delle prove |
+| Word esportato | riletto con python-docx e riaperto con LibreOffice |
 | Riconoscimento del testo | provato con Tesseract per computer; la **libreria per Android non è mai stata eseguita** |
 | APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile |
 | Costruzione con Gradle e il plugin ufficiale | **non provata** |
@@ -74,6 +80,7 @@ Kotlin e solo le classi di Android, senza AndroidX. In `app/src/main/kotlin`:
 |---|---|
 | `Engine.kt`, `Content.kt`, `PdfFonts.kt` | tutto ciò che tocca il PDF, con MuPDF; testo e immagini della pagina; caratteri |
 | `Stamps.kt`, `PageTools.kt`, `Ocr.kt`, `Scan.kt`, `Photos.kt` | timbri e firme disegnate, strumenti per le pagine, riconoscimento del testo, fotografie |
+| `Office.kt`, `Word.kt` | lettura dei documenti di Office e LibreOffice; esportazione in Word con le tabelle |
 | `Signatures.kt`, `Revisions.kt`, `TrustList.kt`, `Revocation.kt`, `Signer.kt` | verifica e creazione delle firme |
 | `PageView.kt` | pagine: disegno, gesti, accessibilità |
 | `ReaderActivity.kt`, `Dock.kt`, `SignFlow.kt`, `ToolSheet.kt`, `SidePanel.kt`, `Organizer.kt`, `EasyReading.kt` | documento aperto |
@@ -95,7 +102,7 @@ AGPL-3.0 o successiva, come il resto di Pergamena.
 | [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader) | GPL-3.0 | regole di verifica, riscritte in Kotlin |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) 5.5, dal pacchetto [tesseract-android](https://central.sonatype.com/artifact/dev.ffmpegkit-maintained/tesseract-android) | Apache-2.0 | riconoscimento del testo |
 | [Leptonica](http://www.leptonica.org), nello stesso pacchetto | BSD-2-Clause | immagini per Tesseract |
-| [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | Apache-2.0 | dati per italiano e inglese |
+| [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) 4.1.0 | Apache-2.0 | dati per italiano e inglese, nell'app; le altre lingue si scaricano da lì |
 | [Lucide](https://lucide.dev) | ISC | icone |
 | Inter, Atkinson Hyperlegible Next | OFL-1.1 | caratteri |
 | Kotlin | Apache-2.0 | linguaggio |

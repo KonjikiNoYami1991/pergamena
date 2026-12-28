@@ -141,7 +141,7 @@ private fun Engine.piece(i: Int, lines: List<List<Glyph>>): TextPiece {
 fun Engine.pieceAt(i: Int, x: Float, y: Float): TextPiece? =
     pieces(i).filter { it.box.contains(x, y, 4f) }.minByOrNull { it.box.width * it.box.height }?.let(::colored)
 
-private fun Engine.colored(p: TextPiece): TextPiece {
+internal fun Engine.colored(p: TextPiece): TextPiece {
     val k = 3f
     val x0 = (p.box.x0 * k).toInt()
     val y0 = (p.box.y0 * k).toInt()
