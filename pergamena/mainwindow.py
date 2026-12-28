@@ -54,6 +54,7 @@ from .paths import log_file
 from .quickbar import QuickBar
 from .seal import SealDialog, pack, unpack
 from .signdialog import SignDialog
+from .watch import WatchDialog, Watcher, summary
 from .speech import Speaker, guess_language, sentences
 from .tab import DocTab
 from .theme import theme
@@ -96,7 +97,7 @@ GROUPS = {
                 ("Scansioni", ("ocr", "deskew")),
                 ("Altre versioni del PDF", ("compress", "gray", "raster", "pdfa")),
                 ("Verso il PDF", ("office_to_pdf", "images_to_pdf", "text_to_pdf")),
-                ("Tanti insieme", ("batch", "sign_many"))),
+                ("Tanti insieme", ("batch", "sign_many", "watch_folder"))),
     "protect": (("Oscura per sempre", ("t:redact_text", "t:redact", "redact_apply")),
                 ("Proteggi", ("protect", "unprotect", "scrub")),
                 ("Verifica", ("verify", "compare", "a11y", "properties"))),
@@ -354,6 +355,8 @@ class MainWindow(QMainWindow):
         act("verify", "Controlla firme", "badge-check", self.verify, short="Controlla", words="verifica")
         act("measure_scale", "Scala delle misure…", "ruler", self.measure_scale, short="Scala", words="1:100 taratura")
         # conversione
+        act("watch_folder", "Cartella sorvegliata…", "eye", self.watch_folder, doc=False, short="Sorveglia",
+            tip="Alleggerisce da sola i PDF che metti in una cartella", words="automatica controlla comprimi peso")
         act("batch", "Lavora su molti file…", "files", self.batch, doc=False, short="Molti file",
             tip="La stessa operazione su un gruppo di documenti", words="lotto serie cartella tutti")
         act("text_to_pdf", "Da testo o Markdown a PDF…", "file-text", self.text_to_pdf, doc=False, short="Da testo",
@@ -487,6 +490,10 @@ class MainWindow(QMainWindow):
         self.progress.setFixedWidth(theme.px(190))
         self.progress.setAccessibleName("Avanzamento")
         self.cancel_button = icon_button("x", "Interrompi", self.cancel_job)
+        self.watch_chip = button("", icon="eye", slot=self.watch_folder,
+                                 tip="La cartella sorvegliata è accesa: premi per cambiarla o spegnerla")
+        self.watch_chip.setProperty("role", "chip")
+        row.addWidget(self.watch_chip)
         row.addWidget(self.progress)
         row.addWidget(self.cancel_button)
         self.progress.hide()
@@ -519,6 +526,11 @@ class MainWindow(QMainWindow):
         row.addWidget(self.nav)
         outer.addWidget(self.status)
         self.toast = Toast(root)
+        self.watcher = Watcher(self.settings, self)
+        self.watcher.changed.connect(self._watching)
+        self.watcher.made.connect(lambda name, a, b: self.say(summary(name, a, b), "ok"))
+        self.watcher.failed.connect(lambda name, why: self.say(f"Cartella sorvegliata: «{name}» saltato, {why}"))
+        self._watching()
 
     def _bar_item(self, name: str) -> QWidget:
         if name == "*color":
@@ -894,6 +906,10 @@ class MainWindow(QMainWindow):
                 e.ignore()
                 return
         self.cancel_job()
+        self.watcher.timer.stop()
+        if self.watcher.proc:
+            self.watcher.proc.kill()
+            self.watcher.proc.waitForFinished(2000)
         if any(opened):
             self.settings.set_session([p for p in opened if p])
         self.settings.sync()
@@ -2002,6 +2018,24 @@ class MainWindow(QMainWindow):
                 source = str(Path(tmp) / f"{Path(pdf.title).stem}.pdf")
                 Path(source).write_bytes(pdf.export_bytes())
             self._compress([source], {source: pdf.password})
+
+    def watch_folder(self) -> None:
+        d = WatchDialog(self, self.watcher)
+        if d.exec():
+            d.apply()
+            if self.watcher.active:
+                self.say(f"Sorveglio «{Path(self.watcher.folder).name}»: le copie leggere vanno in «Alleggeriti».",
+                         "ok")
+            else:
+                self.say("Cartella sorvegliata spenta.")
+
+    def _watching(self) -> None:
+        on = self.watcher.active
+        self.watch_chip.setVisible(on)
+        if on:
+            text = f"Sorveglio: {Path(self.watcher.folder).name}"
+            self.watch_chip.setText(f" {text}")
+            self.watch_chip.setAccessibleName(f"{text}. Cartella sorvegliata accesa")
 
     def _compress(self, files: list[str], passwords: dict[str, str] | None = None) -> None:
         d = CompressDialog(self, self.settings, files, passwords)

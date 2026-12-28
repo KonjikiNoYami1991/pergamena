@@ -1,9 +1,13 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.7.0"
+__version__ = "0.7.1"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.7.1", "2026-12-28", (
+        "Cartella sorvegliata: i PDF che ci metti vengono alleggeriti da soli, in una sottocartella",
+        "Si accende solo se lo chiedi, resta in vista nella barra in basso e non tocca gli originali",
+    )),
     ("0.7.0", "2026-12-28", (
         "Riduci il peso, finestra nuova: uno o molti file, e per ognuno le sue impostazioni se le vuoi",
         "Preset pronti che puoi cambiare, salvare con un nome, rinominare, eliminare e ripristinare",

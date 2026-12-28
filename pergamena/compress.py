@@ -109,6 +109,9 @@ class CompressDialog(_Runner):
                           button("Togli", icon="trash-2", slot=self._remove),
                           button("Confronta prima e dopo", icon="eye", slot=self.compare,
                                  tip="Guarda una pagina del file scelto com'è e come diventa"))
+        if hasattr(parent, "watch_folder"):
+            self.tools.layout().addWidget(button("Cartella sorvegliata…", slot=parent.watch_folder,
+                                                 tip="Alleggerisce da sola i PDF che metti in una cartella"))
         self.outer.insertWidget(3, self.tools)
         self.total = label("", "muted", True)
         self.outer.insertWidget(4, self.total)

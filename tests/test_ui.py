@@ -940,6 +940,25 @@ def test_many_files_print(win, tmp_path, monkeypatch):
     d.close()
 
 
+def test_watched_folder_is_visible_while_on(win, tmp_path, monkeypatch):
+    from pergamena import watch
+    assert not win.watch_chip.isVisible()
+
+    def turn(on):
+        def fill(d):
+            d.folder.setText(str(tmp_path))
+            d.on.setChecked(on)
+            d._submit()
+            return d.result()
+        monkeypatch.setattr(watch.WatchDialog, "exec", fill)
+        win.acts["watch_folder"].trigger()
+    turn(True)
+    assert win.watch_chip.isVisible() and tmp_path.name in win.watch_chip.text() and win.watcher.timer.isActive()
+    assert "Cartella sorvegliata accesa" in win.watch_chip.accessibleName()
+    turn(False)
+    assert not win.watch_chip.isVisible() and not win.watcher.timer.isActive()
+
+
 def test_bookmarks_from_titles(win):
     doc = pymupdf.open()
     for n in range(2):

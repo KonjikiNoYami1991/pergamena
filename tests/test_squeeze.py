@@ -231,3 +231,39 @@ def test_window_presets_can_be_saved_renamed_deleted_restored(window, tmp_path, 
     view = compress.Compare(d, d.items[0].path, d.items[0].out, "", 1, 1)
     assert view.views[1][1].pixmap().width() > 100
     view.done(0)
+
+
+def test_watched_folder(app, tmp_path):
+    from pergamena import watch
+    settings = Settings()
+    w = watch.Watcher(settings)
+    assert not w.active and not w.timer.isActive()              # spenta finché non la accendi
+    folder = tmp_path / "arrivi"
+    folder.mkdir()
+    with pytest.raises(Exception, match="non esiste"):
+        w.start(str(tmp_path / "boh"), "E-mail")
+    got, lost = [], []
+    w.made.connect(lambda *a: got.append(a))
+    w.failed.connect(lambda *a: lost.append(a))
+    w.start(str(folder), "Schermo")
+    assert w.active and w.timer.isActive() and settings.get("watch_on")
+    source = Path(with_images(folder / "foto.pdf"))
+    (folder / "rotto.pdf").write_bytes(b"niente")
+    (folder / "nota.txt").write_text("non mi riguarda")
+    before = source.read_bytes()
+    w.scan()                                                    # primo sguardo: potrebbe essere ancora in arrivo
+    assert w.proc is None
+    for _ in range(4):
+        w.scan()
+        assert until(lambda: w.proc is None)
+    made = folder / watch.OUT / "foto.pdf"
+    assert made.exists() and made.stat().st_size < len(before) / 5 and source.read_bytes() == before
+    assert got and got[0][0] == "foto.pdf" and lost and lost[0][0] == "rotto.pdf"
+    assert not (folder / watch.OUT / "rotto.pdf").exists() and "da " in watch.summary(*got[0])
+    count = len(got)
+    for _ in range(3):                                          # niente lavoro doppio, e il file rotto non si riprova
+        w.scan()
+        assert until(lambda: w.proc is None)
+    assert len(got) == count and len(lost) == 1
+    w.stop()
+    assert not w.active and not w.timer.isActive() and not settings.get("watch_on")
