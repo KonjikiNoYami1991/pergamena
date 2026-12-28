@@ -6,7 +6,7 @@ raccolta di dati. L'unico permesso è la rete, usata solo per controllare se un 
 ![Schermata iniziale, lettore, editor del testo, firma, scansione e strumenti su un telefono](docs/telefono.png)
 ![Schermata iniziale, editor e annotazioni su un tablet, chiaro e scuro](docs/tablet.png)
 
-Versione 0.3.0. È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi
+Versione 0.3.1. È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi
 [Che cosa è stato provato](#che-cosa-è-stato-provato).
 
 ## Che cosa fa
@@ -20,7 +20,7 @@ Versione 0.3.0. È stata provata con un Android simulato, **mai su un dispositiv
   tolgono e aggiungono. Una sessione di scrittura si annulla con un tocco solo.
 - **Compila e firma**: campi del modulo, firma disegnata col dito, testo, spunte, crocette, data, timbri, immagini.
 - **Scansiona**: foto con l'app fotocamera del dispositivo, bordi del foglio trovati da soli e correggibili, carta ripulita, più fogli in un PDF.
-- **Riconosci il testo** con Tesseract 5.5, italiano e inglese, senza internet. Altre dodici lingue si scaricano a richiesta, una volta, e il file
+- **Riconosci il testo** con Tesseract 5.5, italiano e inglese, senza internet. Prima di leggere, la pagina viene raddrizzata (anche se è coricata o capovolta), liberata da ombre e carta colorata e ripulita dai puntini dei fax: è lo stesso metodo della versione per computer, e il testo torna sopra le parole dell'originale anche quando era storto. Altre dodici lingue si scaricano a richiesta, una volta, e il file
   viene accettato solo se ha l'impronta attesa. Solo su processori ARM a 64 bit.
 - **Pagine**: riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri, 2 o 4 pagine per foglio, opuscolo.
 - **Converti ed esporta**: Word da correggere, con paragrafi interi, titoli, elenchi, **tabelle vere** e immagini, oppure uguale alla pagina; testo, immagini, copia più leggera, libri in PDF; confronto fra due versioni; unione di PDF e immagini.
@@ -80,7 +80,7 @@ Kotlin e solo le classi di Android, senza AndroidX. In `app/src/main/kotlin`:
 | File | Contenuto |
 |---|---|
 | `Engine.kt`, `Content.kt`, `PdfFonts.kt` | tutto ciò che tocca il PDF, con MuPDF; testo e immagini della pagina; caratteri |
-| `Stamps.kt`, `PageTools.kt`, `Ocr.kt`, `Scan.kt`, `Photos.kt` | timbri e firme disegnate, strumenti per le pagine, riconoscimento del testo, fotografie |
+| `Stamps.kt`, `PageTools.kt`, `Ocr.kt`, `ScanPrep.kt`, `Scan.kt`, `Photos.kt` | timbri e firme disegnate, strumenti per le pagine, riconoscimento del testo, fotografie |
 | `Office.kt`, `Word.kt` | lettura dei documenti di Office e LibreOffice; esportazione in Word con le tabelle |
 | `Signatures.kt`, `Revisions.kt`, `TrustList.kt`, `Revocation.kt`, `Signer.kt` | verifica e creazione delle firme |
 | `PageView.kt` | pagine: disegno, gesti, accessibilità |

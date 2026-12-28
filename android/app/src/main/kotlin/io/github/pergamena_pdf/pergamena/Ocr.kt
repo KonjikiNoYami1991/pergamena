@@ -126,16 +126,10 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
 /** Vero se la pagina è un'immagine senza testo: quelle da passare all'OCR. */
 fun Engine.needsOcr(i: Int): Boolean = pieces(i).sumOf { it.text.length } < 20 && inked(i) != null
 
-/**
- * Riconosce il testo della pagina e lo aggiunge invisibile sopra l'immagine: da quel momento si cerca, si copia e
- * TalkBack lo legge. Restituisce quante parole ha trovato.
- */
-fun Engine.recognize(i: Int, r: Recognizer): Int {
+private fun Engine.gray(i: Int, k: Float): Gray {
     val (w, h) = size(i)
-    // 300 punti per pollice è la misura per cui Tesseract è addestrato; oltre i 16 milioni di punti la memoria non basta.
-    val k = minOf(300 / 72f, Math.sqrt(16e6 / (w * h)).toFloat())
-    val pw = (w * k).toInt()
-    val ph = (h * k).toInt()
+    val pw = (w * k).toInt().coerceAtLeast(1)
+    val ph = (h * k).toInt().coerceAtLeast(1)
     val gray = ByteArray(pw * ph)
     var y = 0
     while (y < ph) {
@@ -144,7 +138,24 @@ fun Engine.recognize(i: Int, r: Recognizer): Int {
         for (n in 0 until pw * rows) px[n].let { c -> gray[y * pw + n] = (((c shr 16 and 255) * 77 + (c shr 8 and 255) * 150 + (c and 255) * 29) shr 8).toByte() }
         y += rows
     }
-    val words = r.read(gray, pw, ph).filter { it.confidence > 25 && it.text.isNotBlank() && it.box.height > 3 }
+    return Gray(pw, ph, gray)
+}
+
+/**
+ * Riconosce il testo della pagina e lo aggiunge invisibile sopra l'immagine: da quel momento si cerca, si copia e
+ * TalkBack lo legge. Prima di leggere la pagina viene raddrizzata e ripulita, e il testo torna sopra le parole dell'originale
+ * anche se era storto. Restituisce quante parole ha trovato.
+ */
+fun Engine.recognize(i: Int, r: Recognizer): Int {
+    val (w, h) = size(i)
+    // 300 punti per pollice è la misura per cui Tesseract è addestrato; oltre i 16 milioni di punti la memoria non basta.
+    val k = minOf(300 / 72f, Math.sqrt(16e6 / (w * h)).toFloat())
+    val degrees = ScanPrep.skew(gray(i, minOf(k, 75 / 72f)))
+    val ready = ScanPrep.prepare(gray(i, k), degrees) { g ->
+        r.read(g.px, g.w, g.h).filter { it.text.isNotBlank() }.let { l -> if (l.isEmpty()) 0f else l.map { it.confidence }.average().toFloat() }
+    }
+    val m = ready.toSource
+    val words = r.read(ready.image.px, ready.image.w, ready.image.h).filter { it.confidence > 25 && it.text.isNotBlank() && it.box.height > 3 }
     if (words.isEmpty()) return 0
     // Le parole della stessa riga prendono la stessa linea di base e lo stesso corpo, così si selezionano insieme.
     val lines = ArrayList<ArrayList<Seen>>()
@@ -153,15 +164,19 @@ fun Engine.recognize(i: Int, r: Recognizer): Int {
         val same = last != null && s.box.x0 >= last.box.x0 && minOf(s.box.y1, last.box.y1) - maxOf(s.box.y0, last.box.y0) > minOf(s.box.height, last.box.height) * .4f
         if (same) lines.last() += s else lines += arrayListOf(s)
     }
+    val turn = Math.hypot(m[0].toDouble(), m[1].toDouble()).toFloat()
     write("Riconosci il testo", i) { p ->
         for (l in lines) {
             val plain = l.filter { s -> s.text.none { it in "gjpqy,;Q" } }.ifEmpty { l }
-            val base = plain.map { it.box.y1 }.sorted()[plain.size / 2] / k
-            val size = ((base - l.minOf { it.box.y0 } / k) / .72f).coerceIn(3f, 200f)
+            val base = plain.map { it.box.y1 }.sorted()[plain.size / 2]
+            val size = ((base - l.minOf { it.box.y0 }) / k / .72f).coerceIn(3f, 200f)
             for (s in l) {
                 val f = p.font("Helvetica", s.text)
                 val natural = s.text.codePoints().toArray().sumOf { f.width(it).toDouble() }.toFloat() * size
-                if (natural > 0) p.hidden(s.box.x0 / k, base, f, size, (s.box.width / k / natural).coerceIn(.2f, 5f), s.text)
+                // Dal punto dell'immagine raddrizzata a quello della pagina com'è davvero.
+                val x = (m[0] * s.box.x0 + m[2] * base + m[4]) / k
+                val y = (m[1] * s.box.x0 + m[3] * base + m[5]) / k
+                if (natural > 0) p.hidden(x, y, f, size, (s.box.width / k / natural).coerceIn(.2f, 5f), s.text, m[0] / turn, m[1] / turn)
             }
         }
     }

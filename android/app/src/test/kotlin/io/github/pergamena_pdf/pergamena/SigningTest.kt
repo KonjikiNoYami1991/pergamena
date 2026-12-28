@@ -216,6 +216,60 @@ class ScanTest {
 
     @Before fun setUp() = assumeTrue(Samples.available)
 
+    /** Una pagina girata di [degrees], con un'ombra di traverso: dopo la preparazione si deve leggere, e il testo deve stare sulle parole. */
+    private fun turned(degrees: Float, name: String) {
+        val demo = System.getProperty("demo")
+        assumeTrue(demo != null && File("/usr/bin/tesseract").exists())
+        val page = Engine.open(File(demo!!)).use { e -> e.size(0).let { (w, h) -> Bitmap.createBitmap(e.render(0, 2.5f, 0, 0, (w * 2.5f).toInt(), (h * 2.5f).toInt()), (w * 2.5f).toInt(), (h * 2.5f).toInt(), Bitmap.Config.ARGB_8888) } }
+        val side = if (degrees % 180 == 90f) page.height to page.width else (page.width * 1.2f).toInt() to (page.height * 1.15f).toInt()
+        val photo = Bitmap.createBitmap(side.first, side.second, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(photo)
+        c.drawColor(0xfff4f1ea.toInt())
+        val m = android.graphics.Matrix()
+        m.setTranslate((photo.width - page.width) / 2f, (photo.height - page.height) / 2f)
+        m.postRotate(degrees, photo.width / 2f, photo.height / 2f)
+        c.drawBitmap(page, m, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        c.drawRect(0f, 0f, photo.width.toFloat(), photo.height.toFloat(), android.graphics.Paint().apply {
+            shader = android.graphics.LinearGradient(0f, 0f, photo.width.toFloat(), photo.height.toFloat(), 0x00000000, 0x88000000.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        })
+        val img = File(dir.root, "$name.jpg").also { f -> f.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG, 85, it) } }
+        val pdf = File(dir.root, "$name.pdf")
+        Engine.merge(listOf(img), pdf)
+        Engine.open(pdf).use { e ->
+            val n = ShellTesseract(dir.root).use { e.recognize(0, it) }
+            val text = e.plainText()
+            println("OCR $name: $n parole: " + text.take(160).replace('\n', '|'))
+            assertTrue("$n parole", n > 150)
+            for (w in listOf("giardino", "balcone", "terriccio", "settimana", "novembre")) assertTrue("manca $w", text.contains(w))
+            // La parola trovata deve stare proprio dove la pagina, girata, la mostra: il titolo è in alto a sinistra del foglio.
+            val hit = e.find(0, "giardino").first().boxes.first()
+            val (pw, ph) = e.size(0)
+            val at = floatArrayOf(page.width * .21f, page.height * .06f)
+            m.mapPoints(at)
+            System.getProperty("shots")?.let { s ->
+                e.mark(Selection(0, e.find(0, "balcone").flatMap { it.boxes } + e.find(0, "giardino").flatMap { it.boxes }, "x"), Mark.HIGHLIGHT, 0xffffd43b.toInt())
+                e.savePng(0, .6f, File(s, "ocr-$name.png"))
+            }
+            assertEquals(at[0] / photo.width * pw, (hit.x0 + hit.x1) / 2, pw * .04f)
+            assertEquals(at[1] / photo.height * ph, (hit.y0 + hit.y1) / 2, ph * .04f)
+        }
+    }
+
+    @Test fun leggeUnaPaginaStorta() = turned(8f, "storta")
+    @Test fun leggeUnaPaginaCoricata() = turned(90f, "coricata")
+    @Test fun leggeUnaPaginaCapovolta() = turned(184f, "capovolta")
+
+    @Test fun nonToccaUnaPaginaDritta() {
+        val g = Gray(600, 800, ByteArray(480000) { i -> if ((i / 600) % 20 in 8..10 && (i % 600) in 60..540 && (i % 600) % 7 < 4) 20 else -16 })
+        assertEquals(0f, ScanPrep.skew(g), 0f)
+        val (r, m) = ScanPrep.rotate(g, 90f)
+        assertTrue(r.w == 800 && r.h == 600)
+        // Il punto in alto a sinistra dell'immagine girata in senso orario era in basso a sinistra.
+        assertEquals(0f, m[4], 1f)
+        assertEquals(799f, m[5], 1f)
+        assertTrue(ScanPrep.despeckle(g) === g)
+    }
+
     @Test fun riconosceUnaFotoStorta() {
         val demo = System.getProperty("demo")
         assumeTrue(demo != null && File("/usr/bin/tesseract").exists())

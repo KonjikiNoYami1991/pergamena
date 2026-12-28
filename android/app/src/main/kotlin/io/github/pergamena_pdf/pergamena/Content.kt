@@ -209,8 +209,8 @@ internal class PageWriter(private val d: PDFDocument, private val e: Engine, pri
     }
 
     /** Testo che c'è ma non si vede: serve per cercare e copiare nelle pagine passate dall'OCR. */
-    fun hidden(x: Float, y: Float, f: PdfFont, size: Float, stretch: Float, s: String) {
-        out.append("BT 3 Tr /${name("Font", f.obj)} ${n(size)} Tf ${n(stretch * 100)} Tz 1 0 0 -1 ${n(x)} ${n(y)} Tm <${f.hex(s)}> Tj ET\n")
+    fun hidden(x: Float, y: Float, f: PdfFont, size: Float, stretch: Float, s: String, cos: Float = 1f, sin: Float = 0f) {
+        out.append("BT 3 Tr /${name("Font", f.obj)} ${n(size)} Tf ${n(stretch * 100)} Tz ${n(cos)} ${n(sin)} ${n(sin)} ${n(-cos)} ${n(x)} ${n(y)} Tm <${f.hex(s)}> Tj ET\n")
     }
 
     fun image(obj: PDFObject, m: Matrix) {
