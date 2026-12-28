@@ -17,7 +17,7 @@ a = Analysis(
     datas=datas,
     hiddenimports=[*collect_submodules("pyhanko"), *collect_submodules("zopfli"),
                    *collect_submodules("mozjpeg_lossless_optimization"), "pyjpegli", "tesserocr"],
-    excludes=["pymupdf.layout", "pymupdf4llm", "pymupdf_layout", "onnxruntime", "numpy", "networkx", "tkinter",
+    excludes=["pymupdf.layout", "pymupdf4llm", "pymupdf_layout", "onnxruntime", "networkx", "tkinter",
               "PySide6.QtQml", "PySide6.QtQuick"],
 )
 a.datas = [d for d in a.datas if not re.search(r"translations[/\\](?!qt\w*_it\.qm)[^/\\]+\.qm$", d[0])]

@@ -9,5 +9,5 @@ useradd -m builder
 install -d -o builder /build
 install -o builder -m644 /pkg/PKGBUILD /build/PKGBUILD
 cd /build
-su builder -c "PERGAMENA_VERSION=${1:?versione} PERGAMENA_TREE=/out/tree PKGEXT=.pkg.tar.zst CARCH=x86_64 makepkg --nodeps"
+su builder -c "PERGAMENA_VERSION=${1:?versione} PERGAMENA_TREE=/out/tree PKGEXT=.pkg.tar.zst CARCH=$(uname -m) makepkg --nodeps"
 cp /build/*.pkg.tar.zst /out/

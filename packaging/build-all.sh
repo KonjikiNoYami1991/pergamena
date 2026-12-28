@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Crea tutti i pacchetti in dist/. Servono docker, dpkg-deb e rpmbuild.
+# Crea tutti i pacchetti in dist/ per il processore su cui gira (x86_64 o aarch64). Servono docker, dpkg-deb e rpmbuild.
 # DOCKER_ARGS aggiunge opzioni a docker run (per esempio per un proxy).
 set -Eeuo pipefail
 src=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,5 +16,5 @@ wait %2
 "$src/packaging/tree.sh" "$src" "$out/app/pergamena" "$out/tree"
 docker run --rm "${extra[@]}" -v "$src/packaging:/pkg:ro" -v "$out:/out" ubuntu:24.04 bash /pkg/arch.sh "$version"
 rm -rf "$out/tree" "$out/rpm.log"
-(cd "$out" && sha256sum ./*.deb ./*.rpm ./*.pkg.tar.zst > SHA256SUMS)
+(cd "$out" && sha256sum ./*.deb ./*.rpm ./*.pkg.tar.zst > "SHA256SUMS-linux-$(uname -m)")
 ls -lh "$out"

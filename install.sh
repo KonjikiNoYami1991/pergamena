@@ -91,7 +91,13 @@ main() {
     return
   fi
   local version family file glibc sudo=()
-  [[ $(uname -m) == x86_64 ]] || die 1 "ci sono pacchetti solo per processori a 64 bit x86_64"
+  local machine deb_arch
+  machine=$(uname -m)
+  case $machine in
+    x86_64) deb_arch=amd64 ;;
+    aarch64) deb_arch=arm64 ;;
+    *) die 1 "ci sono pacchetti solo per processori a 64 bit: x86_64 (Intel, AMD) e aarch64 (ARM). Qui c'è $machine" ;;
+  esac
   glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2) || glibc=0
   [[ $(printf '2.39\n%s\n' "${glibc:-0}" | sort -V | head -n1) == 2.39 ]] ||
     die 1 "serve un sistema più recente (glibc 2.39): Debian 13, Ubuntu 24.04, Fedora 43, Arch o successivi"
@@ -110,9 +116,9 @@ main() {
   [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || die 2 "nessuna versione pubblicata in $repo/releases"
 
   case $family in
-    deb) file=pergamena_${version}_amd64.deb ;;
-    rpm) file=pergamena-${version}-1.x86_64.rpm ;;
-    arch) file=pergamena-${version}-1-x86_64.pkg.tar.zst ;;
+    deb) file=pergamena_${version}_${deb_arch}.deb ;;
+    rpm) file=pergamena-${version}-1.${machine}.rpm ;;
+    arch) file=pergamena-${version}-1-${machine}.pkg.tar.zst ;;
   esac
   dir=$(mktemp -d)
   trap 'rm -rf "$dir"' EXIT

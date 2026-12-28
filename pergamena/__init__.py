@@ -1,9 +1,13 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.10.0"
+__version__ = "0.10.1"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.10.1", "2026-12-28", (
+        "Riduci il peso: su Windows e macOS le immagini non venivano alleggerite, mancava una libreria",
+        "Pacchetti Linux anche per processori ARM a 64 bit",
+    )),
     ("0.10.0", "2026-12-28", (
         "Moduli: un campo può calcolarsi da solo (somma, prodotto, media, minimo, massimo di altri campi)",
         "Nei campi che entrano in un calcolo i numeri scritti con la virgola, come 12,5, ora contano",

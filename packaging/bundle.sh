@@ -16,7 +16,7 @@ apt-get install -y -q --no-install-recommends python3 python3-venv libpython3.12
 python3 -m venv "$work/venv"
 "$work/venv/bin/pip" install -q -r "$src/packaging/requirements.lock"
 excludes=()
-for m in pymupdf.layout pymupdf4llm pymupdf_layout onnxruntime numpy networkx tkinter \
+for m in pymupdf.layout pymupdf4llm pymupdf_layout onnxruntime networkx tkinter \
          PySide6.QtQml PySide6.QtQuick PySide6.QtMultimedia PySide6.QtWebEngineCore; do
   excludes+=(--exclude-module "$m")
 done

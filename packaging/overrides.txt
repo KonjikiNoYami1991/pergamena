@@ -1,5 +1,5 @@
 # Analisi della pagina con modelli: PyMuPDF la chiede ma Pergamena non la usa. Circa 200 MB in meno.
-numpy ; python_version < "3"
+# numpy invece resta: serve a «Riduci il peso» per rimpicciolire bene le immagini.
 networkx ; python_version < "3"
 onnxruntime ; python_version < "3"
 pymupdf4llm ; python_version < "3"

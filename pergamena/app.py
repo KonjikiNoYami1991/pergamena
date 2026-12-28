@@ -25,11 +25,12 @@ def _parse(argv: list[str]) -> argparse.Namespace:
 def selftest() -> int:
     """Importa tutto, crea, modifica e rilegge un PDF, apre e chiude la finestra."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    import dataclasses
     import tempfile
 
     from PySide6.QtWidgets import QApplication
 
-    from . import export, layout, ocr, reflow, speech, tools, verifica, word
+    from . import export, layout, ocr, reflow, speech, squeeze, tools, verifica, web, word
     from .engine import PdfDoc
     from .paths import ASSETS
     from .settings import Settings
@@ -75,6 +76,15 @@ def selftest() -> int:
         ok = ok and not guessed and export.to_xlsx(found)[:2] == b"PK"
         ok = ok and word.to_docx(model, "prova")[:2] == b"PK"
         ok = ok and tools.compare(doc, doc, ("a", "b"))[1] == 0 and tools.qr_png("prova")[:4] == b"\x89PNG"
+        # «Riduci il peso» usa quattro librerie compilate: se una manca in un pacchetto, si vede qui
+        photo = pymupdf.open()
+        side = 600
+        noise = bytes((x * 7 + y * 13 + (x * y) % 97) % 256 for y in range(side) for x in range(side) for _ in range(3))
+        pix = pymupdf.Pixmap(pymupdf.csRGB, side, side, noise, False)
+        photo.new_page(width=200, height=200).insert_image((0, 0, 200, 200), pixmap=pix)
+        heavy = photo.tobytes()
+        made = squeeze.squeeze(heavy, dataclasses.replace(dict(squeeze.BUILT_IN)["Schermo"], deep=True))[1]
+        ok = ok and made["changed"] == 1 and web.address("esempio.it") == "https://esempio.it"
         win.close()
     print(f"{APP_NAME} {__version__}: {'ok' if ok else 'ERRORE'}; OCR: "
           f"{', '.join(ocr.languages()) or 'non installato'}; voce: {speech.backend() or 'non installata'}")

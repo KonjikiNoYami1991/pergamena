@@ -15,7 +15,7 @@ Version: $version
 Release: 1
 Summary: Lettore ed editor PDF accessibile
 License: AGPL-3.0-or-later
-BuildArch: x86_64
+BuildArch: $(uname -m)
 AutoReqProv: no
 Requires: glibc >= 2.39
 Requires: libEGL.so.1()(64bit)
