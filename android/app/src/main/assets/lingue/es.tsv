@@ -1,7 +1,7 @@
 Come il dispositivo	Como el dispositivo
 Automatico	Automático
 Una pagina per riga	Una página por fila
-Due pagine affiancate	Dos páginas juntas
+Due pagine affiancate	Dos páginas en paralelo
 Aspetto	Aspecto
 Lingua	Idioma
 Colori delle pagine	Colores de las páginas
@@ -99,7 +99,7 @@ Solo i PDF si possono modificare	Solo se pueden modificar los PDF
 Evidenzia	Resaltar
 Sottolinea	Subrayar
 Barra	Tachar
-Segna da oscurare	Marcar para ocultar
+Segna da oscurare	Marcar para censurar
 Disegna	Dibujar
 Forma	Forma
 Casella di testo	Cuadro de texto
@@ -193,17 +193,17 @@ Organizza le pagine	Organizar las páginas
 Sposta, ruota, elimina ed estrai	Mover, girar, eliminar y extraer
 ordina	ordenar
 Dividi il documento	Dividir el documento
-Un file ogni tot pagine	Un archivo cada tantas páginas
+Un file ogni tot pagine	Un archivo cada cierto número de páginas
 separa	separar
 Numeri di pagina	Números de página
 Con intestazione e piè di pagina	Con encabezado y pie de página
 numera	numerar
 Filigrana	Marca de agua
-Una scritta su ogni pagina	Un texto en cada página
+Una scritta su ogni pagina	Un rótulo en cada página
 bozza riservato	borrador confidencial
 Più pagine per foglio	Varias páginas por hoja
 Per risparmiare carta, anche a opuscolo	Para ahorrar papel, también en folleto
-libretto	librillo folleto
+libretto	folleto librillo
 Converti ed esporta	Convertir y exportar
 PDF in Word	PDF a Word
 Un documento .docx da modificare	Un documento .docx para editar
@@ -219,16 +219,16 @@ Da Word, Excel o LibreOffice a PDF	De Word, Excel o LibreOffice a PDF
 Anche PowerPoint, RTF e CSV	También PowerPoint, RTF y CSV
 docx xlsx pptx odt ods odp converti	docx xlsx pptx odt ods odp convertir
 Salva come PDF	Guardar como PDF
-Riduci il peso	Reducir el peso
+Riduci il peso	Reducir tamaño
 Per inviarlo per email o PEC	Para enviarlo por correo
-comprimi leggero	comprimir ligero
+comprimi leggero	comprimir aligerar
 Copia più leggera	Copia más ligera
 Proteggi e verifica	Proteger y verificar
 Verifica le firme	Verificar las firmas
 Chi ha firmato, e se il file è cambiato dopo	Quién firmó, y si el archivo cambió después
 controlla p7m	comprobar p7m
 Metti o togli la password	Poner o quitar la contraseña
-Cifra il file con AES a 256 bit	Cifra el archivo con AES de 256 bits
+Cifra il file con AES a 256 bit	Cifrar el archivo con AES de 256 bits
 proteggi	proteger
 Confronta versioni	Comparar versiones
 Mostra che cosa è cambiato	Muestra qué ha cambiado
@@ -240,7 +240,7 @@ Butta le modifiche di {0}	Descartar los cambios de {0}
 Buttare le modifiche?	¿Descartar los cambios?
 Le modifiche non salvate di «{0}» andranno perse. Il documento originale resta com'è.	Los cambios sin guardar de «{0}» se perderán. El documento original queda como está.
 Butta	Descartar
-Riprendi da dove eri	Sigue donde lo dejaste
+Riprendi da dove eri	Reanuda donde estabas
 Svuota l'elenco dei recenti	Vaciar la lista de recientes
 Svuotare l'elenco?	¿Vaciar la lista?
 I documenti non vengono toccati.	Los documentos no se tocan.
@@ -413,7 +413,7 @@ Togliere la password?	¿Quitar la contraseña?
 Salvo una copia che si apre senza password. Il documento di partenza resta com'è.	Guardo una copia que se abre sin contraseña. El documento de partida queda como está.
 Salva la copia	Guardar la copia
 {0} senza password.pdf	{0} sin contraseña.pdf
-Password per aprire	Contraseña para abrir
+Password per aprire	Contraseña de apertura
 Ripeti la password	Repite la contraseña
 Permetti di stampare	Permitir imprimir
 Permetti di copiare il testo	Permitir copiar el texto
@@ -443,7 +443,7 @@ Nessuno	Ninguno
 {0} di {1}	{0} de {1}
 Scorri	Desplazar
 Scorri e scegli	Desplazar y seleccionar
-Penna	Pluma
+Penna	Lápiz
 Disegna a mano libera	Dibujar a mano alzada
 Gomma	Goma
 Scrivi sulla pagina	Escribir en la página
@@ -469,7 +469,7 @@ Questo campo non si può cambiare	Este campo no se puede cambiar
 Compila il campo	Rellenar el campo
 Scrivi	Escribir
 Al massimo {0} caratteri	Como máximo {0} caracteres
-Nuova nota	Nota nueva
+Nuova nota	Nueva nota
 Scrivi qualcosa	Escribe algo
 Questa pagina è una foto	Esta página es una foto
 Le parole fanno parte dell'immagine, quindi non si possono riscrivere. Puoi coprirle con «Oscura», aggiungere testo nuovo sopra, oppure usare 	Las palabras forman parte de la imagen, así que no se pueden reescribir. Puedes cubrirlas con «Ocultar», añadir texto nuevo encima, o usar 
@@ -536,7 +536,7 @@ Rendi il testo cercabile (riconoscimento sul dispositivo)	Hacer el texto buscabl
 Nome del documento	Nombre del documento
 Crea	Crear
 Preparo il PDF	Preparando el PDF
-Non riuscito	No se ha podido
+Non riuscito	Fallido
 Buttare la scansione?	¿Descartar el escaneo?
 Il foglio fotografato andrà perso.	La hoja fotografiada se perderá.
 I {0} fogli fotografati andranno persi.	Las {0} hojas fotografiadas se perderán.
@@ -548,7 +548,7 @@ Angolo {0}	Esquina {0}
 {0} per cento da sinistra, {1} dall'alto	{0} por ciento desde la izquierda, {1} desde arriba
 raddrizzata	enderezada
 ombre tolte	sombras quitadas
-puntini tolti	puntos quitados
+puntini tolti	puntitos quitados
 capovolta	dada la vuelta
 Indice	Índice
 Note	Notas
@@ -566,7 +566,7 @@ Scrivi un titolo	Escribe un título
 Eliminare il segnalibro?	¿Eliminar el marcador?
 Se ha dei sottotitoli spariscono anche quelli. Le pagine non cambiano.	Si tiene subtítulos, también desaparecen. Las páginas no cambian.
 Segnalibro a pagina {0}	Marcador en la página {0}
-Nuovo segnalibro	Marcador nuevo
+Nuovo segnalibro	Nuevo marcador
 Nessuna annotazione	Ninguna anotación
 Tocca Annota per evidenziare, scrivere, disegnare o aggiungere una nota.	Toca Anotar para resaltar, escribir, dibujar o añadir una nota.
 {0}, pagina {1}. {2}	{0}, página {1}. {2}
@@ -814,7 +814,7 @@ invia manda	enviar mandar
 Stampa	Imprimir
 titolo autore metadati peso	título autor metadatos peso
 ascolta dislessia	escuchar dislexia
-trova	encontrar
+trova	encontrar buscar
 Indice e segnalibri	Índice y marcadores
 scuro notte seppia	oscuro noche sepia
 Mostra i margini	Mostrar los márgenes
@@ -857,7 +857,7 @@ Da… a…	De… a…
 Elenco	Lista
 Scrivi numeri da 1 a {0}, per esempio 1-3, 8	Escribe números del 1 al {0}, por ejemplo 1-3, 8
 Annulla	Cancelar
-Peso	Peso
+Peso	Tamaño
 Cifrato	Cifrado
 sì	sí
 no	no

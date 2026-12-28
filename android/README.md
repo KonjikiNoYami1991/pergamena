@@ -17,7 +17,7 @@ Free software, no ads, no account, no data collection.
 
 ## English
 
-Version 0.4.0. Your documents stay on the device. The only permission is the network, used only when you ask: to check whether a signing
+Version 0.4.1. Your documents stay on the device. The only permission is the network, used only when you ask: to check whether a signing
 certificate was revoked, and to download extra OCR languages.
 
 > [!WARNING]
@@ -36,7 +36,7 @@ certificate was revoked, and to download extra OCR languages.
 | 📑 **Pages** | Reorder, rotate, delete, duplicate, extract, insert, split, crop, watermark, page numbers, 2 or 4 pages per sheet, booklet. |
 | 🔁 **Convert and export** | Word with real paragraphs, headings, lists and tables; text; images; lighter copy; compare two versions; merge PDFs and images. |
 | 🔐 **Protect and verify** | True redaction, AES-256 password, signature verification with the rules of [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), digital signature with a `.p12` certificate (PAdES or CAdES `.p7m`). |
-| 🌍 **Six languages** | Italian, English, French, German, Spanish, Portuguese. The app follows the device language, and falls back to English. Change it in Settings or, from Android 13, in the system's per-app language setting. It also follows the device's light or dark theme and font size. |
+| 🌍 **Six languages** | Italian, English, French, German, Spanish, Portuguese (Brazil), with the same wording as the desktop app. The app follows the device language, and falls back to English. Change it in Settings or, from Android 13, in the system's per-app language setting. It also follows the device's light or dark theme and font size. |
 | ♿ **Accessibility** | Every paragraph, field and link is an element for TalkBack; everything you can drag also has buttons; controls of at least 48 dp; contrast checked by tests on all four themes; keyboard use. |
 
 Wherever you choose pages, leaving everything alone means **all pages**; "From… to…" offers two numbers already set to the first and last page.
@@ -78,7 +78,7 @@ Licenses and components are listed [at the end](#licenze--licenses).
 
 ## Italiano
 
-Lettore ed editor di PDF per telefoni e tablet, da Android 8 in poi. Versione 0.4.0. I documenti restano sul dispositivo: niente pubblicità,
+Lettore ed editor di PDF per telefoni e tablet, da Android 8 in poi. Versione 0.4.1. I documenti restano sul dispositivo: niente pubblicità,
 account o raccolta di dati. L'unico permesso è la rete, usata solo se lo si chiede: per controllare se un certificato di firma è stato revocato
 e per scaricare altre lingue per il riconoscimento del testo.
 

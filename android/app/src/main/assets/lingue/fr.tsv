@@ -112,8 +112,8 @@ Cancella tratto	Effacer le trait
 Compila modulo	Remplir le formulaire
 Ruota pagine	Pivoter les pages
 Almeno una pagina deve restare	Il doit rester au moins une page
-Elimina pagine	Supprimer les pages
-Sposta pagine	Déplacer les pages
+Elimina pagine	Supprimer des pages
+Sposta pagine	Déplacer des pages
 Duplica pagine	Dupliquer les pages
 Pagina vuota	Page vide
 Inserisci file	Insérer un fichier
@@ -147,7 +147,7 @@ Sola lettura	Lecture seule
 Nessuno strumento con queste parole	Aucun outil avec ces mots
 Un solo strumento trovato	Un seul outil trouvé
 {0} strumenti trovati	{0} outils trouvés
-Cerca uno strumento	Chercher un outil
+Cerca uno strumento	Rechercher un outil
 Cosa facciamo oggi?	Que faisons-nous aujourd'hui ?
 Informazioni	À propos
 Apri un documento	Ouvrir un document
@@ -155,7 +155,7 @@ PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB	PDF, Word, Excel, PowerPoi
 Scansiona un foglio	Scanner une feuille
 Converti in Word	Convertir en Word
 Documento Word	Document Word
-Leggi una scansione	Lire un scan
+Leggi una scansione	Lire une numérisation
 Unisci file	Fusionner des fichiers
 Firma un documento	Signer un document
 Da foto a PDF	De photos à PDF
@@ -193,17 +193,17 @@ Organizza le pagine	Organiser les pages
 Sposta, ruota, elimina ed estrai	Déplacer, pivoter, supprimer et extraire
 ordina	trier ordonner
 Dividi il documento	Diviser le document
-Un file ogni tot pagine	Un fichier toutes les tant de pages
+Un file ogni tot pagine	Un fichier toutes les n pages
 separa	séparer scinder
 Numeri di pagina	Numéros de page
 Con intestazione e piè di pagina	Avec en-tête et pied de page
 numera	numéroter
 Filigrana	Filigrane
-Una scritta su ogni pagina	Un texte sur chaque page
+Una scritta su ogni pagina	Une inscription sur chaque page
 bozza riservato	brouillon confidentiel
 Più pagine per foglio	Plusieurs pages par feuille
 Per risparmiare carta, anche a opuscolo	Pour économiser le papier, aussi en livret
-libretto	livret
+libretto	livret brochure
 Converti ed esporta	Convertir et exporter
 PDF in Word	PDF en Word
 Un documento .docx da modificare	Un document .docx à modifier
@@ -212,14 +212,14 @@ PDF in immagini	PDF en images
 Una immagine PNG per pagina	Une image PNG par page
 foto	photo
 Pagine come immagini	Pages en images
-Da immagini a PDF	D'images à PDF
-Foto e scansioni in un documento	Photos et scans dans un document
+Da immagini a PDF	D'images en PDF
+Foto e scansioni in un documento	Photos et numérisations dans un document
 galleria jpg png	galerie jpg png
 Da Word, Excel o LibreOffice a PDF	De Word, Excel ou LibreOffice à PDF
 Anche PowerPoint, RTF e CSV	Aussi PowerPoint, RTF et CSV
 docx xlsx pptx odt ods odp converti	docx xlsx pptx odt ods odp convertir
 Salva come PDF	Enregistrer en PDF
-Riduci il peso	Réduire le poids
+Riduci il peso	Réduire la taille
 Per inviarlo per email o PEC	Pour l'envoyer par e-mail
 comprimi leggero	compresser alléger
 Copia più leggera	Copie plus légère
@@ -228,10 +228,10 @@ Verifica le firme	Vérifier les signatures
 Chi ha firmato, e se il file è cambiato dopo	Qui a signé, et si le fichier a changé ensuite
 controlla p7m	contrôler p7m
 Metti o togli la password	Mettre ou retirer le mot de passe
-Cifra il file con AES a 256 bit	Chiffre le fichier en AES 256 bits
+Cifra il file con AES a 256 bit	Chiffrer le fichier en AES 256 bits
 proteggi	protéger
-Confronta versioni	Comparer des versions
-Mostra che cosa è cambiato	Montre ce qui a changé
+Confronta versioni	Comparer les versions
+Mostra che cosa è cambiato	Afficher ce qui a changé
 differenze	différences
 Confronta con un altro	Comparer avec un autre
 Modifiche non salvate	Modifications non enregistrées
@@ -240,7 +240,7 @@ Butta le modifiche di {0}	Abandonner les modifications de {0}
 Buttare le modifiche?	Abandonner les modifications ?
 Le modifiche non salvate di «{0}» andranno perse. Il documento originale resta com'è.	Les modifications non enregistrées de « {0} » seront perdues. Le document d'origine reste tel quel.
 Butta	Abandonner
-Riprendi da dove eri	Reprendre où vous en étiez
+Riprendi da dove eri	Reprendre là où vous étiez
 Svuota l'elenco dei recenti	Vider la liste des récents
 Svuotare l'elenco?	Vider la liste ?
 I documenti non vengono toccati.	Les documents ne sont pas touchés.
@@ -358,7 +358,7 @@ compila	remplir
 Vai a pagina {0}. {1}	Aller à la page {0}. {1}
 Collegamento: {0}	Lien : {0}
 apri	ouvrir
-Originali	D'origine
+Originali	Originales
 Seppia	Sépia
 Notte	Nuit
 Giallo su nero	Jaune sur noir
@@ -402,7 +402,7 @@ C'è un'area segnata	Il y a une zone marquée
 Ci sono {0} aree segnate	Il y a {0} zones marquées
 , ma il contenuto sotto è ancora leggibile.	, mais le contenu dessous est encore lisible.
 Oscura e salva	Caviarder et enregistrer
-Salva così	Enregistrer tel quel
+Salva così	Enregistrer ainsi
 Qui non si può scrivere	On ne peut pas écrire ici
 La posizione del documento non accetta modifiche. Scegli dove salvarne una copia.	L'emplacement du document n'accepte pas les modifications. Choisissez où en enregistrer une copie.
 Scegli dove	Choisir où
@@ -413,8 +413,8 @@ Togliere la password?	Retirer le mot de passe ?
 Salvo una copia che si apre senza password. Il documento di partenza resta com'è.	J'enregistre une copie qui s'ouvre sans mot de passe. Le document de départ reste tel quel.
 Salva la copia	Enregistrer la copie
 {0} senza password.pdf	{0} sans mot de passe.pdf
-Password per aprire	Mot de passe pour ouvrir
-Ripeti la password	Répétez le mot de passe
+Password per aprire	Mot de passe d'ouverture
+Ripeti la password	Répéter le mot de passe
 Permetti di stampare	Autoriser l'impression
 Permetti di copiare il testo	Autoriser la copie du texte
 Permetti di modificare	Autoriser la modification
@@ -435,7 +435,7 @@ Si possono organizzare solo i PDF	Seuls les PDF peuvent être organisés
 Il documento da inserire è protetto da una password. Toglila prima di unirlo.	Le document à insérer est protégé par un mot de passe. Retirez-le avant de le fusionner.
 Una pagina inserita	Une page insérée
 {0} pagine inserite	{0} pages insérées
-Cerca nel documento	Chercher dans le document
+Cerca nel documento	Rechercher dans le document
 Risultato precedente	Résultat précédent
 Risultato successivo	Résultat suivant
 Chiudi la ricerca	Fermer la recherche
@@ -475,7 +475,7 @@ Questa pagina è una foto	Cette page est une photo
 Le parole fanno parte dell'immagine, quindi non si possono riscrivere. Puoi coprirle con «Oscura», aggiungere testo nuovo sopra, oppure usare 	Les mots font partie de l'image, donc ils ne peuvent pas être réécrits. Vous pouvez les couvrir avec « Caviarder », ajouter du nouveau texte par-dessus, ou utiliser 
 «Riconosci il testo» negli strumenti per cercarle e copiarle.	« Reconnaître le texte » dans les outils pour les chercher et les copier.
 Copia	Copier
-Cerca	Chercher
+Cerca	Rechercher
 Condividi il testo	Partager le texte
 Commenta	Commenter
 Colore	Couleur
@@ -547,15 +547,15 @@ in basso a sinistra	en bas à gauche
 Angolo {0}	Coin {0}
 {0} per cento da sinistra, {1} dall'alto	{0} pour cent depuis la gauche, {1} depuis le haut
 raddrizzata	redressée
-ombre tolte	ombres retirées
-puntini tolti	points retirés
+ombre tolte	ombres supprimées
+puntini tolti	points parasites supprimés
 capovolta	retournée
 Indice	Sommaire
 Note	Notes
 Firme	Signatures
 Un momento…	Un instant…
 in vista	à l'écran
-Miniature delle pagine	Miniatures des pages
+Miniature delle pagine	Vignettes des pages
 Nessun indice	Pas de sommaire
 Chi ha creato il documento non ha aggiunto i segnalibri.	L'auteur du document n'a pas ajouté de signets.
  Puoi metterne di tuoi.	 Vous pouvez ajouter les vôtres.
@@ -814,7 +814,7 @@ invia manda	envoyer partager
 Stampa	Imprimer
 titolo autore metadati peso	titre auteur métadonnées poids
 ascolta dislessia	écouter dyslexie
-trova	trouver
+trova	trouver chercher
 Indice e segnalibri	Sommaire et signets
 scuro notte seppia	sombre nuit sépia
 Mostra i margini	Afficher les marges
@@ -848,7 +848,7 @@ proteggi cifra	protéger chiffrer
 differenze versioni	différences versions
 censura redazione	censure caviardage
 Dalla pagina	De la page
-Alla pagina	À la page
+Alla pagina	Jusqu'à la page
 Per esempio 1-3, 8. Vuoto: tutte	Par exemple 1-3, 8. Vide : toutes
 Elenco di pagine	Liste de pages
 Tutte	Toutes
@@ -857,7 +857,7 @@ Da… a…	De… à…
 Elenco	Liste
 Scrivi numeri da 1 a {0}, per esempio 1-3, 8	Écrivez des nombres de 1 à {0}, par exemple 1-3, 8
 Annulla	Annuler
-Peso	Poids
+Peso	Taille
 Cifrato	Chiffré
 sì	oui
 no	non

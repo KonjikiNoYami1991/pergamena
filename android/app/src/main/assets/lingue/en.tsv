@@ -4,7 +4,7 @@ Una pagina per riga	One page per row
 Due pagine affiancate	Two pages side by side
 Aspetto	Appearance
 Lingua	Language
-Colori delle pagine	Page colors
+Colori delle pagine	Page colours
 Disposizione	Layout
 Tieni acceso lo schermo mentre leggo	Keep the screen on while I read
 Controlla sempre la revoca delle firme su internet	Always check signature revocation online
@@ -39,7 +39,7 @@ Ingrandisci	Make larger
 Testo nuovo	New text
 Scrivi qui	Type here
 Grassetto	Bold
-Colore di adesso	Current color
+Colore di adesso	Current colour
 Carattere più piccolo	Smaller font
 Carattere più grande	Larger font
 Elimina il testo	Delete the text
@@ -47,7 +47,7 @@ Corpo {0}	Size {0}
 Il carattere del documento non ha tutte queste lettere: quelle nuove ne usano uno simile.	The document's font lacks some of these letters: the new ones use a similar font.
 Per non coprire ciò che c'è sotto ho stretto un poco il testo.	I narrowed the text slightly so it does not cover what is underneath.
 Nero	Black
-Grigio	Gray
+Grigio	Grey
 Rosso	Red
 Blu	Blue
 Verde	Green
@@ -105,7 +105,7 @@ Forma	Shape
 Casella di testo	Text box
 Nota	Note
 Modifica nota	Edit note
-Cambia colore	Change color
+Cambia colore	Change colour
 Sposta	Move
 Elimina annotazione	Delete annotation
 Cancella tratto	Erase stroke
@@ -125,8 +125,8 @@ Testo	Text
 Linea	Line
 Rettangolo	Rectangle
 Ellisse	Ellipse
-Evidenziazione	Highlight mark
-Sottolineatura	Underline mark
+Evidenziazione	Highlight
+Sottolineatura	Underline
 Testo barrato	Struck-through text
 Da oscurare	To be redacted
 Timbro	Stamp
@@ -139,7 +139,7 @@ Il documento non ha pagine	The document has no pages
 Nessuna pagina da unire	No pages to merge
 Si possono unire solo PDF e immagini	Only PDFs and images can be merged
 Percorso non consentito	Path not allowed
-Indirizzo non riconosciuto	Address not recognized
+Indirizzo non riconosciuto	Address not recognised
 Il file è vuoto	The file is empty
 Destinazione non disponibile	Destination not available
 Condividi	Share
@@ -161,9 +161,9 @@ Firma un documento	Sign a document
 Da foto a PDF	Photos to PDF
 Leggi	Read
 Lettura facile e voce	Easy reading and voice
-Testo grande, colori riposanti e ascolto	Large text, restful colors and listening
+Testo grande, colori riposanti e ascolto	Large text, restful colours and listening
 dislessia ascolta	dyslexia listen
-Riconosci il testo	Recognize text
+Riconosci il testo	Recognise text
 OCR in italiano e inglese, senza internet	OCR in Italian and English, offline
 tesseract scansione	tesseract scan
 Scansiona con la fotocamera	Scan with the camera
@@ -189,7 +189,7 @@ Pagine	Pages
 Unisci PDF e immagini	Merge PDFs and images
 Più file in uno solo	Several files into one
 aggiungi insieme	add together combine
-Organizza le pagine	Organize pages
+Organizza le pagine	Organise pages
 Sposta, ruota, elimina ed estrai	Move, rotate, delete and extract
 ordina	sort reorder
 Dividi il documento	Split the document
@@ -199,7 +199,7 @@ Numeri di pagina	Page numbers
 Con intestazione e piè di pagina	With header and footer
 numera	number
 Filigrana	Watermark
-Una scritta su ogni pagina	A text on every page
+Una scritta su ogni pagina	A caption on every page
 bozza riservato	draft confidential
 Più pagine per foglio	Several pages per sheet
 Per risparmiare carta, anche a opuscolo	To save paper, also as a booklet
@@ -210,29 +210,29 @@ Un documento .docx da modificare	A .docx document you can edit
 converti docx	convert docx
 PDF in immagini	PDF to images
 Una immagine PNG per pagina	One PNG image per page
-foto	photo
+foto	photo picture
 Pagine come immagini	Pages as images
-Da immagini a PDF	Images to PDF
-Foto e scansioni in un documento	Photos and scans in one document
+Da immagini a PDF	From images to PDF
+Foto e scansioni in un documento	Photos and scans into one document
 galleria jpg png	gallery jpg png
 Da Word, Excel o LibreOffice a PDF	Word, Excel or LibreOffice to PDF
 Anche PowerPoint, RTF e CSV	Also PowerPoint, RTF and CSV
 docx xlsx pptx odt ods odp converti	docx xlsx pptx odt ods odp convert
 Salva come PDF	Save as PDF
-Riduci il peso	Reduce the size
-Per inviarlo per email o PEC	To send it by email
-comprimi leggero	compress lighter smaller
+Riduci il peso	Reduce file size
+Per inviarlo per email o PEC	To send it by e-mail
+comprimi leggero	compress light shrink
 Copia più leggera	Lighter copy
 Proteggi e verifica	Protect and verify
 Verifica le firme	Verify signatures
 Chi ha firmato, e se il file è cambiato dopo	Who signed, and whether the file changed afterwards
 controlla p7m	check p7m
 Metti o togli la password	Set or remove the password
-Cifra il file con AES a 256 bit	Encrypts the file with 256-bit AES
+Cifra il file con AES a 256 bit	Encrypt the file with 256-bit AES
 proteggi	protect
 Confronta versioni	Compare versions
-Mostra che cosa è cambiato	Shows what changed
-differenze	differences
+Mostra che cosa è cambiato	Show what changed
+differenze	differences diff
 Confronta con un altro	Compare with another
 Modifiche non salvate	Unsaved changes
 Da salvare: tocca per continuare	To be saved: tap to continue
@@ -240,7 +240,7 @@ Butta le modifiche di {0}	Discard the changes to {0}
 Buttare le modifiche?	Discard the changes?
 Le modifiche non salvate di «{0}» andranno perse. Il documento originale resta com'è.	The unsaved changes to “{0}” will be lost. The original document stays as it is.
 Butta	Discard
-Riprendi da dove eri	Pick up where you left off
+Riprendi da dove eri	Resume where you were
 Svuota l'elenco dei recenti	Clear the recent list
 Svuotare l'elenco?	Clear the list?
 I documenti non vengono toccati.	The documents are not touched.
@@ -266,7 +266,7 @@ Uno dei documenti è protetto da una password: toglila prima di unirlo.	One of t
 Versione {0}, software libero con licenza AGPL 3.0 o successiva. Senza pubblicità, account o raccolta di dati. La rete serve solo a controllare la revoca delle firme, quando lo chiedi.	Version {0}, free software under the AGPL 3.0 license or later. No ads, accounts or data collection. The network is used only to check signature revocation, when you ask.
 Con il lavoro di	With the work of
 MuPDF (Artifex, AGPL 3.0) disegna e modifica i PDF.\nBouncy Castle (licenza MIT) controlla e crea le firme.\n	MuPDF (Artifex, AGPL 3.0) draws and edits PDFs.\nBouncy Castle (MIT license) checks and creates signatures.\n
-Tesseract (Apache 2.0) e Leptonica (BSD) riconoscono il testo, con i dati tessdata_fast per italiano e inglese (Apache 2.0).\n	Tesseract (Apache 2.0) and Leptonica (BSD) recognize text, with tessdata_fast data for Italian and English (Apache 2.0).\n
+Tesseract (Apache 2.0) e Leptonica (BSD) riconoscono il testo, con i dati tessdata_fast per italiano e inglese (Apache 2.0).\n	Tesseract (Apache 2.0) and Leptonica (BSD) recognise text, with tessdata_fast data for Italian and English (Apache 2.0).\n
 Regole di verifica portate da P7MReader (GPL 3.0).\nIcone Lucide (ISC), caratteri Inter e Atkinson Hyperlegible (SIL OFL 1.1).\n	Verification rules ported from P7MReader (GPL 3.0).\nLucide icons (ISC), Inter and Atkinson Hyperlegible fonts (SIL OFL 1.1).\n
 Trusted List italiana pubblicata da AgID.	Italian Trusted List published by AgID.
 Codice sorgente	Source code
@@ -323,10 +323,10 @@ Tocca le pagine da scegliere	Tap the pages to choose
 Ritaglia pagine	Crop pages
 I margini da tagliare sono più grandi della pagina {0}	The margins to cut are larger than page {0}
 Ripristina margini	Restore margins
-In basso al centro	Bottom center
+In basso al centro	Bottom centre
 In basso a destra	Bottom right
 In basso a sinistra	Bottom left
-In alto al centro	Top center
+In alto al centro	Top centre
 In alto a destra	Top right
 In alto a sinistra	Top left
 Numera pagine	Number pages
@@ -344,7 +344,7 @@ Il segnalibro non c'è più	The bookmark is no longer there
 Aggiungi segnalibro	Add bookmark
 Rinomina segnalibro	Rename bookmark
 Elimina segnalibro	Delete bookmark
-Per confrontare serve del testo: se è una scansione, prima riconoscilo con l'OCR	Comparing needs text: if it is a scan, recognize it with OCR first
+Per confrontare serve del testo: se è una scansione, prima riconoscilo con l'OCR	Comparing needs text: if it is a scan, recognise it with OCR first
 Qui c'era: 	Here there was: 
 Documento	Document
 Pagina {0}, caricamento	Page {0}, loading
@@ -402,7 +402,7 @@ C'è un'area segnata	There is one marked area
 Ci sono {0} aree segnate	There are {0} marked areas
 , ma il contenuto sotto è ancora leggibile.	, but the content underneath can still be read.
 Oscura e salva	Redact and save
-Salva così	Save as it is
+Salva così	Save like this
 Qui non si può scrivere	You cannot write here
 La posizione del documento non accetta modifiche. Scegli dove salvarne una copia.	The document's location does not accept changes. Choose where to save a copy.
 Scegli dove	Choose where
@@ -430,7 +430,7 @@ Un'area oscurata	One area redacted
 Oscurare le aree segnate?	Redact the marked areas?
 Testo, immagini e disegni sotto le aree vengono tolti davvero e, dopo il salvataggio, non si recuperano. Se il documento è firmato, la firma non sarà più valida.	Text, images and drawings under the areas are really removed and, after saving, cannot be recovered. If the document is signed, the signature will no longer be valid.
 Oscura	Redact
-Si possono organizzare solo i PDF	Only PDFs can be organized
+Si possono organizzare solo i PDF	Only PDFs can be organised
 {0} pagine scelte.pdf	{0} chosen pages.pdf
 Il documento da inserire è protetto da una password. Toglila prima di unirlo.	The document to insert is protected by a password. Remove it before merging.
 Una pagina inserita	One page inserted
@@ -448,7 +448,7 @@ Disegna a mano libera	Draw freehand
 Gomma	Eraser
 Scrivi sulla pagina	Write on the page
 Aggiungi una nota	Add a note
-Barra il testo	Strike through the text
+Barra il testo	Strike through text
 Freccia	Arrow
 Cambia	Change
 Cambia testo e immagini	Change text and images
@@ -473,12 +473,12 @@ Nuova nota	New note
 Scrivi qualcosa	Write something
 Questa pagina è una foto	This page is a photo
 Le parole fanno parte dell'immagine, quindi non si possono riscrivere. Puoi coprirle con «Oscura», aggiungere testo nuovo sopra, oppure usare 	The words are part of the image, so they cannot be rewritten. You can cover them with “Redact”, add new text on top, or use 
-«Riconosci il testo» negli strumenti per cercarle e copiarle.	“Recognize text” in the tools to search and copy them.
+«Riconosci il testo» negli strumenti per cercarle e copiarle.	“Recognise text” in the tools to search and copy them.
 Copia	Copy
 Cerca	Search
 Condividi il testo	Share the text
 Commenta	Comment
-Colore	Color
+Colore	Colour
 Copia testo	Copy text
 Copiato	Copied
 Torna a pagina {0}	Back to page {0}
@@ -501,8 +501,8 @@ sostituito	superseded
 attività cessata	activity ceased
 sospeso	on hold
 privilegi ritirati	privileges withdrawn
-Grigi	Grayscale
-Colori vivi	Vivid colors
+Grigi	Greys
+Colori vivi	Vivid colours
 Originale	Original
 Scansione	Scan
 Chiudi la scansione	Close the scan
@@ -603,10 +603,10 @@ Tocca dove metterlo. Resta in mano per i prossimi.	Tap where to put it. It stays
 Metti la tua firma a mano	Place your handwritten signature
 Scrivi un testo	Write a text
 Tocca dove scrivere.	Tap where to write.
-Spunta	Check
+Spunta	Tick
 Crocetta	Cross
 Data	Date
-Metti la data di oggi	Place today's date
+Metti la data di oggi	Put today's date
 Tocca dove mettere la data di oggi.	Tap where to put today's date.
 Pallino	Dot
 Metti un timbro	Place a stamp
@@ -670,7 +670,7 @@ l'impronta non corrisponde alla firma controfirmata	the digest does not match th
 firma detached: documento originale non incluso nel file	detached signature: original document not included in the file
 impronta e firma crittografica verificate: documento integro	digest and cryptographic signature verified: document intact
 firma crittografica non valida: documento alterato o firma corrotta	cryptographic signature not valid: document altered or signature corrupted
-l'impronta del contenuto non corrisponde: documento alterato dopo la firma	the content digest does not match: document altered after signing
+l'impronta del contenuto non corrisponde: documento alterato dopo la firma	the content's digest does not match: document altered after signing
 verifica non eseguibile ({0})	verification cannot be performed ({0})
 Integrità del documento	Document integrity
 Busta interna {0}	Inner envelope {0}
@@ -690,20 +690,20 @@ impronta e firma crittografica verificate	digest and cryptographic signature ver
 impronta o firma crittografica non valide: documento alterato o firma corrotta	digest or cryptographic signature not valid: document altered or signature corrupted
 certificato del firmatario assente	signer's certificate missing
 Modifiche dopo la firma	Changes after signing
-La firma copre l'intero file: documento non modificato dopo la firma	The signature covers the whole file: document not changed after signing
+La firma copre l'intero file: documento non modificato dopo la firma	The signature covers the whole file: document not modified after signing
 La firma non copre l'intero file	The signature does not cover the whole file
-Documento non modificato dopo la firma	Document not changed after signing
+Documento non modificato dopo la firma	Document not modified after signing
 Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)	Allowed changes were added after signing (long-term validation updates)
 Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)	Allowed changes were added after signing (form filling)
 Il documento contiene modifiche che il firmatario non ha ammesso	The document contains changes the signer did not allow
-Il documento risulta MODIFICATO dopo la firma	The document was CHANGED after signing
+Il documento risulta MODIFICATO dopo la firma	The document was MODIFIED after signing
 Il file è cresciuto dopo la firma e le aggiunte non si riescono a esaminare	The file grew after signing and the additions cannot be examined
-Legame firma-certificato	Signature-certificate binding
+Legame firma-certificato	Link between signature and certificate
 attributo signing-certificate assente	signing-certificate attribute missing
 l'attributo signing-certificate corrisponde al certificato usato	the signing-certificate attribute matches the certificate used
-l'attributo signing-certificate indica un certificato diverso da quello usato	the signing-certificate attribute points to a different certificate from the one used
+l'attributo signing-certificate indica un certificato diverso da quello usato	the signing-certificate attribute points to a certificate other than the one used
 assente: la data di firma è solo dichiarata	missing: the signing date is only declared
-l'impronta della marca non corrisponde alla firma: marca non valida	the timestamp digest does not match the signature: timestamp not valid
+l'impronta della marca non corrisponde alla firma: marca non valida	the timestamp's digest does not match the signature: timestamp not valid
 certificato della TSA non incluso nella marca	TSA certificate not included in the timestamp
 firma della marca non valida	timestamp signature not valid
 certificato TSA non attendibile: {0}	TSA certificate not trusted: {0}
@@ -718,7 +718,7 @@ certificato REVOCATO	certificate REVOKED
 certificato dell'autorità «{0}» REVOCATO	certificate of authority “{0}” REVOKED
 {0} il {1}	{0} on {1}
 stato non determinabile: server OCSP/CRL non raggiungibili o senza risposta utile	status cannot be determined: OCSP/CRL servers unreachable or without a useful answer
-nessuna revoca risultante da OCSP/CRL	no revocation found by OCSP/CRL
+nessuna revoca risultante da OCSP/CRL	no revocation reported by OCSP/CRL
 dal {0} al {1}	from {0} to {1}
 Validità del certificato	Certificate validity
 valido al momento della marca ({0})	valid at the time of the timestamp ({0})
@@ -732,13 +732,13 @@ la firma del certificato «{0}» non corrisponde all'emittente	the signature of 
 il certificato non è abilitato alle marche temporali	the certificate is not enabled for timestamps
 non ancora valido (dal {0})	not yet valid (from {0})
 scaduto il {0}, nessuna data utile per valutarlo	expired on {0}, no useful date to assess it
-certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità	self-signed certificate: no trusted certification authority vouches for the identity
+certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità	self-signed certificate: no trusted certification authority vouches for its identity
 catena completa fino a «{0}», radice non presente tra quelle attendibili	chain complete up to “{0}”, root not among the trusted ones
 l'emittente «{0}» non è tra le autorità attendibili (Trusted List AgID, archivio di sistema)	issuer “{0}” is not among the trusted authorities (AgID Trusted List, system store)
 non verificata: {0}	not verified: {0}
 Trusted List AgID	AgID Trusted List
 verificata sull'archivio di sistema	verified against the system store
-certificatore non presente nella lista	certifier not present in the list
+certificatore non presente nella lista	certification authority not in the list
 verificata fino a «{0}»	verified up to “{0}”
 al {0} il servizio «{1}» non era ancora nella lista	on {0} the service “{1}” was not yet in the list
 «{0}»: servizio {1} {2} al {3}	“{0}”: {1} service {2} on {3}
@@ -747,19 +747,19 @@ al {0} il servizio «{1}» non era ancora nella lista	on {0} the service “{1}�
 Qualificazione eIDAS	eIDAS qualification
 servizio di marca temporale qualificato (TSA/QTST) attivo al {0}	qualified timestamp service (TSA/QTST) active on {0}
 marca temporale non qualificata secondo la Trusted List	timestamp not qualified according to the Trusted List
-il certificato si dichiara qualificato, ma il certificatore non è tra i servizi qualificati della Trusted List	the certificate declares itself qualified, but the certifier is not among the qualified services of the Trusted List
-certificato non qualificato: firma elettronica avanzata	certificate not qualified: advanced electronic signature
+il certificato si dichiara qualificato, ma il certificatore non è tra i servizi qualificati della Trusted List	the certificate declares itself qualified, but the certification authority is not among the qualified services of the Trusted List
+certificato non qualificato: firma elettronica avanzata	non-qualified certificate: advanced electronic signature
 al {0} il servizio qualificato del certificatore non era attivo: la firma non è qualificata	on {0} the certifier's qualified service was not active: the signature is not qualified
 la Trusted List non conferma la qualificazione dichiarata dal certificato	the Trusted List does not confirm the qualification declared by the certificate
 certificato non qualificato secondo la Trusted List	certificate not qualified according to the Trusted List
 dispositivo qualificato gestito dal prestatore (firma remota)	qualified device managed by the provider (remote signature)
 dispositivo qualificato (QSCD)	qualified device (QSCD)
 firma elettronica qualificata (QES): certificato qualificato su {0}	qualified electronic signature (QES): qualified certificate on {0}
-firma elettronica avanzata con certificato qualificato (AdES/QC): nessun dispositivo qualificato	advanced electronic signature with qualified certificate (AdES/QC): no qualified device
+firma elettronica avanzata con certificato qualificato (AdES/QC): nessun dispositivo qualificato	advanced electronic signature with a qualified certificate (AdES/QC): no qualified device
 sigillo elettronico qualificato: certificato qualificato su {0}	qualified electronic seal: qualified certificate on {0}
-sigillo elettronico avanzato con certificato qualificato (AdES/QC): nessun dispositivo qualificato	advanced electronic seal with qualified certificate (AdES/QC): no qualified device
-certificato qualificato per siti web (QWAC): non è destinato alla firma di documenti	qualified certificate for websites (QWAC): not intended for signing documents
-certificato qualificato di tipo non determinabile dalla Trusted List	qualified certificate of a type the Trusted List cannot determine
+sigillo elettronico avanzato con certificato qualificato (AdES/QC): nessun dispositivo qualificato	advanced electronic seal with a qualified certificate (AdES/QC): no qualified device
+certificato qualificato per siti web (QWAC): non è destinato alla firma di documenti	qualified website certificate (QWAC): it is not meant for signing documents
+certificato qualificato di tipo non determinabile dalla Trusted List	qualified certificate whose type cannot be determined from the Trusted List
 impronta {0}	digest {0}
 chiave RSA a {0} bit	{0}-bit RSA key
 Algoritmi	Algorithms
@@ -777,7 +777,7 @@ precede l'inizio di validità del certificato	is before the start of the certifi
 firma crittografica	cryptographic signature
 non ancora valido	not yet valid
 non verificata	not verified
-qualificato	granted
+qualificato	qualified
 ritirato	withdrawn
 accreditato	accredited
 sotto vigilanza	under supervision
@@ -786,7 +786,7 @@ vigilanza cessata	supervision ceased
 vigilanza revocata	supervision revoked
 accreditamento cessato	accreditation ceased
 accreditamento revocato	accreditation revoked
-riconosciuto a livello nazionale	recognized at national level
+riconosciuto a livello nazionale	recognised at national level
 dismesso a livello nazionale	deprecated at national level
 La password del certificato non è giusta	The certificate password is not right
 Certificato senza nome	Unnamed certificate
@@ -891,7 +891,7 @@ Ogni tot pagine	Every so many pages
 Per capitoli ({0})	By chapter ({0})
 Scegli la cartella	Choose the folder
 Ogni parte diventa un nuovo PDF. Questo documento non cambia.	Each part becomes a new PDF. This document does not change.
-Modo	Mode
+Modo	Method
 {0} pagina {1}	{0} page {1}
 {0} pagine {1}-{2}	{0} pages {1}-{2}
 Divido il documento	Splitting the document
@@ -900,7 +900,7 @@ Un file scritto	One file written
 {0} file scritti	{0} files written
 File {0} di {1}	File {0} of {1}
 La cartella scelta non accetta nuovi file	The chosen folder does not accept new files
-Paragrafi interi con il loro carattere e colore, titoli, tabelle vere e immagini, in ordine di lettura. È il documento più comodo da correggere.	Whole paragraphs with their font and color, headings, real tables and images, in reading order. This is the easiest document to correct.
+Paragrafi interi con il loro carattere e colore, titoli, tabelle vere e immagini, in ordine di lettura. È il documento più comodo da correggere.	Whole paragraphs with their font and colour, headings, real tables and images, in reading order. This is the easiest document to correct.
 Ogni riga resta dov'era nella pagina, dentro riquadri di testo. Somiglia di più all'originale ma si corregge peggio, e le tabelle non sono tabelle.	Each line stays where it was on the page, inside text boxes. It looks more like the original but is harder to correct, and tables are not tables.
 Esporta in Word	Export to Word
 Esporta	Export
@@ -936,10 +936,10 @@ Scarico {0}	Downloading {0}
 {0} per cento	{0} percent
 Lingua non scaricata	Language not downloaded
 Non riesco a raggiungere internet.	I cannot reach the internet.
-Riconosco il testo	Recognizing the text
-Nessuna pagina da riconoscere: il testo c'è già	No pages to recognize: the text is already there
+Riconosco il testo	Recognising the text
+Nessuna pagina da riconoscere: il testo c'è già	No pages to recognise: the text is already there
 Non ho trovato parole leggibili	I found no readable words
-{0} parole riconosciute in 	{0} words recognized in 
+{0} parole riconosciute in 	{0} words recognised in 
 una pagina	one page
 {0} pagine	{0} pages
 Pagina {0}, {1} di {2}	Page {0}, {1} of {2}

@@ -2,7 +2,7 @@ Come il dispositivo	Wie das Gerät
 Automatico	Automatisch
 Una pagina per riga	Eine Seite pro Zeile
 Due pagine affiancate	Zwei Seiten nebeneinander
-Aspetto	Aussehen
+Aspetto	Darstellung
 Lingua	Sprache
 Colori delle pagine	Seitenfarben
 Disposizione	Anordnung
@@ -68,7 +68,7 @@ Preparo il testo…	Text wird vorbereitet…
 Leggi ad alta voce	Vorlesen
 Pagina {0}	Seite {0}
 Torna al documento	Zurück zum Dokument
-Lettura facile	Leichtes Lesen
+Lettura facile	Einfaches Lesen
 Testo più piccolo	Text kleiner
 Testo più grande	Text größer
 Spazio tra le righe	Zeilenabstand
@@ -78,7 +78,7 @@ Ampio	Weit
 Molto ampio	Sehr weit
 Paragrafo precedente	Vorheriger Absatz
 Paragrafo successivo	Nächster Absatz
-Velocità della voce	Sprechtempo
+Velocità della voce	Sprechgeschwindigkeit
 Preparo il testo: pagina {0} di {1}	Text wird vorbereitet: Seite {0} von {1}
 Qui non c'è testo: forse le pagine sono scansioni. Il riconoscimento del testo c'è in Pergamena per computer.	Hier gibt es keinen Text: vielleicht sind die Seiten Scans. Texterkennung gibt es in Pergamena für Computer.
 Tocca un paragrafo per cominciare da lì	Absatz antippen, um dort zu beginnen
@@ -102,7 +102,7 @@ Barra	Durchstreichen
 Segna da oscurare	Zum Schwärzen markieren
 Disegna	Zeichnen
 Forma	Form
-Casella di testo	Textfeld
+Casella di testo	Textbox
 Nota	Notiz
 Modifica nota	Notiz bearbeiten
 Cambia colore	Farbe ändern
@@ -153,7 +153,7 @@ Informazioni	Info
 Apri un documento	Dokument öffnen
 PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB	PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB
 Scansiona un foglio	Blatt scannen
-Converti in Word	In Word umwandeln
+Converti in Word	In Word konvertieren
 Documento Word	Word-Dokument
 Leggi una scansione	Scan lesen
 Unisci file	Dateien zusammenfügen
@@ -193,7 +193,7 @@ Organizza le pagine	Seiten ordnen
 Sposta, ruota, elimina ed estrai	Verschieben, drehen, löschen und herausziehen
 ordina	sortieren ordnen
 Dividi il documento	Dokument teilen
-Un file ogni tot pagine	Eine Datei alle paar Seiten
+Un file ogni tot pagine	Eine Datei alle n Seiten
 separa	trennen aufteilen
 Numeri di pagina	Seitenzahlen
 Con intestazione e piè di pagina	Mit Kopf- und Fußzeile
@@ -203,36 +203,36 @@ Una scritta su ogni pagina	Ein Schriftzug auf jeder Seite
 bozza riservato	entwurf vertraulich
 Più pagine per foglio	Mehrere Seiten pro Blatt
 Per risparmiare carta, anche a opuscolo	Spart Papier, auch als Broschüre
-libretto	heft broschüre
-Converti ed esporta	Umwandeln und exportieren
-PDF in Word	PDF zu Word
+libretto	Broschüre Heft
+Converti ed esporta	Konvertieren und exportieren
+PDF in Word	PDF in Word
 Un documento .docx da modificare	Ein .docx-Dokument zum Bearbeiten
 converti docx	umwandeln docx
-PDF in immagini	PDF zu Bildern
+PDF in immagini	PDF in Bilder
 Una immagine PNG per pagina	Ein PNG-Bild pro Seite
-foto	foto
+foto	Foto
 Pagine come immagini	Seiten als Bilder
-Da immagini a PDF	Bilder zu PDF
+Da immagini a PDF	Von Bildern zu PDF
 Foto e scansioni in un documento	Fotos und Scans in einem Dokument
 galleria jpg png	galerie jpg png
 Da Word, Excel o LibreOffice a PDF	Word, Excel oder LibreOffice zu PDF
 Anche PowerPoint, RTF e CSV	Auch PowerPoint, RTF und CSV
 docx xlsx pptx odt ods odp converti	docx xlsx pptx odt ods odp umwandeln
 Salva come PDF	Als PDF speichern
-Riduci il peso	Größe verringern
+Riduci il peso	Dateigröße verringern
 Per inviarlo per email o PEC	Zum Versenden per E-Mail
-comprimi leggero	komprimieren kleiner
+comprimi leggero	komprimieren verkleinern
 Copia più leggera	Leichtere Kopie
 Proteggi e verifica	Schützen und prüfen
 Verifica le firme	Signaturen prüfen
 Chi ha firmato, e se il file è cambiato dopo	Wer signiert hat und ob die Datei danach geändert wurde
 controlla p7m	prüfen p7m
 Metti o togli la password	Passwort setzen oder entfernen
-Cifra il file con AES a 256 bit	Verschlüsselt die Datei mit AES 256 Bit
+Cifra il file con AES a 256 bit	Datei mit AES 256 Bit verschlüsseln
 proteggi	schützen
 Confronta versioni	Versionen vergleichen
-Mostra che cosa è cambiato	Zeigt, was sich geändert hat
-differenze	unterschiede
+Mostra che cosa è cambiato	Anzeigen, was sich geändert hat
+differenze	Unterschiede
 Confronta con un altro	Mit einem anderen vergleichen
 Modifiche non salvate	Ungespeicherte Änderungen
 Da salvare: tocca per continuare	Zu speichern: zum Fortfahren tippen
@@ -240,7 +240,7 @@ Butta le modifiche di {0}	Änderungen an {0} verwerfen
 Buttare le modifiche?	Änderungen verwerfen?
 Le modifiche non salvate di «{0}» andranno perse. Il documento originale resta com'è.	Die ungespeicherten Änderungen an „{0}“ gehen verloren. Das Originaldokument bleibt, wie es ist.
 Butta	Verwerfen
-Riprendi da dove eri	Dort weitermachen, wo Sie waren
+Riprendi da dove eri	Dort fortsetzen, wo Sie waren
 Svuota l'elenco dei recenti	Liste der letzten Dokumente leeren
 Svuotare l'elenco?	Liste leeren?
 I documenti non vengono toccati.	Die Dokumente werden nicht angerührt.
@@ -312,7 +312,7 @@ Numero	Nummer
 Prima di quale pagina? Scrivi {0} per metterle in fondo.	Vor welche Seite? {0} schreiben, um sie ans Ende zu setzen.
 Serve un numero da 1 a {0}	Eine Zahl von 1 bis {0} ist nötig
 Duplica	Duplizieren
-Estrai	Herausziehen
+Estrai	Extrahieren
 Nel documento deve restare almeno una pagina	Im Dokument muss mindestens eine Seite bleiben
 Pagina eliminata, si può annullare	Seite gelöscht, rückgängig möglich
 {0} pagine eliminate, si può annullare	{0} Seiten gelöscht, rückgängig möglich
@@ -338,7 +338,7 @@ Minimo: per la posta elettronica	Minimal: für E-Mail
 Medio: si legge bene a schermo	Mittel: am Bildschirm gut lesbar
 Leggero: adatto alla stampa	Leicht: zum Drucken geeignet
 Alleggerisci	Leichter machen
-Parole chiave	Stichwörter
+Parole chiave	Schlüsselwörter
 Proprietà	Eigenschaften
 Il segnalibro non c'è più	Das Lesezeichen ist nicht mehr da
 Aggiungi segnalibro	Lesezeichen hinzufügen
@@ -436,8 +436,8 @@ Il documento da inserire è protetto da una password. Toglila prima di unirlo.	D
 Una pagina inserita	Eine Seite eingefügt
 {0} pagine inserite	{0} Seiten eingefügt
 Cerca nel documento	Im Dokument suchen
-Risultato precedente	Vorheriger Treffer
-Risultato successivo	Nächster Treffer
+Risultato precedente	Vorheriges Ergebnis
+Risultato successivo	Nächstes Ergebnis
 Chiudi la ricerca	Suche schließen
 Nessuno	Keiner
 {0} di {1}	{0} von {1}
@@ -548,7 +548,7 @@ Angolo {0}	Ecke {0}
 {0} per cento da sinistra, {1} dall'alto	{0} Prozent von links, {1} von oben
 raddrizzata	begradigt
 ombre tolte	Schatten entfernt
-puntini tolti	Punkte entfernt
+puntini tolti	Flecken entfernt
 capovolta	umgedreht
 Indice	Inhalt
 Note	Notizen
@@ -603,10 +603,10 @@ Tocca dove metterlo. Resta in mano per i prossimi.	Antippen, wohin es soll. Es b
 Metti la tua firma a mano	Eigene Unterschrift setzen
 Scrivi un testo	Einen Text schreiben
 Tocca dove scrivere.	Antippen, wo geschrieben werden soll.
-Spunta	Haken
+Spunta	Häkchen
 Crocetta	Kreuz
 Data	Datum
-Metti la data di oggi	Heutiges Datum setzen
+Metti la data di oggi	Heutiges Datum einsetzen
 Tocca dove mettere la data di oggi.	Antippen, wohin das heutige Datum soll.
 Pallino	Punkt
 Metti un timbro	Stempel setzen
@@ -814,7 +814,7 @@ invia manda	senden schicken
 Stampa	Drucken
 titolo autore metadati peso	titel autor metadaten größe
 ascolta dislessia	zuhören vorlesen legasthenie
-trova	finden
+trova	finden suchen
 Indice e segnalibri	Inhalt und Lesezeichen
 scuro notte seppia	dunkel nacht sepia
 Mostra i margini	Ränder anzeigen
