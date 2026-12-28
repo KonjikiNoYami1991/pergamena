@@ -14,7 +14,8 @@ DEFAULTS: dict[str, Any] = {
     "reader_font": "Atkinson Hyperlegible Next", "reader_size": 18, "reader_spacing": 160,
     "speech_rate": 0, "speech_lang": "auto", "ocr_langs": "ita+eng", "convert_kind": "docx", "convert_style": "auto",
     "annot_color": "#ffd43b", "text_size": 12, "ruler": False, "side_panel": True,
-    "verify_online": True, "reopen_session": False, "measure_ratio": "1", "measure_unit": "cm", "tsa_url": "",
+    "verify_online": True, "compress_suffix": "_compresso", "compress_place": "same", "compress_keep": "skip",
+    "compress_params": False, "reopen_session": False, "measure_ratio": "1", "measure_unit": "cm", "tsa_url": "",
     "tsa_user": "", "sign_way": "card", "sign_format": "pdf", "sign_driver": "", "sign_app": "",
     "aruba_user": "", "csc_url": "", "csc_user": "", "csc_signer": "", "csc_credential": "",
 }

@@ -46,6 +46,7 @@ from . import (
     worker,
 )
 from .batch import BatchDialog, FindDialog
+from .compress import CompressDialog
 from .dialogs import ANY_FILTER, IMAGE_FILTER, OFFICE_FILTER, OPEN_FILTER, PDF_FILTER, ask, tell
 from .engine import PasswordNeeded, PdfDoc, PdfError, atomic_write, merge_files, parse_ranges
 from .home import Home
@@ -374,7 +375,8 @@ class MainWindow(QMainWindow):
         act("compare", "Confronta con una versione precedente…", "git-compare", self.compare, short="Confronta",
             words="differenze")
         act("open_ocr", "Apri una scansione e riconosci il testo…", "scan-text", self.open_ocr, doc=False)
-        act("compress", "Riduci dimensioni…", "gauge", self.compress, short="Riduci", words="comprimi leggero")
+        act("compress", "Riduci il peso…", "gauge", self.compress, short="Riduci",
+            words="comprimi leggero dimensioni preset qualità ppi dpi email")
         act("export_text", "Esporta testo…", "file-text", self.export_text, short="In testo")
         act("export_images", "Esporta come immagini…", "file-image", self.export_images, short="In immagini",
             words="png jpg")
@@ -1341,6 +1343,8 @@ class MainWindow(QMainWindow):
         d.exec()
         if d.sign_files:
             self._sign(d.sign_files)
+        elif d.compress_files:
+            self._compress(d.compress_files)
 
     def find_folder(self) -> None:
         def show(path: str, page: int, words: str) -> None:
@@ -1992,27 +1996,20 @@ class MainWindow(QMainWindow):
 
     def compress(self) -> None:
         pdf = self.pdf
-        d = dialogs.CompressDialog(self)
-        if not d.exec():
-            return
-        _, dpi, quality = d.LEVELS[d.level.currentIndex()]
-        out = self._ask_save("Salva copia leggera", f"{Path(pdf.title).stem}_leggero.pdf")
-        if not out:
-            return
-        source = pdf.export_bytes()
-        before = os.path.getsize(pdf.path) if pdf.path and not pdf.modified else len(source)
+        with tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True) as tmp:
+            source = pdf.path
+            if not source or pdf.modified:      # si comprime ciò che si vede, anche se non è ancora salvato
+                source = str(Path(tmp) / f"{Path(pdf.title).stem}.pdf")
+                Path(source).write_bytes(pdf.export_bytes())
+            self._compress([source], {source: pdf.password})
 
-        def done(folder: Path) -> None:
-            data = (folder / "out.pdf").read_bytes()
-            if len(data) >= before:
-                self.say("Questo file è già compatto: nessuna copia creata, non sarebbe più leggera.")
-                return
-            atomic_write(out, data)
-            self.say(f"Da {before / 1024:.0f} a {len(data) / 1024:.0f} KB, il {100 - 100 * len(data) / before:.0f}% in "
-                     "meno.", "ok", "Apri", lambda: self.open_path(out))
-
-        self.message.setText("Riduco le dimensioni…")
-        self._process(["compress", "{tmp}/out.pdf", str(dpi), str(quality)], source, done)
+    def _compress(self, files: list[str], passwords: dict[str, str] | None = None) -> None:
+        d = CompressDialog(self, self.settings, files, passwords)
+        d.exec()
+        if len(d.made) == 1:
+            self.say("Copia leggera salvata.", "ok", "Apri", lambda: self.open_path(d.made[0]))
+        elif d.made:
+            self.say(f"Salvate {len(d.made)} copie leggere.", "ok")
 
     def export_images(self) -> None:
         self.pdf.require(pymupdf.PDF_PERM_COPY, "esportare le pagine")

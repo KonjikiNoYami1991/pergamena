@@ -10,6 +10,9 @@
 | [pyHanko](https://pypi.org/project/pyHanko/) | MIT | firme digitali |
 | [python-pkcs11](https://pypi.org/project/python-pkcs11/) | MIT | smart card e chiavette di firma |
 | [aruba-firma-digitale-remota-otp](https://github.com/diegofanesi/aruba-firma-digitale-remota-otp) di Diego Fanesi | MIT | da qui viene il modo di parlare con la firma remota Aruba; il codice è riscritto |
+| [jpegli](https://github.com/google/jpegli) con [pyjpegli](https://pypi.org/project/pyjpegli/) | BSD-3-Clause | JPEG più leggeri a pari qualità, per ridurre il peso |
+| [MozJPEG](https://github.com/mozilla/mozjpeg) con [mozjpeg-lossless-optimization](https://pypi.org/project/mozjpeg-lossless-optimization/) | BSD-3-Clause, IJG | riordino dei JPEG senza perdita |
+| [Zopfli](https://github.com/google/zopfli) con [py-zopfli](https://pypi.org/project/zopfli/) | Apache-2.0 | compressione massima di testo e caratteri |
 | [cryptography](https://pypi.org/project/cryptography/) | Apache-2.0 o BSD-3-Clause | crittografia usata da pyHanko |
 | [python-docx](https://pypi.org/project/python-docx/), [openpyxl](https://pypi.org/project/openpyxl/) | MIT | esportazione in Word ed Excel |
 | [Tesseract](https://github.com/tesseract-ocr/tesseract) con [tesserocr](https://pypi.org/project/tesserocr/) | Apache-2.0, MIT | riconoscimento del testo |

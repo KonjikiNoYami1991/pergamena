@@ -29,13 +29,6 @@ def _open(path: str, password: str) -> pymupdf.Document:
     return doc
 
 
-def _compress(doc, out: str, dpi: str, quality: str) -> None:
-    if int(dpi):
-        doc.rewrite_images(dpi_threshold=int(int(dpi) * 1.2), dpi_target=int(dpi), quality=int(quality))
-    doc.save(out, garbage=4, deflate=1, deflate_images=1, deflate_fonts=1, use_objstms=1,
-             encryption=pymupdf.PDF_ENCRYPT_KEEP)
-
-
 def _images(doc, folder: str, stem: str, dpi: str, fmt: str, pages: str) -> None:
     chosen = [int(v) for v in pages.split(",")] if pages else list(range(len(doc)))
     for n, i in enumerate(chosen):
@@ -211,6 +204,18 @@ def main(args: list[str]) -> int:
         if job == "to_pdf":
             _to_pdf(Path(source), Path(rest[0]))
             return 0
+        if job == "squeeze":
+            from . import squeeze
+            data = Path(source).read_bytes()
+            recipe = squeeze.Recipe.from_dict(json.loads(Path(rest[1]).read_text(encoding="utf-8")))
+            try:
+                made, said = squeeze.squeeze(data, recipe, password, progress)
+                said["advice"] = squeeze.advise(data, password)
+            except ValueError as exc:
+                raise PdfError("è protetto da password: aprilo e comprimilo da solo") from exc
+            Path(rest[0]).write_bytes(made)
+            (Path(rest[0]).parent / (Path(rest[0]).name + ".json")).write_text(json.dumps(said), encoding="utf-8")
+            return 0
         if job == "verify":
             (here / "info.json").write_text(json.dumps(_verify(source, password, rest[0])), encoding="utf-8")
             return 0
@@ -225,9 +230,7 @@ def main(args: list[str]) -> int:
             (here / "info.json").write_text(json.dumps(_find(*rest)))
             return 0
         doc = _open(source, password)
-        if job == "compress":
-            _compress(doc, *rest)
-        elif job == "split":
+        if job == "split":
             info = _split(doc, *rest)
         elif job == "images":
             _images(doc, *rest)

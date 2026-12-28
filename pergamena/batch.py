@@ -100,14 +100,14 @@ class BatchDialog(_Runner):
             ("Convertire le tabelle in LibreOffice Calc (ODS)", "ods"), ("Convertire in ebook EPUB", "epub"),
             ("Estrarre il testo", "txt"),
             ("Trasformare in immagini PNG", "png"), ("Creare PDF da Office, LibreOffice, foto o testo", "to_pdf"),
-            ("Riconoscere il testo delle scansioni", "ocr"), ("Ridurre il peso", "compress"),
+            ("Riconoscere il testo delle scansioni", "ocr"), ("Ridurre il peso, anche file per file", "compress"),
             ("Togliere i colori", "gray"), ("Convertire in PDF/A", "pdfa"), ("Proteggere con password", "lock"),
             ("Aggiungere una filigrana", "mark"), ("Aggiungere numeri di pagina o un'intestazione", "numbers"),
             ("Dividere ogni file", "split"), ("Unire tutti in un solo PDF", "merge"),
             ("Controllare le firme", "verify"), ("Firmare con firma digitale", "sign"), ("Stampare", "print"))
-    SUFFIX = {"ocr": "_ocr", "compress": "_compresso", "gray": "_grigio", "pdfa": "_pdfa", "lock": "_protetto",
+    SUFFIX = {"ocr": "_ocr", "gray": "_grigio", "pdfa": "_pdfa", "lock": "_protetto",
               "mark": "_filigrana", "numbers": "_numerato"}
-    NO_OUTPUT = ("verify", "print", "sign")
+    NO_OUTPUT = ("verify", "print", "sign", "compress")
     LEVELS = {"ok": "firme valide", "warn": "firme da controllare", "bad": "firme NON valide", "none": "nessuna firma"}
 
     def __init__(self, parent, langs: str, settings=None) -> None:
@@ -115,7 +115,7 @@ class BatchDialog(_Runner):
                          "sola. Gli originali non cambiano e nessun file viene sovrascritto.", "Inizia", width=620)
         self.langs, self.settings = langs, settings
         self.folder: Path | None = None
-        self.stage, self.sign_files, self.rows = "ask", [], []
+        self.stage, self.sign_files, self.compress_files, self.rows = "ask", [], [], []
         self.job = QComboBox()
         for text, key in self.JOBS:
             self.job.addItem(text, key)
@@ -185,8 +185,9 @@ class BatchDialog(_Runner):
     def _count(self) -> None:
         if self.stage == "ask":
             n = self.list.count()
-            verb = {"sign": "Vai alla firma", "print": "Stampa", "verify": "Controlla"}.get(self.job.currentData(),
-                                                                                           "Inizia")
+            verbs = {"sign": "Vai alla firma", "compress": "Scegli come ridurre", "print": "Stampa",
+                     "verify": "Controlla"}
+            verb = verbs.get(self.job.currentData(), "Inizia")
             self.ok.setText(f"{verb}: {n} file" if n > 1 else verb)
 
     def _kinds(self) -> tuple:
@@ -262,8 +263,9 @@ class BatchDialog(_Runner):
         try:
             if self.stage == "ask":
                 self.check()
-                if self.job.currentData() == "sign":
-                    self.sign_files = self.paths()
+                if self.job.currentData() in ("sign", "compress"):       # hanno una finestra tutta loro
+                    which = "sign_files" if self.job.currentData() == "sign" else "compress_files"
+                    setattr(self, which, self.paths())
                     self.accept()
                     return
                 if not self._where():
@@ -327,7 +329,6 @@ class BatchDialog(_Runner):
             "png": ["images", str(tmp / "many"), stem, "150", "png", ""],
             "to_pdf": ["to_pdf", str(out)],
             "ocr": ["ocr", str(out), self.langs],
-            "compress": ["compress", str(out), "150", "75"],
             "gray": ["new", str(out), "gray"],
             "pdfa": ["pdfa", str(out)],
             "lock": ["lock", str(out)],

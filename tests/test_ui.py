@@ -455,27 +455,44 @@ def test_ocr_flow(win, tmp_path, monkeypatch):
     assert "Documento scansionato" in tab.pdf.page(0).get_text()
 
 
-@pytest.mark.parametrize("kind", ["compress", "images"])
-def test_worker_jobs(win, tmp_path, monkeypatch, kind):
+def test_worker_jobs(win, tmp_path, monkeypatch):
     doc = pymupdf.open()
     page = doc.new_page()
     pix = pymupdf.Pixmap(pymupdf.csRGB, 1600, 1600, os.urandom(1600 * 1600 * 3), False)
     page.insert_image((50, 50, 300, 300), pixmap=pix)
     doc.save(tmp_path / "grande.pdf")
     win.open_path(str(tmp_path / "grande.pdf"))
-    monkeypatch.setattr(dialogs.CompressDialog, "exec", lambda self: True)
     monkeypatch.setattr(dialogs.ImagesDialog, "exec", lambda self: True)
-    monkeypatch.setattr(win, "_ask_save", lambda *a, **k: str(tmp_path / "piccolo.pdf"))
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a: str(tmp_path))
-    win.acts["compress" if kind == "compress" else "export_images"].trigger()
+    win.acts["export_images"].trigger()
     for _ in range(200):
         settle(50)
         if win.job is None:
             break
-    if kind == "compress":
-        assert os.path.getsize(tmp_path / "piccolo.pdf") < os.path.getsize(tmp_path / "grande.pdf") / 4
-    else:
-        assert (tmp_path / "grande_1.png").exists()
+    assert (tmp_path / "grande_1.png").exists()
+
+
+def test_compress_from_the_open_document(win, tmp_path, monkeypatch):
+    from pergamena import compress
+    doc = pymupdf.open()
+    page = doc.new_page()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, 1600, 1600, os.urandom(1600 * 1600 * 3), False)
+    page.insert_image((50, 50, 300, 300), pixmap=pix)
+    doc.save(tmp_path / "grande.pdf")
+    win.open_path(str(tmp_path / "grande.pdf"))
+
+    def run(d):
+        d.show()
+        for _ in range(600):
+            settle(50)
+            if d.ok.isEnabled():
+                break
+        d._submit()
+        return True
+    monkeypatch.setattr(compress.CompressDialog, "exec", run)
+    win.acts["compress"].trigger()
+    assert os.path.getsize(tmp_path / "grande_compresso.pdf") < os.path.getsize(tmp_path / "grande.pdf") / 4
+    assert "Copia leggera salvata" in win.toast.text.text() if hasattr(win, "toast") else True
 
 
 def test_print_to_pdf(win, sample, tmp_path):

@@ -669,21 +669,6 @@ class CropDialog(FormDialog):
         return tuple(w.value() * 72 / 25.4 for w in self.sides)
 
 
-class CompressDialog(FormDialog):
-    ICON = ("gauge", "convert")
-
-    LEVELS = (("Equilibrata: immagini a 150 dpi", 150, 75), ("Piccola: immagini a 96 dpi, per lo schermo", 96, 60),
-              ("Senza perdita: solo riordino interno", 0, 0))
-
-    def __init__(self, parent) -> None:
-        super().__init__(parent, "Riduci dimensioni", "Crea una copia più leggera. L'originale non cambia.",
-                         "Crea copia")
-        self.level = QComboBox()
-        for name, *_ in self.LEVELS:
-            self.level.addItem(name)
-        self.row("Qualità", self.level)
-
-
 class ImagesDialog(FormDialog):
     ICON = ("file-image", "convert")
 

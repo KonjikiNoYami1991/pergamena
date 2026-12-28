@@ -65,23 +65,23 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.6.0/pergamena_0.6.0_amd64.deb
-sudo apt install ./pergamena_0.6.0_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.7.0/pergamena_0.7.0_amd64.deb
+sudo apt install ./pergamena_0.7.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.6.0/pergamena-0.6.0-1.x86_64.rpm
-sudo dnf install ./pergamena-0.6.0-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.7.0/pergamena-0.7.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.7.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.6.0/pergamena-0.6.0-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.6.0-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.7.0/pergamena-0.7.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.7.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.6.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.7.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Android (telefoni e tablet, da Android 8)
 
@@ -128,6 +128,16 @@ Su Arch voce e PDF/A si aggiungono con:
   Per Word e LibreOffice scegli l'impaginazione: *scorrevole*
   (testo continuo, comodo da riscrivere), *fedele* (ogni riquadro al suo posto in caselle di testo, per manuali,
   cataloghi e volantini) oppure *automatica*, che guarda le pagine e decide.
+- **Riduci il peso**: una finestra sola per uno o molti PDF. Preset pronti (Schermo, E-mail, Stampa, Massima qualità,
+  Solo pulizia) che puoi cambiare, salvare con un nome, rinominare, eliminare e ripristinare; sotto, i parametri:
+  risoluzione per immagini a colori, in grigio e in bianco e nero, qualità delle foto, scala di grigi, caratteri,
+  dati del documento, miniature, oggetti inutili, struttura. Ogni file segue le impostazioni comuni oppure ha le
+  sue: scegli uno o più file e il pannello regola solo quelli, l'elenco dice a parole chi è diverso e come, e le
+  impostazioni si copiano da un file all'altro. Il peso nuovo è quello vero, ricalcolato a ogni scelta, con il
+  risparmio per file e totale. C'è il peso massimo (per esempio il limite della posta), un consiglio per ogni
+  documento e il confronto prima e dopo. Le foto usano jpegli e MozJPEG, con riduzione Lanczos in luce lineare;
+  disegni, schermate e bianco e nero restano senza perdita; un JPEG già leggero non viene ricompresso; testo e
+  disegni non diventano mai immagini; non esce mai un file più pesante dell'originale.
 - **Molti file insieme**: conversioni nei due sensi, OCR, riduzione del peso, PDF/A, password, filigrana, numeri di
   pagina, dividere, unire, controllo delle firme, firma e stampa. Aggiungi file o cartelle intere con le
   sottocartelle, scegli una volta le opzioni, la cartella dei risultati e come chiamarli. Un file che non va non
@@ -168,6 +178,9 @@ disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 - I campi e i segnalibri creati da soli sono dedotti dall'aspetto della pagina: vanno controllati.
 - La copia leggibile di una fattura è una comodità: fa fede l'XML.
 - Un ritaglio nasconde soltanto: per eliminare dati usa l'oscuramento.
+- Riduci il peso: il bianco e nero usa CCITT G4 e non JBIG2, che non ha un codificatore libero pronto per tutti e tre
+  i sistemi. Le immagini in CMYK, JPEG 2000 o con colori speciali restano come sono. Una copia compressa di un PDF
+  firmato non conserva la validità della firma, e la finestra lo ricorda. Manca ancora la cartella sorvegliata.
 - La conversione ricostruisce testo, stili, colonne, tabelle e immagini. I caratteri non installati vengono sostituiti,
   i grafici diventano immagini, nelle scansioni grassetto e corsivo possono perdersi. ODT e RTF richiedono LibreOffice.
 - Il raddrizzamento e l'impaginazione creano un documento nuovo, senza collegamenti.
