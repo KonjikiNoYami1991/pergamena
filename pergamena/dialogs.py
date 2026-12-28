@@ -669,6 +669,26 @@ class CropDialog(FormDialog):
         return tuple(w.value() * 72 / 25.4 for w in self.sides)
 
 
+class WebDialog(FormDialog):
+    ICON = ("globe", "convert")
+
+    def __init__(self, parent, start: str = "") -> None:
+        super().__init__(parent, "Da pagina web a PDF", "La pagina viene aperta senza finestra dal browser che hai già "
+                         "(Chrome, Edge, Chromium, Brave o Vivaldi) e stampata in PDF, con testo vero e collegamenti. "
+                         "Le pagine che chiedono di accedere si vedono come a chi non è entrato.", "Crea il PDF",
+                         width=560)
+        self.url = self.row("Indirizzo", QLineEdit(start))
+        self.url.setPlaceholderText("https://www.esempio.it/pagina")
+        self.header = QCheckBox("Aggiungi in cima data e titolo, in fondo indirizzo e numero di pagina")
+        self.form.addRow("", self.header)
+
+    def check(self) -> None:
+        from . import web
+        web.address(self.url.text())
+        if not web.browser():
+            raise PdfError(web.HINT)
+
+
 class ImagesDialog(FormDialog):
     ICON = ("file-image", "convert")
 

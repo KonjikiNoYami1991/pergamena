@@ -5,6 +5,7 @@ import json
 import contextlib
 import logging
 import os
+import re
 import signal
 import tempfile
 from pathlib import Path
@@ -96,7 +97,7 @@ GROUPS = {
                 ("In immagini", ("export_images", "save_images")),
                 ("Scansioni", ("ocr", "deskew")),
                 ("Altre versioni del PDF", ("compress", "gray", "raster", "pdfa")),
-                ("Verso il PDF", ("office_to_pdf", "images_to_pdf", "text_to_pdf")),
+                ("Verso il PDF", ("office_to_pdf", "images_to_pdf", "text_to_pdf", "web_to_pdf")),
                 ("Tanti insieme", ("batch", "sign_many", "watch_folder"))),
     "protect": (("Oscura per sempre", ("t:redact_text", "t:redact", "redact_apply")),
                 ("Proteggi", ("protect", "unprotect", "scrub")),
@@ -361,6 +362,8 @@ class MainWindow(QMainWindow):
             tip="La stessa operazione su un gruppo di documenti", words="lotto serie cartella tutti")
         act("text_to_pdf", "Da testo o Markdown a PDF…", "file-text", self.text_to_pdf, doc=False, short="Da testo",
             words="md txt")
+        act("web_to_pdf", "Da pagina web a PDF…", "globe", self.web_to_pdf, doc=False, short="Da web",
+            tip="Stampa in PDF una pagina di internet", words="sito url html internet indirizzo link")
         act("ocr", "Riconosci testo (OCR)…", "scan-text", self.run_ocr, short="OCR", words="scansione tesseract lingue")
         act("deskew", "Raddrizza scansioni", "scan-line", self.deskew, short="Raddrizza", words="storto inclinato")
         act("office_to_pdf", "Da Office o LibreOffice a PDF…", "arrow-right-left", self.office_to_pdf, doc=False,
@@ -993,6 +996,23 @@ class MainWindow(QMainWindow):
     def _open_text(self, path: str) -> None:
         self._add_new(create.from_text(path), f"{Path(path).stem}.pdf")
         self.settings.add_recent(path)
+
+    def web_to_pdf(self) -> None:
+        text = QApplication.clipboard().text().strip()
+        d = dialogs.WebDialog(self, text if text.startswith(("http://", "https://")) and len(text) < 2000 else "")
+        if not d.exec():
+            return
+        url = d.url.text().strip()
+
+        def done(folder: Path) -> None:
+            data = (folder / "out.pdf").read_bytes()
+            name = pymupdf.open("pdf", data).metadata.get("title") or "Pagina web"
+            name = " ".join(re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", name).split())[:80].rstrip(" .") or "Pagina web"
+            self._add_new(data, f"{name}.pdf")
+            self.say("Pagina trasformata in PDF: controlla e salva.", "ok")
+
+        self.message.setText("Apro la pagina e la stampo in PDF…")
+        self._process(["web", "{tmp}/out.pdf", "1" if d.header.isChecked() else "0"], url.encode(), done)
 
     def text_to_pdf(self) -> None:
         kinds = " ".join(f"*{k}" for k in create.TEXT)

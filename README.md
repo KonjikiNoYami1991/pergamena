@@ -65,23 +65,23 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.8.0/pergamena_0.8.0_amd64.deb
-sudo apt install ./pergamena_0.8.0_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.9.0/pergamena_0.9.0_amd64.deb
+sudo apt install ./pergamena_0.9.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.8.0/pergamena-0.8.0-1.x86_64.rpm
-sudo dnf install ./pergamena-0.8.0-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.9.0/pergamena-0.9.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.9.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.8.0/pergamena-0.8.0-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.8.0-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.9.0/pergamena-0.9.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.9.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.8.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.9.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Android (telefoni e tablet, da Android 8)
 
@@ -138,6 +138,12 @@ Su Arch voce e PDF/A si aggiungono con:
   disegni non diventano mai immagini; non esce mai un file più pesante dell'originale. Se vuoi, una **cartella
   sorvegliata**: ogni PDF che ci metti viene alleggerito da solo e la copia va nella sottocartella «Alleggeriti».
   È spenta finché non la accendi, mentre è accesa si vede nella barra in basso, e gli originali restano intatti.
+- **Da pagina web a PDF**: scrivi l'indirizzo e Pergamena fa aprire la pagina, senza finestra, al browser che hai già
+  (Chrome, Edge, Chromium, Brave o Vivaldi), poi la stampa in PDF con testo vero e collegamenti. Niente browser
+  incorporato, quindi niente centinaia di megabyte in più.
+- **Stampa in Pergamena, senza driver**: su macOS, in qualsiasi finestra di stampa, il menu PDF in basso ha la voce
+  «Apri in Pergamena» (la mette `install.sh`). Su Windows scegli la stampante «Microsoft Print to PDF», su Linux
+  «Stampa su file», e apri il risultato: Pergamena non installa stampanti finte né driver.
 - **Molti file insieme**: conversioni nei due sensi, OCR, riduzione del peso, PDF/A, password, filigrana, numeri di
   pagina, dividere, unire, controllo delle firme, firma e stampa. Aggiungi file o cartelle intere con le
   sottocartelle, scegli una volta le opzioni, la cartella dei risultati e come chiamarli. Un file che non va non
@@ -171,7 +177,10 @@ disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 - La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
   Un commento aggiunto dopo la firma lascia intatti i byte firmati ma viene segnalato come modifica.
 - macOS e Windows sono nuovi: vedi «Stato delle prove».
-- Moduli XFA e pulsanti con JavaScript non sono supportati. Manca una stampante virtuale.
+- Moduli XFA e pulsanti con JavaScript non sono supportati.
+- Da pagina web a PDF richiede un browser della famiglia di Chrome: con solo Firefox o Safari non funziona. Le pagine
+  dietro un accesso escono come le vede chi non è entrato. La voce nel menu PDF del Mac non è stata provata su un
+  Mac vero.
 - I campi e i segnalibri creati da soli sono dedotti dall'aspetto della pagina: vanno controllati.
 - La copia leggibile di una fattura è una comodità: fa fede l'XML.
 - Un ritaglio nasconde soltanto: per eliminare dati usa l'oscuramento.
@@ -186,11 +195,13 @@ disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 
 ## Rete
 
-La rete serve solo a tre cose, e il documento non parte mai:
+La rete serve solo a queste cose, e il documento non parte mai:
 
 - la verifica delle firme scarica la Trusted List da AgID e dalla Commissione europea e chiede ai server delle CA se un
   certificato è revocato (OCSP, CRL) o chi lo ha emesso;
 - la marca temporale, se indichi un servizio, riceve l'impronta della firma;
+- «Da pagina web a PDF» fa scaricare la pagina al tuo browser, come se la aprissi tu, ma con un profilo vuoto e
+  temporaneo: niente cronologia, niente accessi salvati;
 - le lingue dell'OCR si scaricano da GitHub quando le chiedi.
 
 La verifica in rete si spegne in Impostazioni; allora vale l'ultima lista scaricata o quella inclusa.

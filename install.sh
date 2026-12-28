@@ -27,6 +27,7 @@ mac() {
   if pgrep -qf "/$app/Contents/MacOS/pergamena"; then die 1 "Pergamena è aperta: chiudila e riprova"; fi
   if [[ ${1:-} == --uninstall ]]; then
     rm -rf "/Applications/$app" "$HOME/Applications/$app"
+    rm -f "$HOME/Library/PDF Services/Apri in Pergamena"
     printf 'Pergamena rimossa. Le preferenze restano in ~/Library/Application Support/Pergamena\n'
     return
   fi
@@ -77,6 +78,9 @@ mac() {
   mkdir -p "$target"
   rm -rf "${target:?}/$app"
   ditto "$dir/dist/$app" "$target/$app"
+  # la voce «Apri in Pergamena» nel menu PDF di ogni finestra di stampa: nessun driver, basta un collegamento
+  mkdir -p "$HOME/Library/PDF Services"
+  ln -sfn "$target/$app" "$HOME/Library/PDF Services/Apri in Pergamena"
   printf '\nFatto: %s. La trovi anche nel Launchpad.\n' "$target/$app"
 }
 

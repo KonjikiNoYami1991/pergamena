@@ -191,6 +191,10 @@ def main(args: list[str]) -> int:
             from . import tools
             tools.office_to_pdf(Path(rest[0]), Path(rest[1]))
             return 0
+        if job == "web":
+            from . import web
+            web.to_pdf(Path(source).read_text(encoding="utf-8"), rest[0], header=rest[1] == "1")
+            return 0
         if job == "to_pdf":
             _to_pdf(Path(source), Path(rest[0]))
             return 0

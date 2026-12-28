@@ -1,9 +1,13 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.9.0", "2026-12-28", (
+        "Da pagina web a PDF, con testo vero e collegamenti, usando il browser che hai già",
+        "Su macOS la voce «Apri in Pergamena» nel menu PDF di ogni finestra di stampa",
+    )),
     ("0.8.0", "2026-12-28", (
         "Tolta la firma con smart card, chiavetta e firma remota: resta quella con un certificato in un file",
         "Restano la firma di molti file insieme, la firma a mano e tutta la verifica delle firme",

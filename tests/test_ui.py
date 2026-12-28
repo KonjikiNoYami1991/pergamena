@@ -9,7 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox, QToolButton
 
 from pergamena import dialogs, edit_ops, mainwindow, ocr, reflow, signdialog
-from pergamena.engine import PdfDoc
+from pergamena.engine import PdfDoc, PdfError
 from pergamena.settings import Settings
 from pergamena.theme import PALETTES, contrast, load_fonts, theme
 from tests.conftest import build_pdf, envelope
@@ -956,6 +956,44 @@ def test_watched_folder_is_visible_while_on(win, tmp_path, monkeypatch):
     assert "Cartella sorvegliata accesa" in win.watch_chip.accessibleName()
     turn(False)
     assert not win.watch_chip.isVisible() and not win.watcher.timer.isActive()
+
+
+CHROMIUM = next((p for p in ("/opt/pw-browsers/chromium", "/usr/bin/chromium", "/usr/bin/google-chrome")
+                 if os.path.exists(p)), "")
+
+
+@pytest.mark.skipif(not CHROMIUM, reason="serve un browser della famiglia di Chrome")
+def test_web_page_to_pdf(win, tmp_path, monkeypatch):
+    from pergamena import web
+    monkeypatch.setenv("PERGAMENA_BROWSER", CHROMIUM)
+    monkeypatch.setenv("PERGAMENA_BROWSER_NO_SANDBOX", "1")
+    page = tmp_path / "orari.html"
+    page.write_text("<html><head><title>Orari: biblioteca/2026</title></head><body><h1>Orari</h1>"
+                    "<a href='https://www.esempio.it/'>collegamento</a>"
+                    "<script>document.body.insertAdjacentHTML('beforeend', '<p>Scritto dopo</p>')</script>"
+                    "</body></html>",
+                    encoding="utf-8")
+
+    def fill(d):
+        d.url.setText(str(page))
+        d._submit()
+        return d.result()
+    monkeypatch.setattr(dialogs.WebDialog, "exec", fill)
+    win.acts["web_to_pdf"].trigger()
+    wait_job(win)
+    text = win.pdf.doc[0].get_text()
+    assert "Orari" in text and "Scritto dopo" in text and win.pdf.title == "Orari biblioteca 2026.pdf"
+    assert win.pdf.doc[0].get_links()[0]["uri"].startswith("https://www.esempio.it")
+    # indirizzi: solo pagine web, niente che il browser possa prendere per un comando
+    assert web.address("www.esempio.it/a?b=1") == "https://www.esempio.it/a?b=1"
+    for bad in ("", "--remote-debugging-port=9222 x", "ftp://esempio.it/x", "https://"):
+        with pytest.raises(PdfError):
+            web.address(bad)
+    monkeypatch.setenv("PERGAMENA_BROWSER", str(tmp_path / "non-c-e"))
+    assert web.browser() is None
+    d = dialogs.WebDialog(win, "https://www.esempio.it")
+    d._submit()
+    assert "Chrome, Edge" in d.error.text() and "Salva come PDF" in d.error.text()
 
 
 def test_bookmarks_from_titles(win):
