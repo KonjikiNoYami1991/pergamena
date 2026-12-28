@@ -99,7 +99,8 @@ Quando una versione viene pubblicata, tra i suoi file ci sono anche `Pergamena-�
 vuoi e si apre `pergamena.exe`: niente menu Start né «Apri con», per quelli usa `install.ps1`) e
 `Pergamena-…-macos-arm64.zip` (si scompatta e si trascina in Applicazioni). Nessuno dei due è firmato: Windows
 SmartScreen e Gatekeeper avvisano alla prima apertura. Sul Mac, se l'app viene bloccata: Impostazioni di Sistema >
-Privacy e sicurezza > «Apri comunque». I pacchetti li costruisce GitHub con il pulsante «Run workflow»; quelli per
+Privacy e sicurezza > «Apri comunque». I pacchetti li costruisce GitHub con il pulsante «Run workflow»: restano in una bozza privata finché non si spunta
+«Pubblica la versione»; quelli per
 ARM, Windows e macOS non sono ancora mai stati costruiti né provati.
 
 ### Android (telefoni e tablet, da Android 8)

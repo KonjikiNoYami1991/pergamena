@@ -1,11 +1,17 @@
-# A ogni modifica: prove. Con «Run workflow» nella pagina Actions: anche pacchetti e pubblicazione
-# della versione scritta in pergamena/__init__.py.
+# A ogni modifica: prove. Con «Run workflow» nella pagina Actions: anche i pacchetti della versione scritta in
+# pergamena/__init__.py, raccolti in una bozza che vede solo chi gestisce il repository (pagina Releases).
+# La versione diventa pubblica, e nasce il tag, solo spuntando «Pubblica la versione».
 name: Prove e pacchetti
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      pubblica:
+        description: "Pubblica la versione (senza spunta i pacchetti restano in una bozza che vedi solo tu)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -52,7 +58,7 @@ jobs:
       - name: Installazione dai sorgenti
         if: runner.os == 'macOS'
         run: ./install.sh
-  # Da qui in giù solo con «Run workflow». La versione nasce come bozza e diventa pubblica quando c'è tutto.
+  # Da qui in giù solo con «Run workflow». I file vanno in una bozza; pubblicarla è una scelta a parte.
   draft:
     if: github.event_name == 'workflow_dispatch'
     needs: test
@@ -146,7 +152,7 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - name: Impronte e pubblicazione
+      - name: Impronte, ed eventuale pubblicazione
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -155,4 +161,8 @@ jobs:
           gh release download "$tag" --dir all --pattern '*.deb' --pattern '*.rpm' --pattern '*.pkg.tar.zst' --pattern '*.zip'
           (cd all && sha256sum ./* > SHA256SUMS && cat SHA256SUMS)
           gh release upload "$tag" --clobber all/SHA256SUMS
-          gh release edit "$tag" --draft=false
+          if [[ "${{ inputs.pubblica }}" == "true" ]]; then
+            gh release edit "$tag" --draft=false
+          else
+            echo "Pacchetti pronti nella bozza $tag: non pubblicata."
+          fi
