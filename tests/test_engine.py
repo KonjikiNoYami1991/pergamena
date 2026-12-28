@@ -715,6 +715,91 @@ def test_other_systems(tmp_path, monkeypatch):
     speech.mac_voice.cache_clear()
 
 
+def _scan(tmp_path, turn=0.0, shade=False, rotation=0):
+    """Una pagina di testo vero resa come scansione: storta, capovolta o in ombra. Restituisce anche le parole."""
+    import numpy as np
+    src = pymupdf.open()
+    page = src.new_page(width=420, height=595)
+    lines = ["Verbale della riunione", "Il consiglio approva il bilancio preventivo", "con dodici voti favorevoli",
+             "e rinvia la discussione sulla biblioteca", "alla seduta di giovedì prossimo"]
+    for k, line in enumerate(lines):
+        page.insert_text((50, 90 + 34 * k), line, fontsize=15)
+    words = {w[4]: pymupdf.Rect(w[:4]) for w in page.get_text("words") if len(w[4]) > 8}
+    centre = pymupdf.Point(210, 297.5)
+    moving = pymupdf.Matrix(1, 0, 0, 1, -centre.x, -centre.y) * pymupdf.Matrix(turn) \
+        * pymupdf.Matrix(1, 0, 0, 1, centre.x, centre.y)
+    pix = page.get_pixmap(matrix=moving * pymupdf.Matrix(200 / 72, 200 / 72), clip=None, alpha=False,
+                          colorspace=pymupdf.csGRAY)
+    # il disegno girato esce in un riquadro più grande: si rimette nel foglio, come fa uno scanner
+    full = np.full((round(595 * 200 / 72), round(420 * 200 / 72)), 255, np.uint8)
+    got = np.frombuffer(pix.samples, np.uint8).reshape(pix.height, pix.width)
+    y0, x0 = max(0, -pix.y), max(0, -pix.x)
+    part = got[y0:y0 + full.shape[0] - max(0, pix.y), x0:x0 + full.shape[1] - max(0, pix.x)]
+    full[max(0, pix.y):max(0, pix.y) + part.shape[0], max(0, pix.x):max(0, pix.x) + part.shape[1]] = part
+    if shade:
+        ramp = np.linspace(1.0, .22, full.shape[1], dtype=np.float32)[None, :]
+        full = (full * ramp).astype(np.uint8)
+    image = pymupdf.Pixmap(pymupdf.csGRAY, full.shape[1], full.shape[0], full.tobytes(), False)
+    doc = pymupdf.open()
+    p = doc.new_page(width=420, height=595)
+    p.insert_image(p.rect, pixmap=image)
+    p.set_rotation(rotation)
+    path = tmp_path / f"scan-{turn}-{shade}-{rotation}.pdf"
+    doc.save(path)
+    where = {k: (r.tl + r.br) / 2 * moving for k, r in words.items()}
+    return str(path), where, " ".join(lines)
+
+
+def _recognise(path, app):
+    pdf = PdfDoc.open(path)
+    job, done = ocr.OcrJob(pdf, [0], "ita"), []
+    job.finished.connect(lambda n, e: done.append((n, e)))
+    job.start()
+    for _ in range(900):
+        app.processEvents()
+        if done:
+            break
+        job.pool.waitForDone(50)
+    assert done == [(1, "")]
+    return pdf
+
+
+@pytest.mark.skipif(ocr.tesserocr is None, reason="serve tesserocr")
+@pytest.mark.parametrize("turn,shade,rotation", [(9.0, False, 0), (-14.0, False, 0), (180.0, False, 0),
+                                                 (184.0, True, 0), (0.0, True, 0), (6.0, False, 90)])
+def test_ocr_reads_crooked_dark_and_upside_down_pages(tmp_path, app, turn, shade, rotation):
+    path, where, wanted = _scan(tmp_path, turn, shade, rotation)
+    pdf = _recognise(path, app)
+    read = " ".join(text(pdf).split())
+    assert sum(w in read for w in wanted.split()) >= len(wanted.split()) - 1, read
+    # il testo invisibile sta sopra le parole vere, anche se per leggerle la pagina è stata girata
+    found = {w[4]: (pymupdf.Rect(w[:4]).tl + pymupdf.Rect(w[:4]).br) / 2 for w in pdf.doc[0].get_text("words")}
+    checked = [abs(found[k] - p) for k, p in where.items() if k in found]
+    assert len(checked) >= len(where) - 1 and max(checked) < 4, checked
+    # annullare toglie il testo, e la pagina non cambia aspetto
+    pdf.undo()
+    assert not pdf.has_text(0)
+
+
+def test_scan_preparation_leaves_good_pages_alone(tmp_path):
+    import numpy as np
+
+    from pergamena import scanprep
+    path, _, _ = _scan(tmp_path)
+    page = pymupdf.open(path)[0]
+    shot = scanprep.capture(page)
+    assert shot.angle == 0
+    ready = scanprep.finish(shot)
+    assert ready.notes == () and ready.image[:2] == b"P5"
+    # una fascia scura con il titolo bianco resta leggibile: non è un'ombra da togliere
+    gray = np.full((600, 900), 250, np.uint8)
+    gray[200:300] = 40
+    gray[235:265, 100:500] = 255
+    flat = scanprep.flatten(gray)
+    assert flat[250, 300] > 200 and flat[220, 700] < 90
+    assert scanprep.skew(np.full((300, 300), 255, np.uint8)) == 0
+
+
 def test_ocr_languages(monkeypatch, tmp_path):
     """Italiano e inglese sono inclusi; una lingua scaricata vale solo se è integra."""
     import hashlib

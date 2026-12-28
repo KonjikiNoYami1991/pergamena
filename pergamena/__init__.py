@@ -1,9 +1,14 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.10.1"
+__version__ = "0.11.0"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.11.0", "2026-12-28", (
+        "OCR: le pagine storte, capovolte, coricate, in ombra o fotografate col telefono ora si leggono",
+        "OCR: il testo invisibile resta sopra le parole anche quando la pagina è storta",
+        "Da scansione a Word: le pagine storte o capovolte escono dritte",
+    )),
     ("0.10.1", "2026-12-28", (
         "Riduci il peso: su Windows e macOS le immagini non venivano alleggerite, mancava una libreria",
         "Pacchetti Linux anche per processori ARM a 64 bit",

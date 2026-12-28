@@ -1,5 +1,8 @@
 """OCR con Tesseract: aggiunge un livello di testo invisibile alle scansioni.
 
+Prima di leggere, la pagina viene raddrizzata, girata dal verso giusto e liberata da ombre e puntini
+(scanprep): su pagine storte, capovolte o fotografate è la differenza tra leggere quasi tutto e quasi niente.
+
 Tesseract è dentro Pergamena (pacchetto tesserocr) con italiano e inglese già pronti. Le altre
 lingue si scaricano dal progetto Tesseract. Dove tesserocr non c'è, come su macOS prima del 15,
 si usa quello installato nel sistema.
@@ -9,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
+import re
 import ssl
 import subprocess
 import tempfile
@@ -18,7 +22,7 @@ from pathlib import Path
 import pymupdf
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
-from . import paths
+from . import paths, scanprep
 from .engine import PdfDoc, PdfError, atomic_write
 
 os.environ.setdefault("OMP_THREAD_LIMIT", "1")      # una pagina per filo di esecuzione rende di più
@@ -173,8 +177,68 @@ def install_hint() -> str:
         paths.install_hint("tesseract")
 
 
+def _confidence(langs: str):
+    """Quanto Tesseract si fida di ciò che legge in un ritaglio: serve a scanprep per capire il verso."""
+    if tesserocr is None:
+        return None
+
+    def measure(gray) -> float:
+        with tesserocr.PyTessBaseAPI(path=_tessdata(langs), lang=langs) as api:
+            api.SetVariable("user_defined_dpi", str(DPI))
+            api.SetImageBytes(gray.tobytes(), gray.shape[1], gray.shape[0], 1, gray.shape[1])
+            api.Recognize()
+            return float(api.MeanTextConf())
+    return measure
+
+
+def read(shot: scanprep.Capture, langs: str) -> tuple[bytes, pymupdf.Matrix]:
+    """Il testo invisibile di una pagina già disegnata, e la matrice che lo riporta sopra la pagina."""
+    ready = scanprep.finish(shot, _confidence(langs))
+    if ready.notes:
+        log.info("pagina preparata: %s", ", ".join(ready.notes))
+    return read_page(ready.image, langs), ready.matrix
+
+
+def place(page: pymupdf.Page, data: bytes, matrix: pymupdf.Matrix) -> None:
+    """Mette il testo invisibile sopra la pagina, anche se per leggerla è stata girata di un angolo qualsiasi.
+
+    `show_pdf_page` sa girare solo di quarti di giro: gli si fa inserire il livello, poi si riscrive la
+    trasformazione con quella esatta."""
+    layer = pymupdf.open("pdf", data)
+    try:
+        if not layer[0].get_text().strip():
+            return
+        height = layer[0].rect.height
+        rotation = page.rotation
+        # dallo spazio del livello (y verso l'alto) ai punti dell'immagine, alla pagina, al PDF senza rotazione
+        whole = pymupdf.Matrix(1, 0, 0, -1, 0, height) * pymupdf.Matrix(DPI / 72, DPI / 72) * ~matrix
+        whole *= page.derotation_matrix
+        page.set_rotation(0)
+        whole *= ~page.transformation_matrix
+        before = set(page.get_contents())
+        page.show_pdf_page(page.rect, layer, 0)
+        page.set_rotation(rotation)
+        doc = page.parent
+        for xref in page.get_contents():
+            if xref in before:
+                continue
+            found = re.search(rb"/(\S+)\s+Do", doc.xref_stream(xref))
+            if not found:
+                continue
+            name = found[1].decode()
+            kind, form = doc.xref_get_key(page.xref, f"Resources/XObject/{name}")
+            if kind != "xref":
+                continue
+            # show_pdf_page adatta il livello al rettangolo dentro il suo involucro: lì non serve più
+            doc.xref_set_key(int(form.split()[0]), "Matrix", "[1 0 0 1 0 0]")
+            numbers = " ".join(f"{v:.6f}" for v in whole)
+            doc.update_stream(xref, f"q {numbers} cm /{name} Do Q".encode())
+    finally:
+        layer.close()
+
+
 def read_page(png: bytes, langs: str) -> bytes:
-    """Un PDF di una pagina con il solo testo invisibile."""
+    """Un PDF di una pagina con il solo testo invisibile. Accetta PNG oppure PGM."""
     if tesserocr is None:
         cmd = [paths.find("tesseract"), "stdin", "stdout", "-l", langs, "--dpi", str(DPI),
                "-c", "textonly_pdf=1", "pdf"]
@@ -183,7 +247,7 @@ def read_page(png: bytes, langs: str) -> bytes:
             raise PdfError(res.stderr.decode(errors="replace")[-300:])
         return res.stdout
     with tempfile.TemporaryDirectory(prefix="pergamena-ocr-", ignore_cleanup_errors=True) as tmp:
-        source, out = os.path.join(tmp, "in.png"), os.path.join(tmp, "out")
+        source, out = os.path.join(tmp, "in.pgm" if png[:2] == b"P5" else "in.png"), os.path.join(tmp, "out")
         Path(source).write_bytes(png)
         with tesserocr.PyTessBaseAPI(path=_tessdata(langs), lang=langs) as api:
             for key, value in (("tessedit_create_pdf", "1"), ("textonly_pdf", "1"), ("user_defined_dpi", str(DPI))):
@@ -194,22 +258,23 @@ def read_page(png: bytes, langs: str) -> bytes:
 
 
 class _Signals(QObject):
-    done = Signal(int, bytes, str)
+    done = Signal(int, object, str)
 
 
 class _Job(QRunnable):
-    def __init__(self, job: OcrJob, index: int, png: bytes) -> None:
+    def __init__(self, job: OcrJob, index: int, shot: scanprep.Capture) -> None:
         super().__init__()
-        self.job, self.index, self.png = job, index, png
+        self.job, self.index, self.shot = job, index, shot
 
     def run(self) -> None:
         if self.job.cancelled:
-            self.job.signals.done.emit(self.index, b"", "")
+            self.job.signals.done.emit(self.index, None, "")
             return
         try:
-            self.job.signals.done.emit(self.index, read_page(self.png, self.job.langs), "")
+            self.job.signals.done.emit(self.index, read(self.shot, self.job.langs), "")
         except Exception as exc:
-            self.job.signals.done.emit(self.index, b"", str(exc))
+            log.warning("OCR non riuscito", exc_info=True)
+            self.job.signals.done.emit(self.index, None, str(exc))
 
 
 class OcrJob(QObject):
@@ -220,7 +285,7 @@ class OcrJob(QObject):
     def __init__(self, pdf: PdfDoc, pages: list[int], langs: str, parent=None) -> None:
         super().__init__(parent)
         self.pdf, self.pages, self.langs = pdf, list(pages), langs
-        self.results: dict[int, bytes] = {}
+        self.results: dict[int, tuple[bytes, pymupdf.Matrix]] = {}
         self.cancelled = False
         self.error = ""
         self._queue = list(pages)
@@ -239,13 +304,13 @@ class OcrJob(QObject):
         # le pagine si disegnano poche alla volta: a 300 dpi pesano parecchio
         while self._queue and self._running < self.pool.maxThreadCount() and not self.cancelled:
             i = self._queue.pop(0)
-            pix = self.pdf.page(i).get_pixmap(dpi=DPI, colorspace=pymupdf.csGRAY, alpha=False)
+            shot = scanprep.capture(self.pdf.page(i), DPI)
             self._running += 1
-            self.pool.start(_Job(self, i, pix.tobytes("png")))
+            self.pool.start(_Job(self, i, shot))
         if not self._running:
             self._finish()
 
-    def _done(self, i: int, data: bytes, err: str) -> None:
+    def _done(self, i: int, data, err: str) -> None:
         self._running -= 1
         self._completed += 1
         if data:
@@ -272,16 +337,9 @@ class OcrJob(QObject):
         self.finished.emit(len(self.results), self.error)
 
 
-def apply(pdf: PdfDoc, results: dict[int, bytes]) -> None:
+def apply(pdf: PdfDoc, results: dict[int, tuple[bytes, pymupdf.Matrix]]) -> None:
     if max(results) >= pdf.count:
         raise PdfError("Il documento è cambiato durante il riconoscimento: riprova.")
     with pdf.edit("Riconosci testo (OCR)", None, at=min(results)):
-        for i, data in results.items():
-            page = pdf.page(i)
-            layer = pymupdf.open("pdf", data)
-            rotation = page.rotation
-            area = pymupdf.Rect(0, 0, page.rect.width, page.rect.height) * page.derotation_matrix
-            page.set_rotation(0)
-            page.show_pdf_page(area, layer, 0, rotate=rotation, keep_proportion=False)
-            page.set_rotation(rotation)
-            layer.close()
+        for i, (data, matrix) in results.items():
+            place(pdf.page(i), data, matrix)

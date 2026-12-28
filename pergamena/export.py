@@ -28,15 +28,25 @@ _BAD_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 def recognise(doc: pymupdf.Document, langs: str, progress: Progress = quiet) -> int:
     """Aggiunge il testo alle pagine che sono solo fotografie. Lavora sulla copia da convertire."""
-    from . import ocr
+    from . import ocr, scanprep
     todo = [i for i, page in enumerate(doc) if not page.get_text().strip() and page.get_images()]
     for n, i in enumerate(todo):
         page = doc[i]
         if page.rotation:
             page.remove_rotation()
-        pix = page.get_pixmap(dpi=ocr.DPI, colorspace=pymupdf.csGRAY, alpha=False)
-        layer = pymupdf.open("pdf", ocr.read_page(pix.tobytes("png"), langs))
-        page.show_pdf_page(page.rect, layer, 0, keep_proportion=False)
+        data, matrix = ocr.read(scanprep.capture(page, ocr.DPI), langs)
+        if matrix.a > 0 and abs(matrix.b) < .002 * matrix.a:
+            ocr.place(page, data, matrix)
+        else:
+            # Pagina storta o capovolta: in un documento da modificare il testo deve stare dritto, quindi nella
+            # copia la pagina diventa la sua immagine raddrizzata, con il testo sopra.
+            layer = pymupdf.open("pdf", data)
+            pix = page.get_pixmap(matrix=matrix * pymupdf.Matrix(.5, .5), alpha=False)
+            fresh = doc.new_page(i + 1, width=layer[0].rect.width, height=layer[0].rect.height)
+            fresh.insert_image(fresh.rect, pixmap=pix)
+            fresh.show_pdf_page(fresh.rect, layer, 0)
+            layer.close()
+            doc.delete_page(i)
         progress(n + 1, len(todo))
     return len(todo)
 

@@ -65,16 +65,16 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10.1/pergamena_0.10.1_amd64.deb
-sudo apt install ./pergamena_0.10.1_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.11.0/pergamena_0.11.0_amd64.deb
+sudo apt install ./pergamena_0.11.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10.1/pergamena-0.10.1-1.x86_64.rpm
-sudo dnf install ./pergamena-0.10.1-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.11.0/pergamena-0.11.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.11.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10.1/pergamena-0.10.1-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.10.1-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.11.0/pergamena-0.11.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.11.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit con glibc 2.39 o successiva. Per i processori ARM a 64 bit (aarch64: Raspberry Pi 5,
@@ -83,7 +83,7 @@ unico sceglie da solo. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.10.1-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.11.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Quali processori, e i pacchetti già pronti
 
@@ -121,6 +121,14 @@ Alcune funzioni usano programmi del sistema. Se mancano, Pergamena dice come ins
 
 Il riconoscimento del testo (Tesseract) è già dentro Pergamena, con italiano e inglese. Le altre lingue si scaricano
 dalla finestra dell'OCR. Solo su macOS 14 serve il Tesseract di Homebrew: ci pensa `install.sh`.
+
+Prima di leggere, Pergamena prepara la pagina: la raddrizza, la gira dal verso giusto se è capovolta o coricata,
+toglie ombre, carta colorata e i puntini dei fax. Su un banco di 43 pagine con testo noto (italiano e inglese, 39
+costruite e rovinate apposta, 4 scansioni vere del progetto Tesseract) i caratteri sbagliati scendono dal 14,9% allo
+0,9%; quasi tutto il guadagno viene da pagine storte, capovolte, in ombra e fotografate. Resta debole la pagina
+fotografata curva, come quella di un libro aperto (dal 3 al 9% di errori), e il verso si corregge solo con il
+Tesseract incluso, non con quello di Homebrew. I modelli più grandi di Tesseract («best») sul banco non hanno dato
+vantaggi misurabili e sono due volte e mezzo più lenti: restano quelli veloci.
 Su Arch voce e PDF/A si aggiungono con:
 `sudo pacman -S speech-dispatcher espeak-ng ghostscript`
 
