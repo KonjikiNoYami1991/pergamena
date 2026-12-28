@@ -204,7 +204,7 @@ class SignDialog(_Runner):
 
         self.way.setCurrentIndex(max(0, self.way.findData(get("sign_way"))))
         self.format.setCurrentIndex(max(0, self.format.findData(get("sign_format"))))
-        self.page.setCurrentIndex(2 if files else 0)
+        self.page.setCurrentIndex(2 if len(files) == 1 else 0)     # molti file: ognuno ha la sua ultima pagina
         for box in (self.way, self.format, self.page, self.place):
             box.currentIndexChanged.connect(self._sync)
         self.cert.currentIndexChanged.connect(self._explain)
