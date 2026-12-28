@@ -996,6 +996,38 @@ def test_web_page_to_pdf(win, tmp_path, monkeypatch):
     assert "Chrome, Edge" in d.error.text() and "Salva come PDF" in d.error.text()
 
 
+def test_calculated_field_from_the_window(win, sample, monkeypatch):
+    pdf = PdfDoc.open(sample)
+    for k, name in enumerate(("a", "b", "somma")):
+        pdf.add_field(0, "text", (50, 300 + 30 * k, 200, 320 + 30 * k), name)
+    pdf.save()
+    win.open_path(sample)
+
+    def fill(d):
+        d.target.setCurrentIndex(2)
+        d.op.setCurrentIndex(d.op.findData("SUM"))
+        d._submit()
+        assert d.error.isVisibleTo(d) and "Spunta" in d.error.text()
+        for k in range(d.sources.count()):
+            d.sources.item(k).setCheckState(Qt.CheckState.Checked)
+        d._submit()
+        return d.result()
+    monkeypatch.setattr(dialogs.CalcDialog, "exec", fill)
+    win.acts["calc_field"].trigger()
+    settle()
+    ws = {x.field_name: x.xref for x in win.pdf.widgets(0)}
+    win.pdf.set_field(0, ws["a"], "2,5")
+    win.pdf.set_field(0, ws["b"], "3")
+    assert next(x.field_value for x in win.pdf.widgets(0) if x.field_name == "somma") == "5.5"
+    d = dialogs.CalcDialog(win, win.pdf, [(n, 0, x, n) for n, x in ws.items()])
+    d.target.setCurrentIndex(2)
+    assert d.op.currentData() == "SUM" and d.values()[3] == ["a", "b"]
+    win.acts["undo"].trigger()
+    win.acts["undo"].trigger()
+    win.acts["undo"].trigger()
+    assert win.pdf.calculation(ws["somma"]) is None
+
+
 def test_bookmarks_from_titles(win):
     doc = pymupdf.open()
     for n in range(2):

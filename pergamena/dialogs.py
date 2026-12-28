@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import APP_NAME, CHANGELOG, __version__, ocr
-from .engine import PdfError, parse_ranges
+from .engine import CALCS, PdfError, parse_ranges
 from .export import OPEN
 from .paths import log_file
 from .panels import SignaturesPanel
@@ -687,6 +687,68 @@ class WebDialog(FormDialog):
         web.address(self.url.text())
         if not web.browser():
             raise PdfError(web.HINT)
+
+
+class CalcDialog(FormDialog):
+    """Un campo che si riempie da solo: somma, prodotto, media, minimo o massimo di altri campi."""
+    ICON = ("list-checks", "edit")
+
+    def __init__(self, parent, pdf, fields: list[tuple[str, int, int, str]]) -> None:
+        super().__init__(parent, "Calcolo del campo", "Il campo scelto si riempie da solo con i numeri degli altri, "
+                         "e si aggiorna a ogni modifica. Funziona anche in Acrobat e negli altri lettori che fanno "
+                         "i calcoli.", "Applica", width=520)
+        self.pdf, self.fields = pdf, fields
+        self.target = QComboBox()
+        for text, _, _, _ in fields:
+            self.target.addItem(text)
+        self.row("Campo del risultato", self.target)
+        self.op = QComboBox()
+        self.op.addItem("Nessun calcolo", None)
+        for key, text in CALCS.items():
+            self.op.addItem(text, key)
+        self.row("Operazione", self.op)
+        self.sources = QListWidget()
+        self.sources.setMinimumHeight(theme.px(150))
+        self.row("Campi da cui prendere i numeri", self.sources, "Spazio per spuntare o togliere")
+        self.digits = QSpinBox()
+        self.digits.setRange(0, 6)
+        self.row("Cifre dopo la virgola", self.digits)
+        self.warn = label("", "small", True)
+        self.form.addRow(self.warn)
+        self.target.currentIndexChanged.connect(self._load)
+        self.op.currentIndexChanged.connect(lambda: self.sources.setEnabled(self.op.currentData() is not None))
+        self._load()
+
+    def _load(self) -> None:
+        _, _, xref, own = self.fields[self.target.currentIndex()]
+        now = self.pdf.calculation(xref)
+        op, names, digits = now or (None, [], 2)
+        self.op.setCurrentIndex(max(0, self.op.findData(op)))
+        self.digits.setValue(digits)
+        self.sources.clear()
+        seen = set()
+        for _, _, _, name in self.fields:
+            if name == own or name in seen:
+                continue
+            seen.add(name)
+            item = QListWidgetItem(name, self.sources)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if name in names else Qt.CheckState.Unchecked)
+        self.sources.setEnabled(op is not None)
+        custom = now is None and self.pdf.has_script(xref)
+        self.warn.setText("Questo campo ha già un calcolo scritto a mano da chi ha fatto il modulo: "
+                          "se applichi, lo sostituisci." if custom else "")
+        self.warn.setVisible(custom)
+
+    def values(self) -> tuple[int, int, str | None, list[str], int]:
+        _, page, xref, _ = self.fields[self.target.currentIndex()]
+        names = [self.sources.item(k).text() for k in range(self.sources.count())
+                 if self.sources.item(k).checkState() == Qt.CheckState.Checked]
+        return page, xref, self.op.currentData(), names, self.digits.value()
+
+    def check(self) -> None:
+        if self.op.currentData() and not self.values()[3]:
+            raise PdfError("Spunta almeno un campo da cui prendere i numeri.")
 
 
 class ImagesDialog(FormDialog):

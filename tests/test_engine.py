@@ -221,6 +221,48 @@ def test_forms(sample, tmp_path):
     assert [x.field_name for x in again.widgets(1)] == ["nome_2"]
 
 
+def test_form_calculations(sample, tmp_path):
+    from pergamena.engine import plain_number
+    pdf = PdfDoc.open(sample)
+    for k, name in enumerate(("prezzo", "quantità", "spese", "totale", "con spese")):
+        pdf.add_field(0, "text", (50, 300 + 30 * k, 200, 320 + 30 * k), name)
+
+    def xref(name):
+        return next(x.xref for x in pdf.widgets(0) if x.field_name == name)
+
+    def values():
+        return {x.field_name: x.field_value for x in pdf.widgets(0)}
+    pdf.set_calculation(0, xref("totale"), "PRD", ["prezzo", "quantità"], 2)
+    pdf.set_calculation(0, xref("con spese"), "SUM", ["totale", "spese"], 1)
+    assert pdf.calculation(xref("totale")) == ("PRD", ["prezzo", "quantità"], 2)
+    assert pdf.calculation(xref("prezzo")) is None
+    # i numeri scritti all'italiana si contano lo stesso, e i calcoli vanno in catena
+    pdf.set_field(0, xref("prezzo"), "1.234,5")
+    pdf.set_field(0, xref("quantità"), "4")
+    pdf.set_field(0, xref("spese"), "0,25")
+    assert float(values()["totale"]) == 4938 and float(values()["con spese"]) == 4938.25
+    again = reopen(pdf, tmp_path)
+    shown = again.doc[0].get_text()
+    assert "4938,00" in shown and "4938,2" in shown and "1234,5" in shown and "0,25" in shown, shown
+    assert again.typed(next(x for x in again.widgets(0) if x.field_name == "prezzo")) == "1234,5"
+    result = next(x for x in again.widgets(0) if x.field_name == "totale")
+    assert result.field_flags & pymupdf.PDF_FIELD_IS_READ_ONLY and again.calculation(result.xref)[0] == "PRD"
+    # tolto il calcolo il campo torna libero
+    pdf.set_calculation(0, xref("totale"), None, [])
+    assert pdf.calculation(xref("totale")) is None and not pdf.has_script(xref("totale"))
+    assert not next(x for x in pdf.widgets(0) if x.field_name == "totale").field_flags & pymupdf.PDF_FIELD_IS_READ_ONLY
+    with pytest.raises(PdfError):
+        pdf.set_calculation(0, xref("totale"), "SUM", ["totale"])
+    with pytest.raises(PdfError):
+        pdf.set_calculation(0, xref("totale"), "SUM", [])
+    # un campo qualunque non viene toccato: una virgola in un indirizzo resta una virgola
+    assert plain_number("Via Roma, 12") == "Via Roma, 12" and plain_number("-3,50") == "-3.50"
+    assert plain_number("1.000.000,5") == "1000000.5" and plain_number("12.5") == "12.5"
+    pdf.add_field(0, "text", (50, 500, 200, 520), "note")
+    pdf.set_field(0, xref("note"), "12,5")
+    assert values()["note"] == "12,5"
+
+
 # --- modifica del contenuto
 
 def block(pdf, word, i=0):

@@ -65,23 +65,23 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.9.0/pergamena_0.9.0_amd64.deb
-sudo apt install ./pergamena_0.9.0_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10.0/pergamena_0.10.0_amd64.deb
+sudo apt install ./pergamena_0.10.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.9.0/pergamena-0.9.0-1.x86_64.rpm
-sudo dnf install ./pergamena-0.9.0-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10.0/pergamena-0.10.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.10.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.9.0/pergamena-0.9.0-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.9.0-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10.0/pergamena-0.10.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.10.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.9.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.10.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Android (telefoni e tablet, da Android 8)
 
@@ -138,6 +138,8 @@ Su Arch voce e PDF/A si aggiungono con:
   disegni non diventano mai immagini; non esce mai un file più pesante dell'originale. Se vuoi, una **cartella
   sorvegliata**: ogni PDF che ci metti viene alleggerito da solo e la copia va nella sottocartella «Alleggeriti».
   È spenta finché non la accendi, mentre è accesa si vede nella barra in basso, e gli originali restano intatti.
+- **Campi che si calcolano da soli**: in «Crea un modulo» scegli il campo del risultato, l'operazione e i campi da cui
+  prendere i numeri. Il calcolo resta nel PDF e funziona anche in Acrobat. I numeri si scrivono con la virgola.
 - **Da pagina web a PDF**: scrivi l'indirizzo e Pergamena fa aprire la pagina, senza finestra, al browser che hai già
   (Chrome, Edge, Chromium, Brave o Vivaldi), poi la stampa in PDF con testo vero e collegamenti. Niente browser
   incorporato, quindi niente centinaia di megabyte in più.
@@ -177,7 +179,10 @@ disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 - La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
   Un commento aggiunto dopo la firma lascia intatti i byte firmati ma viene segnalato come modifica.
 - macOS e Windows sono nuovi: vedi «Stato delle prove».
-- Moduli XFA e pulsanti con JavaScript non sono supportati.
+- Moduli: i calcoli già presenti in un PDF vengono eseguiti, e puoi crearne di semplici (somma, prodotto, media,
+  minimo, massimo). Formule scritte a mano non si creano da qui. I moduli XFA di Adobe, quelli «dinamici» di certi
+  enti, non sono supportati: Pergamena ti avvisa quando ne apri uno. I pulsanti che inviano dati o aprono finestre
+  non fanno nulla.
 - Da pagina web a PDF richiede un browser della famiglia di Chrome: con solo Firefox o Safari non funziona. Le pagine
   dietro un accesso escono come le vede chi non è entrato. La voce nel menu PDF del Mac non è stata provata su un
   Mac vero.

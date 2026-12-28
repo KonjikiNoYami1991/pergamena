@@ -7,6 +7,7 @@ La rotazione riguarda solo la vista, che converte con `to_display`/`to_model`.
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import os
 import re
@@ -37,6 +38,19 @@ PAGE_COLORS = {
     "sepia": (0x3A2C1A, 0xF7EDD8),
     "contrast": (0xFFFF00, 0x000000),
 }
+
+
+CALCS = {"SUM": "Somma", "PRD": "Prodotto", "AVG": "Media", "MIN": "Il più piccolo", "MAX": "Il più grande"}
+
+
+# solo per come si vede: il valore resta col punto, che è quello che i calcoli di ogni lettore capiscono
+COMMA = 'if (event.value !== "") event.value = String(event.value).replace(".", ",");'
+
+
+def plain_number(text: str) -> str:
+    """«1.234,50» e «12,5» come li capisce il calcolo di un PDF; tutto il resto resta com'è."""
+    found = re.fullmatch(r"\s*([-+]?)((?:\d{1,3}(?:\.\d{3})+|\d+)),(\d+)\s*", text)
+    return f"{found[1]}{found[2].replace('.', '')}.{found[3]}" if found else text
 
 
 class PdfError(Exception):
@@ -1132,12 +1146,129 @@ class PdfDoc(QObject):
             widget = next((w for w in self.widgets(i) if w.xref == xref), None)
             if widget is None:
                 raise PdfError("Questo campo non esiste più.")
+            if isinstance(value, str) and self._is_number(widget):
+                value = plain_number(value)
             widget.field_value = value
             widget.update()
+            self._recalculate(self._owner(xref))
+
+    # ---- calcoli: gli stessi che Acrobat chiama «semplici», scritti come li scrive lui
+    def _owner(self, xref: int) -> int:
+        """Il campo vero: nome, valore e azioni stanno lì, e a volte è il genitore del riquadro."""
+        for _ in range(8):
+            if self.doc.xref_get_key(xref, "T")[0] != "null":
+                break
+            kind, value = self.doc.xref_get_key(xref, "Parent")
+            if kind != "xref":
+                break
+            xref = int(value.split()[0])
+        return xref
+
+    def _script(self, xref: int, which: str) -> str:
+        kind, value = self.doc.xref_get_key(xref, f"AA/{which}/JS")
+        if kind == "xref":
             try:
-                self.doc.recalculate_form()
+                return self.doc.xref_stream(int(value.split()[0])).decode("latin-1")
             except Exception:
-                log.info("ricalcolo del modulo non riuscito", exc_info=True)
+                return ""
+        return value if kind == "string" else ""
+
+    def _order(self) -> list[int]:
+        kind, value = self.doc.xref_get_key(self.doc.pdf_catalog(), "AcroForm/CO")
+        return [int(x) for x in re.findall(r"(\d+) 0 R", value)] if kind == "array" else []
+
+    def _recalculate(self, also: int = 0) -> None:
+        """Rifà i calcoli e ridisegna i campi calcolati, col loro formato.
+
+        `recalculate_form` di PyMuPDF si ferma quando il campo e il suo riquadro sono due oggetti diversi."""
+        order = set(self._order())
+        if not order:
+            return
+        m, doc = pymupdf.mupdf, self.doc
+        try:
+            pdf = m.pdf_document_from_fz_document(doc.this)
+            m.pdf_enable_js(pdf)
+            if not m.pdf_js_supported(pdf):
+                return
+            m.pdf_calculate_form(pdf)
+            for page in doc:
+                widget = m.pdf_first_widget(m.pdf_page_from_fz_page(page.this))
+                while widget.m_internal:
+                    own = self._owner(m.pdf_to_num(m.pdf_annot_obj(widget)))
+                    if own in order or own == also and self._script(own, "F"):
+                        m.pdf_dirty_annot(widget)
+                        m.pdf_update_annot(widget)
+                    widget = m.pdf_next_widget(widget)
+            pdf.m_internal.resynth_required = 0
+        except Exception:
+            log.info("ricalcolo del modulo non riuscito", exc_info=True)
+
+    def calculation(self, xref: int) -> tuple[str, list[str], int] | None:
+        """(operazione, campi, decimali) se il calcolo è di quelli semplici; None se non c'è o è scritto a mano."""
+        own = self._owner(xref)
+        found = re.fullmatch(r'\s*AFSimple_Calculate\("(\w+)",\s*new Array\s*\((.*)\)\);?\s*',
+                             self._script(own, "C"), re.S)
+        if not found or found[1] not in CALCS:
+            return None
+        digits = re.match(r"\s*AFNumber_Format\((\d+)", self._script(own, "F"))
+        return found[1], re.findall(r'"((?:[^"\\]|\\.)*)"', found[2]), int(digits[1]) if digits else 2
+
+    def has_script(self, xref: int) -> bool:
+        return bool(self._script(self._owner(xref), "C"))
+
+    def _is_number(self, widget) -> bool:
+        """Chi entra in un calcolo o ha un formato numerico: lì «12,5» va letto come numero."""
+        own = self._owner(widget.xref)
+        if "AFNumber" in self._script(own, "F") or "AFNumber" in self._script(own, "K"):
+            return True
+        quoted = json.dumps(widget.field_name or "", ensure_ascii=False)
+        return any(quoted in self._script(x, "C") for x in self._order())
+
+    def typed(self, widget) -> str:
+        """Il valore come lo si scrive: nei campi numerici con la virgola."""
+        text = str(widget.field_value or "")
+        if re.fullmatch(r"[-+]?\d+\.\d+", text) and self._is_number(widget):
+            return text.replace(".", ",")
+        return text
+
+    def set_calculation(self, i: int, xref: int, op: str | None, names: list[str], digits: int = 2) -> None:
+        if op is not None and op not in CALCS:
+            raise PdfError("Operazione non prevista.")
+        if op and not names:
+            raise PdfError("Scegli almeno un campo da cui prendere i numeri.")
+        with self.edit("Calcolo del campo", range(self.count), at=i, need=pymupdf.PDF_PERM_MODIFY):
+            widget = next((w for w in self.widgets(i) if w.xref == xref), None)
+            if widget is None:
+                raise PdfError("Questo campo non esiste più.")
+            if op and widget.field_name in names:
+                raise PdfError("Un campo non può calcolarsi da sé stesso.")
+            own, doc = self._owner(xref), self.doc
+            order = [x for x in self._order() if x != own]
+            kind, flags = doc.xref_get_key(own, "Ff")
+            flags = int(flags) if kind == "int" else 0
+            if op:
+                def js(text: str) -> str:
+                    return "<</S/JavaScript/JS" + pymupdf.get_pdf_str(text) + ">>"
+                # 3 = virgola per i decimali e nessun separatore delle migliaia, come si scrive in Italia
+                style = f'({int(digits)}, 3, 0, 0, "", true);'
+                listed = ", ".join(json.dumps(n, ensure_ascii=False) for n in names)
+                doc.xref_set_key(own, "AA", "<</C" + js(f'AFSimple_Calculate("{op}", new Array({listed}));')
+                                 + "/F" + js("AFNumber_Format" + style)
+                                 + "/K" + js("AFNumber_Keystroke" + style) + ">>")
+                doc.xref_set_key(own, "Ff", str(flags | pymupdf.PDF_FIELD_IS_READ_ONLY))
+                order.append(own)
+                for k in range(self.count):
+                    for other in self.widgets(k):
+                        source = self._owner(other.xref)
+                        if other.field_name in names and doc.xref_get_key(source, "AA")[0] == "null":
+                            doc.xref_set_key(source, "AA", "<</F" + js(COMMA) + ">>")
+            else:
+                doc.xref_set_key(own, "AA", "null")
+                doc.xref_set_key(own, "Ff", str(flags & ~pymupdf.PDF_FIELD_IS_READ_ONLY))
+            if doc.xref_get_key(doc.pdf_catalog(), "AcroForm")[0] != "null":
+                doc.xref_set_key(doc.pdf_catalog(), "AcroForm/CO",
+                                 "[" + " ".join(f"{x} 0 R" for x in order) + "]" if order else "null")
+            self._recalculate()
 
     def add_field(self, i: int, kind: str, rect, name: str, choices: list[str] | None = None) -> None:
         self.add_fields([(i, kind, rect, name)], "Aggiungi campo", choices)

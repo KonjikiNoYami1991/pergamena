@@ -1283,7 +1283,7 @@ class PageView(QAbstractScrollArea):
             ed.setPlainText(w.field_value or "")
         else:
             ed = _LineEditor(self)
-            ed.setText(str(w.field_value or ""))
+            ed.setText(self.pdf.typed(w))
             if w.text_maxlen:
                 ed.setMaxLength(w.text_maxlen)
             if w.field_flags & pymupdf.PDF_TX_FIELD_IS_PASSWORD:

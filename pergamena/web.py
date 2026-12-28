@@ -68,6 +68,7 @@ def to_pdf(url: str, out: str, *, header: bool = False, wait: int = 20, program:
     with tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True) as profile:
         made = Path(profile) / "pagina.pdf"
         cmd = [program, "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions",
+               "--disable-component-update", "--disable-background-networking",
                f"--user-data-dir={Path(profile) / 'profilo'}", f"--print-to-pdf={made}", f"--timeout={wait * 1000}"]
         if not header:
             cmd.append("--no-pdf-header-footer")

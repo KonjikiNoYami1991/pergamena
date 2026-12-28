@@ -83,7 +83,8 @@ GROUPS = {
                  ("Correggi", ("t:select", "t:eraser"))),
     "forms": (("Compila", ("t:select", "next_field", "t:check", "t:cross", "t:dot", "t:date")),
               ("Firma", ("seal", "initials", "sign", "verify")),
-              ("Crea un modulo", ("auto_fields", "t:field_text", "t:field_check", "t:field_combo", "delete_field")),
+              ("Crea un modulo", ("auto_fields", "t:field_text", "t:field_check", "t:field_combo", "calc_field",
+                                 "delete_field")),
               ("Concludi", ("flatten",))),
     "edit": (("Testo", ("t:edit_text", "t:text_new", "replace")),
              ("Immagini", ("t:image", "t:image_new", "image_replace", "image_align", "image_export")),
@@ -333,6 +334,8 @@ class MainWindow(QMainWindow):
         # moduli
         act("next_field", "Campo successivo", "chevron-right", self.next_field, "Ctrl+Shift+M", short="Prossimo",
             tip="Va al prossimo campo da compilare. Poi usa Tab")
+        act("calc_field", "Calcolo del campo…", "list-checks", self.calc_field, short="Calcolo",
+            tip="Fa riempire un campo da solo: somma, prodotto o media di altri campi")
         act("delete_field", "Elimina campo…", "trash-2", self.delete_field, short="Elimina")
         act("auto_fields", "Trova da solo i campi", "wand-sparkles", self.auto_fields, short="Automatico",
             tip="Riconosce righe, puntini e caselle da compilare e ci mette i campi", words="modulo compilabile")
@@ -1734,6 +1737,20 @@ class MainWindow(QMainWindow):
         if ok:
             _, i, xref = next(n for n in names if n[0] == text)
             self.pdf.delete_field(i, xref)
+
+    def calc_field(self) -> None:
+        if not self._may_edit():
+            return
+        fields = [(f"{w.field_name} (pagina {i + 1})", i, w.xref, w.field_name)
+                  for i in range(self.pdf.count) for w in self.pdf.widgets(i)
+                  if w.field_type == pymupdf.PDF_WIDGET_TYPE_TEXT]
+        if len(fields) < 2:
+            raise PdfError("Per un calcolo servono almeno due campi di testo: uno per il risultato e uno per i numeri.")
+        d = dialogs.CalcDialog(self, self.pdf, fields)
+        if d.exec():
+            i, xref, op, names, digits = d.values()
+            self.pdf.set_calculation(i, xref, op, names, digits)
+            self.say("Calcolo applicato: prova a scrivere un numero nei campi." if op else "Calcolo tolto.")
 
     def flatten(self) -> None:
         if ask(self, "Rendere definitivi moduli e commenti?", "Diventano parte della pagina e non si potranno più "
