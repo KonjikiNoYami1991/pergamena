@@ -10,6 +10,7 @@ from pathlib import Path
 import pymupdf
 
 from .engine import PdfError
+from .i18n import tr
 
 CSS = """
 body { font-family: sans-serif; font-size: 10.5pt; line-height: 1.4; color: #1a2130; }
@@ -44,7 +45,7 @@ def from_html(body: str, title: str) -> bytes:
         if not more:
             break
         if pymupdf.Rect(filled).is_empty:
-            raise PdfError("Un elemento è più grande della pagina: non riesco a impaginarlo.")
+            raise PdfError(tr("Un elemento è più grande della pagina: non riesco a impaginarlo."))
     writer.close()
     doc = pymupdf.Story.add_pdf_links(pymupdf.open("pdf", buffer.getvalue()), places)
     doc.set_metadata({"title": title})
@@ -57,7 +58,7 @@ def from_html(body: str, title: str) -> bytes:
 def _read(path: str) -> str:
     data = Path(path).read_bytes()
     if len(data) > 20_000_000:
-        raise PdfError("Questo file di testo è troppo grande.")
+        raise PdfError(tr("Questo file di testo è troppo grande."))
     for code in ("utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig", "cp1252"):
         try:
             return data.decode(code)
@@ -166,7 +167,7 @@ def markdown(text: str) -> str:
 def from_text(path: str) -> bytes:
     text = _read(path)
     if not text.strip():
-        raise PdfError("Questo file di testo è vuoto.")
+        raise PdfError(tr("Questo file di testo è vuoto."))
     if path.lower().endswith((".md", ".markdown")):
         body = markdown(text)
     else:
@@ -178,34 +179,48 @@ def from_text(path: str) -> bytes:
 
 # ---------------------------------------------------------------- fattura elettronica
 KINDS = {
-    "TD01": "Fattura", "TD02": "Acconto o anticipo su fattura", "TD03": "Acconto o anticipo su parcella",
-    "TD04": "Nota di credito", "TD05": "Nota di debito", "TD06": "Parcella", "TD07": "Fattura semplificata",
-    "TD08": "Nota di credito semplificata", "TD09": "Nota di debito semplificata",
-    "TD16": "Integrazione fattura reverse charge interno", "TD17": "Integrazione o autofattura per servizi dall'estero",
-    "TD18": "Integrazione per acquisto di beni intracomunitari", "TD19": "Integrazione o autofattura per acquisto di "
-    "beni da soggetti non residenti", "TD20": "Autofattura per regolarizzazione",
-    "TD21": "Autofattura per splafonamento",
-    "TD22": "Estrazione beni da deposito IVA", "TD23": "Estrazione beni da deposito IVA con versamento dell'IVA",
-    "TD24": "Fattura differita", "TD25": "Fattura differita (triangolazione)",
-    "TD26": "Cessione di beni ammortizzabili e passaggi interni", "TD27": "Fattura per autoconsumo o cessioni gratuite",
-    "TD28": "Acquisti da San Marino con IVA (fattura cartacea)",
-    "TD29": "Comunicazione per omessa o irregolare fatturazione"}
+    "TD01": tr("Fattura"), "TD02": tr("Acconto o anticipo su fattura"), "TD03": tr("Acconto o anticipo su parcella"),
+    "TD04": tr("Nota di credito"), "TD05": tr("Nota di debito"), "TD06": tr("Parcella"),
+    "TD07": tr("Fattura semplificata"),
+    "TD08": tr("Nota di credito semplificata"), "TD09": tr("Nota di debito semplificata"),
+    "TD16": tr("Integrazione fattura reverse charge interno"), "TD17": tr(
+            "Integrazione o autofattura per servizi dall'estero"),
+    "TD18": tr("Integrazione per acquisto di beni "
+               "intracomunitari"), "TD19": tr("Integrazione o autofattura per acquisto di "
+    "beni da soggetti non residenti"), "TD20": tr("Autofattura per regolarizzazione"),
+    "TD21": tr("Autofattura per splafonamento"),
+    "TD22": tr("Estrazione beni da deposito IVA"), "TD23": tr("Estrazione beni da deposito IVA con versamento "
+                                                              "dell'IVA"),
+    "TD24": tr("Fattura differita"), "TD25": tr("Fattura differita (triangolazione)"),
+    "TD26": tr("Cessione di beni ammortizzabili e "
+               "passaggi interni"), "TD27": tr("Fattura per autoconsumo o cessioni gratuite"),
+    "TD28": tr("Acquisti da San Marino con IVA (fattura cartacea)"),
+    "TD29": tr("Comunicazione per omessa o irregolare fatturazione")}
 PAYMENTS = {
-    "MP01": "Contanti", "MP02": "Assegno", "MP03": "Assegno circolare", "MP04": "Contanti presso Tesoreria",
-    "MP05": "Bonifico", "MP06": "Vaglia cambiario", "MP07": "Bollettino bancario", "MP08": "Carta di pagamento",
-    "MP09": "RID", "MP10": "RID utenze", "MP11": "RID veloce", "MP12": "RIBA", "MP13": "MAV",
-    "MP14": "Quietanza erario", "MP15": "Giroconto su conti di contabilità speciale", "MP16": "Domiciliazione bancaria",
-    "MP17": "Domiciliazione postale", "MP18": "Bollettino di conto corrente postale", "MP19": "SEPA Direct Debit",
+    "MP01": tr("Contanti"), "MP02": tr("Assegno"), "MP03": tr("Assegno circolare"),
+    "MP04": tr("Contanti presso Tesoreria"),
+    "MP05": tr("Bonifico"), "MP06": tr("Vaglia cambiario"), "MP07": tr("Bollettino bancario"),
+    "MP08": tr("Carta di pagamento"),
+    "MP09": "RID", "MP10": tr("RID utenze"), "MP11": tr("RID veloce"), "MP12": "RIBA", "MP13": "MAV",
+    "MP14": tr("Quietanza erario"), "MP15": tr("Giroconto su conti di "
+                                               "contabilità speciale"), "MP16": tr("Domiciliazione bancaria"),
+    "MP17": tr("Domiciliazione postale"), "MP18": tr("Bollettino di conto corrente postale"),
+    "MP19": "SEPA Direct Debit",
     "MP20": "SEPA Direct Debit CORE", "MP21": "SEPA Direct Debit B2B",
-    "MP22": "Trattenuta su somme già riscosse", "MP23": "PagoPA"}
+    "MP22": tr("Trattenuta su somme già riscosse"), "MP23": "PagoPA"}
 NATURE = {
-    "N1": "Escluse", "N2": "Non soggette", "N2.1": "Non soggette, territorialità", "N2.2": "Non soggette, altri casi",
-    "N3": "Non imponibili", "N3.1": "Non imponibili, esportazioni", "N3.2": "Non imponibili, cessioni intracomunitarie",
-    "N3.3": "Non imponibili, cessioni verso San Marino", "N3.4": "Non imponibili, assimilate alle esportazioni",
-    "N3.5": "Non imponibili, dichiarazione d'intento", "N3.6": "Non imponibili, altre operazioni", "N4": "Esenti",
-    "N5": "Regime del margine, IVA non esposta", "N6": "Inversione contabile", "N7": "IVA assolta in altro stato UE"}
-REGIMES = {"RF01": "Ordinario", "RF02": "Contribuenti minimi", "RF18": "Altro", "RF19": "Forfettario",
-           "RF20": "Transfrontaliero di franchigia IVA", "RF21": "Forfettario per volontariato e promozione sociale"}
+    "N1": tr("Escluse"), "N2": tr("Non soggette"), "N2.1": tr("Non soggette, territorialità"),
+    "N2.2": tr("Non soggette, altri casi"),
+    "N3": tr("Non imponibili"), "N3.1": tr("Non imponibili, esportazioni"), "N3.2": tr(
+            "Non imponibili, cessioni intracomunitarie"),
+    "N3.3": tr("Non imponibili, cessioni verso San Marino"), "N3.4": tr("Non imponibili, assimilate alle esportazioni"),
+    "N3.5": tr("Non imponibili, dichiarazione d'intento"), "N3.6": tr("Non imponibili, altre operazioni"),
+    "N4": tr("Esenti"),
+    "N5": tr("Regime del margine, IVA non esposta"), "N6": tr("Inversione contabile"),
+    "N7": tr("IVA assolta in altro stato UE")}
+REGIMES = {"RF01": tr("Ordinario"), "RF02": tr("Contribuenti minimi"), "RF18": tr("Altro"), "RF19": tr("Forfettario"),
+           "RF20": tr("Transfrontaliero di franchigia IVA"), "RF21": tr(
+                   "Forfettario per volontariato e promozione sociale")}
 
 
 def _root(data: bytes):
@@ -272,9 +287,9 @@ def _party(node, title: str) -> str:
         rows.append(html.escape(city + (f" ({area})" if area else "")))
     vat = _get(node, ids + "IdFiscaleIVA/IdPaese") + _get(node, ids + "IdFiscaleIVA/IdCodice")
     regime = _get(node, base + "RegimeFiscale") or _get(node, "RegimeFiscale")
-    for text, value in (("Partita IVA", vat), ("Codice fiscale", _get(node, ids + "CodiceFiscale")),
-                        ("Regime", REGIMES.get(regime, regime)), ("Email", _get(node, "Contatti/Email")),
-                        ("Telefono", _get(node, "Contatti/Telefono"))):
+    for text, value in ((tr("Partita IVA"), vat), (tr("Codice fiscale"), _get(node, ids + "CodiceFiscale")),
+                        (tr("Regime"), REGIMES.get(regime, regime)), (tr("Email"), _get(node, "Contatti/Email")),
+                        (tr("Telefono"), _get(node, "Contatti/Telefono"))):
         if value:
             rows.append(f"{text}: {html.escape(value)}")
     return f"<td style='width:50%;border:none'><p style='color:#4a5568'>{title}</p><p>{'<br>'.join(rows)}</p></td>"
@@ -292,12 +307,13 @@ def _table(heads: tuple, rows: list[list[str]], right: tuple = ()) -> str:
 def _body(head, body) -> str:
     general = next(iter(_all(body, "DatiGenerali/DatiGeneraliDocumento")), None)
     if general is None:
-        raise PdfError("Questa fattura elettronica è incompleta: mancano i dati generali.")
+        raise PdfError(tr("Questa fattura elettronica è incompleta: mancano i dati generali."))
     kind, money = _get(general, "TipoDocumento"), _get(general, "Divisa") or "EUR"
-    out = [f"<h1>{html.escape(KINDS.get(kind, 'Documento ' + kind))} {html.escape(_get(general, 'Numero'))}</h1>",
-           f"<p>Data: <b>{_date(_get(general, 'Data'))}</b>, tipo {html.escape(kind)}, valuta {html.escape(money)}</p>",
-           "<table style='width:100%'><tr>", _party(_all(head, "CedentePrestatore")[0], "Chi emette"),
-           _party(_all(head, "CessionarioCommittente")[0], "A chi"), "</tr></table>"]
+    out = [f"<h1>{html.escape(KINDS.get(kind, tr('Documento ') + kind))} {html.escape(_get(general, 'Numero'))}</h1>",
+           tr("<p>Data: <b>{0}</b>, tipo "
+              "{1}, valuta {2}</p>").format(_date(_get(general, "Data")), html.escape(kind), html.escape(money)),
+           "<table style='width:100%'><tr>", _party(_all(head, "CedentePrestatore")[0], tr("Chi emette")),
+           _party(_all(head, "CessionarioCommittente")[0], tr("A chi")), "</tr></table>"]
     code = _get(head, "DatiTrasmissione/CodiceDestinatario")
     mail = _get(head, "DatiTrasmissione/PECDestinatario")
     if code or mail:
@@ -306,21 +322,21 @@ def _body(head, body) -> str:
     if reason:
         out.append(f"<p>Causale: {html.escape(reason)}</p>")
     refs = []
-    for tag, name in (("DatiOrdineAcquisto", "Ordine"), ("DatiContratto", "Contratto"),
-                      ("DatiConvenzione", "Convenzione"), ("DatiRicezione", "Ricezione"),
-                      ("DatiFattureCollegate", "Fattura collegata"), ("DatiDDT", "DDT")):
+    for tag, name in (("DatiOrdineAcquisto", tr("Ordine")), ("DatiContratto", tr("Contratto")),
+                      ("DatiConvenzione", tr("Convenzione")), ("DatiRicezione", tr("Ricezione")),
+                      ("DatiFattureCollegate", tr("Fattura collegata")), ("DatiDDT", "DDT")):
         for n in _all(body, f"DatiGenerali/{tag}"):
             number = _get(n, "IdDocumento") or _get(n, "NumeroDDT")
             refs.append([name, number, _date(_get(n, "Data") or _get(n, "DataDDT")), _get(n, "CodiceCIG"),
                          _get(n, "CodiceCUP")])
     if refs:
-        out.append("<h2>Riferimenti</h2>" + _table(("Tipo", "Numero", "Data", "CIG", "CUP"), refs))
+        out.append(tr("<h2>Riferimenti</h2>") + _table((tr("Tipo"), tr("Numero"), tr("Data"), "CIG", "CUP"), refs))
     rows = []
     for n in _all(body, "DatiBeniServizi/DettaglioLinee"):
         text = _get(n, "Descrizione")
         start, end = _date(_get(n, "DataInizioPeriodo")), _date(_get(n, "DataFinePeriodo"))
         if start or end:
-            text += f" (periodo {start or '…'} - {end or '…'})"
+            text += tr(" (periodo {0} - {1})").format(start or '…', end or '…')
         off = [("-" if _get(d, "Tipo") == "SC" else "+")
                + (f"{_quantity(_get(d, 'Percentuale'))}%" if _get(d, "Percentuale") else _money(_get(d, "Importo")))
                for d in _all(n, "ScontoMaggiorazione")]
@@ -331,34 +347,40 @@ def _body(head, body) -> str:
         if _get(n, "Importo"):
             rows.append(["", _get(n, "Descrizione"), "", "", "", "",
                          _rate(n) or f"IVA {_money(_get(n, 'DatiIVA/Imposta'))}", _money(_get(n, "Importo"))])
-    out.append("<h2>Beni e servizi</h2>" + _table(
-        ("N.", "Descrizione", "Quantità", "Unità", "Prezzo", "Sconto", "IVA", "Totale"), rows, (2, 4, 7)))
-    funds = [[f"Cassa previdenziale {_get(n, 'TipoCassa')}", f"{_quantity(_get(n, 'AlCassa'))}%",
+    out.append(tr("<h2>Beni e servizi</h2>") + _table(
+        ("N.", tr("Descrizione"), tr("Quantità"), tr("Unità"), tr("Prezzo"), tr("Sconto"), "IVA", tr("Totale")), rows,
+        (2, 4, 7)))
+    funds = [[tr("Cassa previdenziale {0}").format(_get(n, 'TipoCassa')), f"{_quantity(_get(n, 'AlCassa'))}%",
               _money(_get(n, "ImportoContributoCassa"))] for n in _all(general, "DatiCassaPrevidenziale")]
-    funds += [[f"Ritenuta {_get(n, 'TipoRitenuta')}, causale {_get(n, 'CausalePagamento')}",
+    funds += [[tr("Ritenuta {0}, causale {1}").format(_get(n, 'TipoRitenuta'), _get(n, 'CausalePagamento')),
                f"{_quantity(_get(n, 'AliquotaRitenuta'))}%", _money(_get(n, "ImportoRitenuta"))]
               for n in _all(general, "DatiRitenuta")]
     if _get(general, "DatiBollo/BolloVirtuale"):
-        funds.append(["Imposta di bollo assolta in modo virtuale", "", _money(_get(general, "DatiBollo/ImportoBollo"))])
+        funds.append([tr("Imposta di bollo assolta in modo "
+                         "virtuale"), '', _money(_get(general, "DatiBollo/ImportoBollo"))])
     if funds:
-        out.append("<h2>Cassa, ritenute, bollo</h2>" + _table(("Voce", "Aliquota", "Importo"), funds, (1, 2)))
+        out.append(tr("<h2>Cassa, ritenute, bollo</h2>") + _table((tr("Voce"), tr("Aliquota"), tr("Importo")), funds,
+                                                                  (1, 2)))
     totals = [[_rate(n), _money(_get(n, "ImponibileImporto")), _money(_get(n, "Imposta")),
-               {"I": "Immediata", "D": "Differita", "S": "Scissione dei pagamenti"}.get(_get(n, "EsigibilitaIVA"), ""),
+               {"I": tr("Immediata"), "D": tr("Differita"),
+                "S": tr("Scissione dei pagamenti")}.get(_get(n, "EsigibilitaIVA"), ''),
                _get(n, "RiferimentoNormativo")] for n in _all(body, "DatiBeniServizi/DatiRiepilogo")]
     if totals:
-        out.append("<h2>Riepilogo IVA</h2>" + _table(
-            ("Aliquota", "Imponibile", "Imposta", "Esigibilità", "Riferimento"), totals, (1, 2)))
+        out.append(tr("<h2>Riepilogo IVA</h2>") + _table(
+            (tr("Aliquota"), tr("Imponibile"), tr("Imposta"), tr("Esigibilità"), tr("Riferimento")), totals, (1, 2)))
     total = _get(general, "ImportoTotaleDocumento")
     if total:
-        out.append(f"<h2 style='text-align:right'>Totale documento: {_money(total)} {html.escape(money)}</h2>")
+        out.append(tr("<h2 style='text-align:right'>Totale documento: {0} "
+                      "{1}</h2>").format(_money(total), html.escape(money)))
     pays = [[PAYMENTS.get(_get(n, "ModalitaPagamento"), _get(n, "ModalitaPagamento")),
              _date(_get(n, "DataScadenzaPagamento")), _get(n, "IBAN"), _get(n, "IstitutoFinanziario"),
              _money(_get(n, "ImportoPagamento"))] for n in _all(body, "DatiPagamento/DettaglioPagamento")]
     if pays:
-        out.append("<h2>Pagamento</h2>" + _table(("Modo", "Scadenza", "IBAN", "Banca", "Importo"), pays, (4,)))
+        out.append(tr("<h2>Pagamento</h2>") + _table((tr("Modo"), tr("Scadenza"), "IBAN", tr("Banca"), tr("Importo")),
+                                                 pays, (4,)))
     names = [_get(n, "NomeAttachment") for n in _all(body, "Allegati")]
     if names:
-        out.append(f"<p>Allegati, nel pannello Allegati: {html.escape(', '.join(names))}</p>")
+        out.append(tr("<p>Allegati, nel pannello Allegati: {0}</p>").format(html.escape(', '.join(names))))
     return "".join(out)
 
 
@@ -373,13 +395,13 @@ def from_invoice(data: bytes, name: str) -> bytes:
     """Una fattura elettronica italiana in forma leggibile. L'XML e gli allegati restano dentro il PDF."""
     root = _root(data)
     if root is None:
-        raise PdfError("Questo file XML non è una fattura elettronica.")
+        raise PdfError(tr("Questo file XML non è una fattura elettronica."))
     head = next(iter(_all(root, "FatturaElettronicaHeader")), None)
     bodies = _all(root, "FatturaElettronicaBody")
     if head is None or not bodies or not _all(head, "CedentePrestatore") or not _all(head, "CessionarioCommittente"):
-        raise PdfError("Questa fattura elettronica è incompleta: mancano i dati di chi emette o riceve.")
-    note = ("<p style='font-size:8.5pt;color:#4a5568'>Copia leggibile creata da Pergamena. Fa fede il file XML "
-            "trasmesso al Sistema di Interscambio, che trovi fra gli allegati.</p>")
+        raise PdfError(tr("Questa fattura elettronica è incompleta: mancano i dati di chi emette o riceve."))
+    note = (tr("<p style='font-size:8.5pt;color:#4a5568'>Copia leggibile creata da Pergamena. Fa fede il file XML "
+            "trasmesso al Sistema di Interscambio, che trovi fra gli allegati.</p>"))
     doc = pymupdf.open()
     for body in bodies:         # un lotto contiene più fatture
         doc.insert_pdf(pymupdf.open("pdf", from_html(_body(head, body) + note, name)))

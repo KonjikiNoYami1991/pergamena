@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pymupdf
 
+from .i18n import tr
+
 
 def command(*args: str) -> list[str]:
     if getattr(sys, "frozen", False):
@@ -25,7 +27,7 @@ def progress(done: int, total: int) -> None:
 def _open(path: str, password: str) -> pymupdf.Document:
     doc = pymupdf.open(path)
     if doc.needs_pass and not doc.authenticate(password):
-        raise ValueError("password errata")
+        raise ValueError(tr("password errata"))
     return doc
 
 
@@ -115,12 +117,12 @@ def _find(needle: str, listing: str) -> dict:
     paths, found, failed = json.loads(Path(listing).read_text(encoding="utf-8")), 0, []
     wanted = " ".join(needle.casefold().split())
     if not wanted:
-        raise PdfError("Scrivi cosa cercare.")
+        raise PdfError(tr("Scrivi cosa cercare."))
     for n, path in enumerate(paths):
         try:
             with pymupdf.open(path) as doc:
                 if doc.needs_pass:
-                    raise ValueError("protetto da password")
+                    raise ValueError(tr("protetto da password"))
                 for i in range(len(doc)):
                     text = " ".join(doc[i].get_text(flags=pymupdf.TEXT_DEHYPHENATE).split())
                     at = text.casefold().find(wanted)
@@ -206,7 +208,7 @@ def main(args: list[str]) -> int:
                 made, said = squeeze.squeeze(data, recipe, password, progress)
                 said["advice"] = squeeze.advise(data, password)
             except ValueError as exc:
-                raise PdfError("è protetto da password: aprilo e comprimilo da solo") from exc
+                raise PdfError(tr("è protetto da password: aprilo e comprimilo da solo")) from exc
             Path(rest[0]).write_bytes(made)
             (Path(rest[0]).parent / (Path(rest[0]).name + ".json")).write_text(json.dumps(said), encoding="utf-8")
             return 0
@@ -246,7 +248,7 @@ def main(args: list[str]) -> int:
         elif job == "text":
             chunks = [page.get_text(sort=True) for page in doc]
             if not any(c.strip() for c in chunks):
-                raise PdfError("Non c'è testo: è una scansione, prima serve il riconoscimento.")
+                raise PdfError(tr("Non c'è testo: è una scansione, prima serve il riconoscimento."))
             Path(rest[0]).write_text("\f".join(chunks), encoding="utf-8")
         elif job == "lock":
             secret = sys.stdin.readline().rstrip("\n")
@@ -257,7 +259,7 @@ def main(args: list[str]) -> int:
         elif job == "new":
             info = _new(doc, *rest)
         else:
-            raise ValueError(f"lavoro sconosciuto: {job}")
+            raise ValueError(tr("lavoro sconosciuto: {0}").format(job))
         if info is not None:
             (here / "info.json").write_text(json.dumps(info))
     except PdfError as exc:

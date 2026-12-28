@@ -22,7 +22,7 @@ pergamena = "pergamena.app:main"
 packages = ["pergamena"]
 
 [tool.setuptools.package-data]
-pergamena = ["assets/*", "assets/icons/*", "assets/tessdata/*"]
+pergamena = ["assets/*", "assets/icons/*", "assets/lang/*", "assets/tessdata/*"]
 
 [tool.setuptools.dynamic]
 version = {attr = "pergamena.__version__"}
@@ -33,6 +33,7 @@ extend-exclude = ["android"]
 
 [tool.ruff.lint]
 select = ["E", "F", "B", "UP", "W"]
+ignore = ["UP030"]     # i numeri nei segnaposto servono a chi traduce, che può cambiarne l'ordine
 
 [tool.pytest.ini_options]
 filterwarnings = ["ignore:Annot.rect", "ignore::DeprecationWarning"]

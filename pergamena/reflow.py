@@ -18,6 +18,7 @@ import pymupdf
 
 from .edit_ops import FLAGS, OriginalFont, Style, append_content, clusters, pick_font, style_of
 from .engine import PdfDoc, PdfError, matches
+from .i18n import tr
 from .layout import MARKER, SYMBOLS, font_name
 
 log = logging.getLogger(__name__)
@@ -597,7 +598,7 @@ def _place(line: list[tuple[float, float, Word]], fonts: Fonts) -> list[Placed]:
 
 
 def rewrite(pdf: PdfDoc, block: Block, pieces: list[Piece], *, align: str | None = None, left: float | None = None,
-            width: float | None = None, move: tuple[float, float] = (0, 0), label: str = "Modifica testo",
+            width: float | None = None, move: tuple[float, float] = (0, 0), label: str = tr("Modifica testo"),
             push: bool = True) -> dict:
     """Riscrive il blocco. Restituisce: carattere sostituito, testo che copre altro, righe spostate sotto."""
     align = align or block.align
@@ -615,7 +616,7 @@ def rewrite(pdf: PdfDoc, block: Block, pieces: list[Piece], *, align: str | None
     head, tail = _changed(block.pieces, pieces)
     if same_shape and head == len(block.text) == sum(len(p.text) for p in pieces):
         return report
-    with pdf.edit(label if pieces else "Elimina testo", {i}):
+    with pdf.edit(label if pieces else tr("Elimina testo"), {i}):
         guard = Guard(pdf, i)
         page = pdf.page(i)
         fonts = Fonts(pdf, i, pieces)
@@ -969,8 +970,8 @@ class Guard:
         wrong = sum(1 for x, y in zip(a, b, strict=True) if abs(x - y) > 90)
         if wrong > 6:
             log.warning("la modifica cambiava altri %d punti della pagina %d", wrong, self.i + 1)
-            raise PdfError("Questa modifica avrebbe cambiato anche altre parti della pagina, quindi non l'ho fatta. "
-                           "Il documento è rimasto com'era.")
+            raise PdfError(tr("Questa modifica avrebbe cambiato anche altre parti della pagina, quindi non l'ho fatta. "
+                           "Il documento è rimasto com'era."))
 
 
 def insert(pdf: PdfDoc, i: int, at: tuple[float, float], pieces: list[Piece], width: float = 0,
@@ -981,7 +982,7 @@ def insert(pdf: PdfDoc, i: int, at: tuple[float, float], pieces: list[Piece], wi
     page = pdf.page(i)
     frame = _frame(-page.rotation % 360)
     x, y = pymupdf.Point(at) * ~frame
-    with pdf.edit("Aggiungi testo", {i}):
+    with pdf.edit(tr("Aggiungi testo"), {i}):
         guard = Guard(pdf, i)
         fonts = Fonts(pdf, i, pieces)
         placed: list[Placed] = []
@@ -1024,7 +1025,7 @@ def move_block(pdf: PdfDoc, block: Block, dx: float, dy: float) -> dict:
     d = pymupdf.Point(*page_delta(block, dx, dy))
     i = block.page
     report = {"font": "", "overflow": False, "pushed": 0}
-    with pdf.edit("Sposta testo", {i}):
+    with pdf.edit(tr("Sposta testo"), {i}):
         guard = Guard(pdf, i)
         page = pdf.page(i)
         fonts = Fonts(pdf, i, block.pieces)
@@ -1078,8 +1079,8 @@ def replace_one(pdf: PdfDoc, i: int, rect, needle: str, new: str, *, case: bool 
         if best is None or far < best[0]:
             best = far, span
     if best is None:
-        raise PdfError("Questo testo non si può sostituire: è dentro un'immagine, una nota o un campo.")
-    return rewrite(pdf, b, swap(b.pieces, [best[1]], new), label="Sostituisci")
+        raise PdfError(tr("Questo testo non si può sostituire: è dentro un'immagine, una nota o un campo."))
+    return rewrite(pdf, b, swap(b.pieces, [best[1]], new), label=tr("Sostituisci"))
 
 
 def replace_all(pdf: PdfDoc, needle: str, new: str, pages: list[int], *, case: bool = False, whole: bool = False,
@@ -1090,7 +1091,7 @@ def replace_all(pdf: PdfDoc, needle: str, new: str, pages: list[int], *, case: b
             or any(matches(b.text, needle, case, whole) for b in blocks(pdf, i))]
     if not todo:
         return {"done": 0, "skipped": 0, "font": "", "overflow": 0}
-    with pdf.edit("Sostituisci tutto", set(todo)):
+    with pdf.edit(tr("Sostituisci tutto"), set(todo)):
         for n, i in enumerate(todo):
             bad: set[int] = set()
             while True:                         # se un blocco non si può riscrivere la pagina riparte senza di lui
@@ -1118,7 +1119,8 @@ def replace_all(pdf: PdfDoc, needle: str, new: str, pages: list[int], *, case: b
             done, crowded, fonts = done + got[0], crowded + got[1], fonts | got[2]
             progress(n + 1, len(todo))
         if not done:
-            raise PdfError("Ho trovato il testo, ma in questo documento non riesco a riscriverlo senza rovinare altro.")
+            raise PdfError(tr("Ho trovato il testo, ma in questo documento non riesco a riscriverlo senza rovinare "
+                              "altro."))
     fonts.discard("")
     return {"done": done, "skipped": skipped, "font": ", ".join(sorted(fonts)), "overflow": crowded}
 

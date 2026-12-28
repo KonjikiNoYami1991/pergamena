@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 import pymupdf
 
+from .i18n import tr
+
 DPI = 300
 SMALL = 75          # per stimare l'angolo basta un'immagine piccola
 REACH = 20          # gradi di pendenza cercati, in più e in meno
@@ -206,13 +208,13 @@ def capture(page: pymupdf.Page, dpi: int = DPI) -> Capture:
 def finish(shot: Capture, confidence=None) -> Prepared:
     """`confidence(immagine)` dice da 0 a 100 quanto Tesseract si fida di ciò che legge: serve per il verso."""
     gray, matrix, degrees = shot.gray, shot.matrix, shot.angle
-    notes = [f"raddrizzata di {degrees:.1f} gradi"] if degrees else []
+    notes = [tr("raddrizzata di {0:.1f} gradi").format(degrees)] if degrees else []
     flat = flatten(gray)
     if float(np.abs(flat.astype(np.int16) - gray).mean()) >= 6:
-        notes.append("ombre tolte")
+        notes.append(tr("ombre tolte"))
     clean = despeckle(flat)
     if clean is not flat:
-        notes.append("puntini tolti")
+        notes.append(tr("puntini tolti"))
     if confidence is not None:
         crop = _crop(clean)
         upright = confidence(crop)

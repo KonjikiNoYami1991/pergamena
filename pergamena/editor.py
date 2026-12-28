@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QButtonGroup, QDoubleSpinBox, QFrame, QTextEdit, Q
 
 from . import reflow
 from .edit_ops import Style
+from .i18n import tr
 from .layout import SYMBOLS, font_name
 from .widgets import ColorButton, FlowLayout, button, icon_button, separator
 
@@ -17,10 +18,10 @@ STYLE = QTextFormat.Property.UserProperty.value         # posizione dell'aspetto
 SIZE = STYLE + 1                                        # corpo in punti: quello a schermo è arrotondato
 LINK = STYLE + 2
 EDGE = 9                                                # bordo da cui si trascina il riquadro
-ALIGN = (("left", "Allinea a sinistra", "text-align-start", Qt.AlignmentFlag.AlignLeft),
-         ("center", "Centra", "text-align-center", Qt.AlignmentFlag.AlignHCenter),
-         ("right", "Allinea a destra", "text-align-end", Qt.AlignmentFlag.AlignRight),
-         ("justify", "Giustifica", "text-align-justify", Qt.AlignmentFlag.AlignJustify))
+ALIGN = (("left", tr("Allinea a sinistra"), "text-align-start", Qt.AlignmentFlag.AlignLeft),
+         ("center", tr("Centra"), "text-align-center", Qt.AlignmentFlag.AlignHCenter),
+         ("right", tr("Allinea a destra"), "text-align-end", Qt.AlignmentFlag.AlignRight),
+         ("justify", tr("Giustifica"), "text-align-justify", Qt.AlignmentFlag.AlignJustify))
 # stesse larghezze del carattere che spesso manca
 TWINS = {"Calibri": "Carlito", "Cambria": "Caladea", "Arial": "Liberation Sans", "Times New Roman": "Liberation Serif",
          "Courier New": "Liberation Mono"}
@@ -67,7 +68,7 @@ class BlockEditor(QFrame):
 
     def _bar(self, view) -> None:
         self.bar = QFrame(view, objectName="editcard")
-        self.bar.setAccessibleName("Formato del testo")
+        self.bar.setAccessibleName(tr("Formato del testo"))
         outer = QVBoxLayout(self.bar)
         outer.setContentsMargins(0, 0, 0, 0)
         box = QWidget()
@@ -77,20 +78,20 @@ class BlockEditor(QFrame):
         box.setSizePolicy(policy)
         outer.addWidget(box)
         self._row = row
-        self.bold = icon_button("bold", "Grassetto (Ctrl+B)", lambda: self._toggle("bold"))
-        self.italic = icon_button("italic", "Corsivo (Ctrl+I)", lambda: self._toggle("italic"))
-        self.under = icon_button("underline", "Sottolineato (Ctrl+U)", lambda: self._toggle("underline"))
-        self.strike = icon_button("strikethrough", "Barrato", lambda: self._toggle("strike"))
+        self.bold = icon_button("bold", tr("Grassetto (Ctrl+B)"), lambda: self._toggle("bold"))
+        self.italic = icon_button("italic", tr("Corsivo (Ctrl+I)"), lambda: self._toggle("italic"))
+        self.under = icon_button("underline", tr("Sottolineato (Ctrl+U)"), lambda: self._toggle("underline"))
+        self.strike = icon_button("strikethrough", tr("Barrato"), lambda: self._toggle("strike"))
         self.marks = {"bold": self.bold, "italic": self.italic, "underline": self.under, "strike": self.strike}
         self.size = QDoubleSpinBox()
         self.size.setRange(2, 400)
         self.size.setDecimals(1)
         self.size.setSuffix(" pt")
-        self.size.setAccessibleName("Grandezza del testo")
-        self.size.setToolTip("Grandezza del testo")
+        self.size.setAccessibleName(tr("Grandezza del testo"))
+        self.size.setToolTip(tr("Grandezza del testo"))
         self.size.setKeyboardTracking(False)
         self.size.valueChanged.connect(self._resize_text)
-        self.color = ColorButton("#000000", "Colore del testo")
+        self.color = ColorButton("#000000", tr("Colore del testo"))
         self.color.picked.connect(self._recolor)
         self.color.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
         self.color.setProperty("role", "")
@@ -107,10 +108,10 @@ class BlockEditor(QFrame):
             self.aligns[key] = b
             row.addWidget(b)
         row.addWidget(separator())
-        self.remove = icon_button("trash-2", "Elimina questo testo", self._delete)
+        self.remove = icon_button("trash-2", tr("Elimina questo testo"), self._delete)
         row.addWidget(self.remove)
-        row.addWidget(button("Annulla", slot=self.cancel, tip="Lascia tutto com'era (Esc)"))
-        row.addWidget(button("Fatto", "primary", slot=self.commit, tip="Scrive nel documento (Ctrl+Invio)"))
+        row.addWidget(button(tr("Annulla"), slot=self.cancel, tip=tr("Lascia tutto com'era (Esc)")))
+        row.addWidget(button(tr("Fatto"), "primary", slot=self.commit, tip=tr("Scrive nel documento (Ctrl+Invio)")))
         self.bar.installEventFilter(self)
         self.bar.hide()
 
@@ -154,7 +155,7 @@ class BlockEditor(QFrame):
         self.place()
         self.text.moveCursor(QTextCursor.MoveOperation.End)
         self._sync(self.text.currentCharFormat())
-        self.text.setAccessibleName("Testo del paragrafo" if self.block else "Testo nuovo")
+        self.text.setAccessibleName(tr("Testo del paragrafo") if self.block else tr("Testo nuovo"))
         self.text.setFocus()
 
     def _fill(self, pieces: list[reflow.Piece]) -> None:
@@ -498,6 +499,6 @@ class BlockEditor(QFrame):
 
     def event(self, e) -> bool:
         if e.type() == QEvent.Type.ToolTip:
-            self.setToolTip("Trascina il bordo per spostare, la maniglia a destra per cambiare larghezza. "
-                            "Da tastiera: Alt+frecce, Alt+Maiusc+frecce.")
+            self.setToolTip(tr("Trascina il bordo per spostare, la maniglia a destra per cambiare larghezza. "
+                            "Da tastiera: Alt+frecce, Alt+Maiusc+frecce."))
         return super().event(e)

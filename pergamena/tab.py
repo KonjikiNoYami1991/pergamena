@@ -14,15 +14,16 @@ from PySide6.QtWidgets import (
 )
 
 from .engine import PdfDoc
+from .i18n import tr
 from .pages import ThumbList
 from .panels import AttachmentsPanel, CommentsPanel, ReaderPanel, SearchPanel, SignaturesPanel, TocPanel
 from .theme import theme
 from .view import PageView
 from .widgets import button, icon_button, label
 
-PANELS = (("thumbs", "file", "Pagine"), ("toc", "bookmark", "Segnalibri"), ("search", "search", "Cerca"),
-          ("comments", "message-square", "Commenti"), ("signatures", "signature", "Firme"),
-          ("attachments", "paperclip", "Allegati"))
+PANELS = (("thumbs", "file", tr("Pagine")), ("toc", "bookmark", tr("Segnalibri")), ("search", "search", tr("Cerca")),
+          ("comments", "message-square", tr("Commenti")), ("signatures", "signature", tr("Firme")),
+          ("attachments", "paperclip", tr("Allegati")))
 
 
 class DocTab(QWidget):
@@ -41,7 +42,7 @@ class DocTab(QWidget):
         self.banner_button = button("")
         row.addWidget(self.banner_text, 1)
         row.addWidget(self.banner_button)
-        row.addWidget(icon_button("x", "Nascondi avviso", self.banner.hide))
+        row.addWidget(icon_button("x", tr("Nascondi avviso"), self.banner.hide))
         self.banner.hide()
         self._banner_slot = None
         self.banner_button.clicked.connect(lambda: self._banner_slot and self._banner_slot())
@@ -133,6 +134,11 @@ class DocTab(QWidget):
                 b.setToolButtonStyle(kind)
             if sum(b.sizeHint().height() + 6 for b in self.rail_buttons.values()) + 16 < self.height():
                 break
+        for b in self.rail_buttons.values():        # larghi quanto il nome più lungo: in tedesco non si taglia
+            b.setMinimumWidth(0)
+        width = max(b.sizeHint().width() for b in self.rail_buttons.values())
+        for b in self.rail_buttons.values():
+            b.setMinimumWidth(width)
 
     def set_widths(self) -> None:
         self._fit_rail()
@@ -228,7 +234,7 @@ class DocTab(QWidget):
         """Lo stesso documento due volte: la seconda vista serve a guardare, si modifica nella prima."""
         if on and self.second is None:
             self.second = PageView(self.pdf, self.settings)
-            self.second.setAccessibleName("Seconda vista del documento")
+            self.second.setAccessibleName(tr("Seconda vista del documento"))
             self.second.set_tool("hand")
             self.second.linkActivated.connect(
                 lambda link: link.get("page", -1) >= 0 and self.second.go_to(link["page"]))

@@ -45,7 +45,9 @@ LINGUA = "it"
 
 
 def T(testo: str, **valori) -> str:
-    """Testo dell'interfaccia; i {segnaposto} si riempiono con valori."""
+    """Testo dell'interfaccia nella lingua in uso; i {segnaposto} si riempiono con valori."""
+    from .i18n import tr
+    testo = tr(testo)
     return testo.format(**valori) if valori else testo
 
 

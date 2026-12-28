@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QSettings, Signal
 from .paths import config_dir
 
 DEFAULTS: dict[str, Any] = {
-    "theme": "system", "page_colors": "original", "ui_scale": 100,
+    "language": "", "theme": "system", "page_colors": "original", "ui_scale": 0,
     "restore_position": True, "author": "",
     "reader_font": "Atkinson Hyperlegible Next", "reader_size": 18, "reader_spacing": 160,
     "speech_rate": 0, "speech_lang": "auto", "ocr_langs": "ita+eng", "convert_kind": "docx", "convert_style": "auto",

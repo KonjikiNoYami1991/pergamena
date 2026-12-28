@@ -358,7 +358,7 @@ class Writer:
         if s.image:
             graphic = self._graphic(self._image(s.image), w * EMU, h * EMU)
         else:
-            fill = f'<a:solidFill><a:srgbClr val="{rgb(s.fill)}"/></a:solidFill>' if s.fill >= 0 else "<a:noFill/>"
+            fill = f"<a:solidFill><a:srgbClr val=\"{rgb(s.fill)}\"/></a:solidFill>" if s.fill >= 0 else "<a:noFill/>"
             line = "<a:ln><a:noFill/></a:ln>"
             if s.edge:
                 line = (f'<a:ln w="{s.edge.width * EMU:.0f}"><a:solidFill><a:srgbClr val="{rgb(s.edge.color)}"/>'
@@ -373,7 +373,7 @@ class Writer:
                 anchor, self.exact = "t", True
                 inner = "".join(etree.tostring(self.para(p), encoding="unicode") for p in s.paras)
                 self.exact = False
-                text = f'<wps:txbx><w:txbxContent xmlns:w="{W}">{inner}</w:txbxContent></wps:txbx>'
+                text = f"<wps:txbx><w:txbxContent xmlns:w=\"{W}\">{inner}</w:txbxContent></wps:txbx>"
             elif s.text:
                 inner = el("p", el("pPr", el("spacing", before=0, after=0), el("jc", val="center")))
                 self.runs(inner, s.text.runs, self.layout.body)

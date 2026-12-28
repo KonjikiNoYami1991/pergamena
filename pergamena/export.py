@@ -20,6 +20,7 @@ import pymupdf
 
 from . import tools
 from .engine import PdfError
+from .i18n import tr
 from .layout import Cell, Columns, Layout, Look, Para, Picture, Span, Table, image_kind, walk
 from .tools import Progress, quiet
 
@@ -56,7 +57,7 @@ def require_text(layout: Layout) -> None:
         return
     if not any(p.text.strip() for page in layout.pages for p in walk(page.blocks)) and not any(
             isinstance(b, Picture) for page in layout.pages for b in page.blocks):
-        raise PdfError("Il documento non contiene testo: usa prima Riconosci testo.")
+        raise PdfError(tr("Il documento non contiene testo: usa prima Riconosci testo."))
 
 
 # ---------------------------------------------------------------- HTML
@@ -100,7 +101,7 @@ class _Html:
                 if on and part.strip():
                     part = f"<{tag}>{part}</{tag}>"
             if css := self.look(s.look, base):
-                part = f'<span style="{css}">{part}</span>'
+                part = f"<span style=\"{css}\">{part}</span>"
             if s.look.link:
                 part = f'<a href="{html.escape(s.look.link)}">{part}</a>'
             text += part
@@ -155,7 +156,7 @@ class _Html:
         plain = not any(c.edges or c.fill >= 0 for c in t.cells)
         self.out.append(f'<table{" role=presentation" if plain else ""} style="width:{total:.0f}pt;'
                         f'margin-top:{max(0, t.before):.0f}pt"><colgroup>'
-                        + "".join(f'<col style="width:{100 * w / total:.1f}%">' for w in t.widths) + "</colgroup>")
+                        + "".join(f"<col style=\"width:{100 * w / total:.1f}%\">" for w in t.widths) + "</colgroup>")
         row = -1
         for c in t.cells:
             while row < c.row:
@@ -211,7 +212,7 @@ def _css(layout: Layout) -> str:
 def _page_html(w: _Html, page) -> None:
     for s in page.shapes:
         if s.image and not s.behind:
-            w.out.append(f'<p><img alt="" style="width:{s.rect.width:.0f}pt" src="{_uri(s.image)}"></p>')
+            w.out.append(f"<p><img alt=\"\" style=\"width:{s.rect.width:.0f}pt\" src=\"{_uri(s.image)}\"></p>")
     w.blocks(page.blocks)
 
 
@@ -277,12 +278,13 @@ def to_epub(layout: Layout, title: str, lang: str) -> bytes:
     files = {f"c{n + 1}.xhtml": xhtml(name, "\n".join(body)) for n, (name, body) in enumerate(chapters)}
     index = "".join(f'<li><a href="c{n + 1}.xhtml">{html.escape(name)}</a></li>'
                     for n, (name, _) in enumerate(chapters))
-    files["indice.xhtml"] = xhtml("Indice", f'<nav epub:type="toc"><h1>Indice</h1><ol>{index}</ol></nav>',
+    files["indice.xhtml"] = xhtml(tr("Indice"),
+                                  tr("<nav epub:type=\"toc\"><h1>Indice</h1><ol>{0}</ol></nav>").format(index),
                                   ' xmlns:epub="http://www.idpf.org/2007/ops"')
     files["stile.css"] = f"body{{margin:5%;{_css(layout)}".encode()
-    items = "".join(f'<item id="c{n + 1}" href="c{n + 1}.xhtml" media-type="application/xhtml+xml"/>'
+    items = "".join(f"<item id=\"c{n + 1}\" href=\"c{n + 1}.xhtml\" media-type=\"application/xhtml+xml\"/>"
                     for n in range(len(chapters)))
-    items += "".join(f'<item id="{Path(n).stem}" href="{n}" media-type="image/{Path(n).suffix[1:]}"/>' for n in media)
+    items += ''.join(f'<item id="{Path(n).stem}" href="{n}" media-type="image/{Path(n).suffix[1:]}"/>' for n in media)
     package = (f'<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
                f'unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">'
                f'urn:uuid:{uuid.uuid4()}</dc:identifier><dc:title>{html.escape(_BAD_XML.sub("", title))}</dc:title>'
@@ -290,14 +292,14 @@ def to_epub(layout: Layout, title: str, lang: str) -> bytes:
                f'{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}</meta></metadata><manifest>'
                '<item id="indice" href="indice.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
                f'<item id="stile" href="stile.css" media-type="text/css"/>{items}</manifest><spine>'
-               + "".join(f'<itemref idref="c{n + 1}"/>' for n in range(len(chapters))) + "</spine></package>")
+               + "".join(f"<itemref idref=\"c{n + 1}\"/>" for n in range(len(chapters))) + "</spine></package>")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)      # deve essere il primo, non compresso
-        z.writestr("META-INF/container.xml", '<?xml version="1.0"?>\n<container version="1.0" '
+        z.writestr("META-INF/container.xml", ('<?xml version="1.0"?>\n<container version="1.0" '
                    'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
                    '<rootfile full-path="libro/libro.opf" '
-                   'media-type="application/oebps-package+xml"/></rootfiles></container>')
+                   'media-type="application/oebps-package+xml"/></rootfiles></container>'))
         z.writestr("libro/libro.opf", package)
         for name, data in {**files, **media}.items():
             z.writestr(f"libro/{name}", data)
@@ -425,7 +427,7 @@ def tables(doc: pymupdf.Document, layout: Layout, progress: Progress = quiet) ->
         return [s for s, _ in every], True
     if found := _guess(doc, progress):
         return found, True
-    raise PdfError("Non ho trovato tabelle. Se è una scansione, usa prima Riconosci testo.")
+    raise PdfError(tr("Non ho trovato tabelle. Se è una scansione, usa prima Riconosci testo."))
 
 
 def to_xlsx(found: list[Sheet]) -> bytes:
@@ -436,7 +438,7 @@ def to_xlsx(found: list[Sheet]) -> bytes:
     book.remove(book.active)
     for n, item in enumerate(found):
         t = item.table
-        sheet = book.create_sheet(f"Tabella {n + 1} (pag. {item.page + 1})")
+        sheet = book.create_sheet(tr("Tabella {0} (pag. {1})").format(n + 1, item.page + 1))
         rows = grid(t)
         for c in t.cells:
             value, fmt = _cell(rows[c.row][c.col])
@@ -482,8 +484,8 @@ OPEN = {"odt": "docx", "rtf": "docx", "doc": "docx", "ods": "xlsx", "xls": "xlsx
 def through_office(data: bytes, source: str, kind: str) -> bytes:
     """I formati di LibreOffice e quelli vecchi di Office li scrive LibreOffice, da Word, Excel o PowerPoint."""
     if not tools.find_office():
-        raise PdfError(f"Per il formato {kind.upper()} serve LibreOffice, che non è installato. "
-                       f"Il formato {source.upper()} non ne ha bisogno e LibreOffice lo apre comunque.")
+        raise PdfError(tr("Per il formato {0} serve LibreOffice, che non è installato. Il formato {1} non ne ha "
+                          "bisogno e LibreOffice lo apre comunque.").format(kind.upper(), source.upper()))
     with tempfile.TemporaryDirectory(prefix="pergamena-lo-", ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / f"doc.{source}"
         path.write_bytes(data)

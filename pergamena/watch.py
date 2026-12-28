@@ -18,7 +18,8 @@ from . import worker
 from .compress import presets
 from .dialogs import FormDialog
 from .engine import PdfError
-from .squeeze import human
+from .i18n import tr
+from .squeeze import human, local
 from .widgets import button, label
 
 OUT = "Alleggeriti"
@@ -51,7 +52,7 @@ class Watcher(QObject):
 
     def start(self, folder: str, preset: str) -> None:
         if not os.path.isdir(folder):
-            raise PdfError("Questa cartella non esiste.")
+            raise PdfError(tr("Questa cartella non esiste."))
         self.settings.set("watch_folder", folder)
         self.settings.set("watch_preset", preset)
         self.settings.set("watch_on", True)
@@ -99,7 +100,8 @@ class Watcher(QObject):
         if not ready:
             return
         source = ready[0]
-        recipe = dict(presets(self.settings)).get(self.settings.get("watch_preset")) or presets(self.settings)[0][1]
+        known = presets(self.settings)
+        recipe = dict(known).get(local(self.settings.get("watch_preset"))) or known[0][1]
         tmp = tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True)
         out, listing = Path(tmp.name) / "out.pdf", Path(tmp.name) / "ricetta.json"
         listing.write_text(json.dumps(recipe.to_dict()), encoding="utf-8")
@@ -116,7 +118,7 @@ class Watcher(QObject):
             proc.deleteLater()
             try:
                 if code or status != QProcess.ExitStatus.NormalExit:
-                    raise PdfError(err.splitlines()[-1][-160:] if err else "non riesco a leggerlo")
+                    raise PdfError(err.splitlines()[-1][-160:] if err else tr("non riesco a leggerlo"))
                 said = json.loads(Path(f"{out}.json").read_text(encoding="utf-8"))
                 target = Path(self.folder) / OUT / source.name
                 target.parent.mkdir(exist_ok=True)
@@ -142,42 +144,47 @@ class WatchDialog(FormDialog):
     ICON = ("eye", "convert")
 
     def __init__(self, parent, watcher: Watcher) -> None:
-        super().__init__(parent, "Cartella sorvegliata", "Ogni PDF che metti in questa cartella viene alleggerito da "
-                         f"solo. La copia leggera va nella sottocartella «{OUT}» con lo stesso nome; l'originale resta "
-                         "dov'è e non viene toccato. Funziona solo mentre Pergamena è aperta, e finché è accesa lo "
-                         "vedi nella barra in basso.", "Applica", width=560)
+        super().__init__(parent, tr("Cartella sorvegliata"), tr("Ogni PDF che metti in questa cartella viene "
+                                                                "alleggerito da solo. La copia leggera va nella "
+                                                                "sottocartella «{0}» con lo stesso nome; l'originale "
+                                                                "resta dov'è e non viene toccato. Funziona solo mentre "
+                                                                "Pergamena è aperta, e finché è accesa lo vedi nella "
+                                                                "barra in basso.").format(OUT), tr("Applica"),
+                                                                width=560)
         self.watcher = watcher
-        self.on = QCheckBox("Sorveglia questa cartella")
+        self.on = QCheckBox(tr("Sorveglia questa cartella"))
         self.on.setChecked(watcher.active)
         self.form.addRow(self.on)
         line = QWidget()
         box = QHBoxLayout(line)
         box.setContentsMargins(0, 0, 0, 0)
         self.folder = QLineEdit(watcher.folder)
-        self.folder.setAccessibleName("Cartella da sorvegliare")
+        self.folder.setAccessibleName(tr("Cartella da sorvegliare"))
         box.addWidget(self.folder, 1)
-        box.addWidget(button("Sfoglia…", slot=self._browse))
-        self.form.addRow(label("Cartella"), line)
+        box.addWidget(button(tr("Sfoglia…"), slot=self._browse))
+        self.form.addRow(label(tr("Cartella")), line)
         self.preset = QComboBox()
         for name, recipe in presets(watcher.settings):
             self.preset.addItem(name)
             self.preset.setItemData(self.preset.count() - 1, recipe.words(), 3)       # 3 = suggerimento
-        self.preset.setCurrentIndex(max(0, self.preset.findText(watcher.settings.get("watch_preset"))))
-        self.row("Preset", self.preset, "Sono gli stessi di «Riduci il peso»: lì li puoi cambiare o crearne di nuovi")
-        self.note("I PDF già presenti nella cartella vengono alleggeriti anche loro. Se una copia non verrebbe più "
-                  "leggera, nella sottocartella finisce una copia identica all'originale.")
+        self.preset.setCurrentIndex(max(0, self.preset.findText(local(watcher.settings.get("watch_preset")))))
+        self.row(tr("Preset"), self.preset, tr("Sono gli stessi di «Riduci il peso»: lì li puoi cambiare o crearne di "
+                                               "nuovi"))
+        self.note(tr("I PDF già presenti nella cartella vengono alleggeriti anche loro. Se una copia non verrebbe più "
+                  "leggera, nella sottocartella finisce una copia identica all'originale."))
         if watcher.count:
-            self.note(f"Da quando è accesa: {watcher.count} file alleggeriti.")
+            self.note(tr("Da quando è accesa: {0} file alleggeriti.").format(watcher.count))
 
     def _browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "Cartella da sorvegliare", self.folder.text() or str(Path.home()))
+        path = QFileDialog.getExistingDirectory(self, tr("Cartella da sorvegliare"),
+                                                self.folder.text() or str(Path.home()))
         if path:
             self.folder.setText(path)
             self.on.setChecked(True)
 
     def check(self) -> None:
         if self.on.isChecked() and not os.path.isdir(self.folder.text().strip()):
-            raise PdfError("Scegli una cartella che esiste.")
+            raise PdfError(tr("Scegli una cartella che esiste."))
 
     def apply(self) -> None:
         if self.on.isChecked():
@@ -188,5 +195,5 @@ class WatchDialog(FormDialog):
 
 def summary(name: str, before: int, after: int) -> str:
     if after >= before * .99:
-        return f"Cartella sorvegliata: «{name}» era già leggero, ne ho fatto una copia identica."
-    return f"Cartella sorvegliata: «{name}» da {human(before)} a {human(after)}."
+        return tr("Cartella sorvegliata: «{0}» era già leggero, ne ho fatto una copia identica.").format(name)
+    return tr("Cartella sorvegliata: «{0}» da {1} a {2}.").format(name, human(before), human(after))

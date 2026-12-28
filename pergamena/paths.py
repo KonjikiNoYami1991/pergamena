@@ -10,6 +10,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .i18n import tr
+
 ASSETS = Path(__file__).resolve().parent / "assets"
 WINDOWS, MACOS = sys.platform == "win32", sys.platform == "darwin"
 
@@ -125,8 +127,8 @@ def install_hint(program: str) -> str:
     """Il comando per installare un programma su questo sistema."""
     windows, mac, debian, fedora, arch = _PACKAGES[program]
     if WINDOWS:
-        return f"Da PowerShell:  winget install -e --id {windows}"
+        return tr("Da PowerShell:  winget install -e --id {0}").format(windows)
     if MACOS:
-        return f"Dal Terminale, con Homebrew (brew.sh):  brew install {mac}"
-    return (f"Debian/Ubuntu:  sudo apt install {debian}\nFedora:  sudo dnf install {fedora}\n"
-            f"Arch:  sudo pacman -S {arch}")
+        return tr("Dal Terminale, con Homebrew (brew.sh):  brew install {0}").format(mac)
+    return (tr("Debian/Ubuntu:  sudo apt install {0}\nFedora:  sudo dnf install "
+               "{1}\nArch:  sudo pacman -S {2}").format(debian, fedora, arch))

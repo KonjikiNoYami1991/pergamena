@@ -34,7 +34,8 @@ def dark(img, x, y):
 
 def test_ranges():
     assert parse_ranges("1-3, 5; 8-", 9) == [0, 1, 2, 4, 7, 8]
-    for bad in ("", "0", "4-2", "x", "10", "-"):
+    assert parse_ranges("", 4) == parse_ranges(" , ", 4) == [0, 1, 2, 3]      # niente indicato: tutte
+    for bad in ("0", "4-2", "x", "10", "-"):
         with pytest.raises(PdfError):
             parse_ranges(bad, 9)
 

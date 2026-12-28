@@ -9,13 +9,14 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLayout,
-    QPushButton,
     QMenu,
+    QPushButton,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
+from .i18n import tr
 from .theme import theme
 
 
@@ -191,9 +192,9 @@ class ToolStrip(QWidget):
         super().__init__()
         self.groups = [(Cluster(title, widgets), separator(), title, actions) for title, widgets, actions in groups]
         self.more = QToolButton()
-        self.more.setText("Altro")
-        self.more.setAccessibleName("Altri comandi di questa barra")
-        self.more.setToolTip("Altri comandi che qui non trovano posto")
+        self.more.setText(tr("Altro"))
+        self.more.setAccessibleName(tr("Altri comandi di questa barra"))
+        self.more.setToolTip(tr("Altri comandi che qui non trovano posto"))
         self.more.setProperty("role", "tool")
         self.more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -271,11 +272,13 @@ def flow(*widgets, gap: int = 6) -> QWidget:
 class ColorButton(QToolButton):
     """Colore con campioni pronti, ognuno con un nome leggibile dagli screen reader."""
     picked = Signal(str)
-    SWATCHES = (("Giallo", "#ffd43b"), ("Verde", "#5fd17a"), ("Azzurro", "#58b6ff"), ("Rosa", "#ff86b3"),
-                ("Arancio", "#ff9f40"), ("Rosso", "#d92d20"), ("Blu", "#1c5fd1"), ("Verde scuro", "#1d7040"),
-                ("Viola", "#7a3fc4"), ("Nero", "#000000"), ("Grigio", "#6b7280"), ("Bianco", "#ffffff"))
+    SWATCHES = ((tr("Giallo"), "#ffd43b"), (tr("Verde"), "#5fd17a"), (tr("Azzurro"), "#58b6ff"), (tr("Rosa"),
+                                                                                                  "#ff86b3"),
+                (tr("Arancio"), "#ff9f40"), (tr("Rosso"), "#d92d20"), (tr("Blu"), "#1c5fd1"), (tr("Verde scuro"),
+                                                                                               "#1d7040"),
+                (tr("Viola"), "#7a3fc4"), (tr("Nero"), "#000000"), (tr("Grigio"), "#6b7280"), (tr("Bianco"), "#ffffff"))
 
-    def __init__(self, color: str, name: str = "Colore", parent=None) -> None:
+    def __init__(self, color: str, name: str = tr("Colore"), parent=None) -> None:
         super().__init__(parent)
         self.color, self.name = color, name
         self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
@@ -283,9 +286,9 @@ class ColorButton(QToolButton):
         for title, value in self.SWATCHES:
             menu.addAction(self._chip(value), title, lambda v=value: self.set_color(v, True))
         menu.addSeparator()
-        menu.addAction("Altro colore…", self._custom)
+        menu.addAction(tr("Altro colore…"), self._custom)
         self.setMenu(menu)
-        self.setText("Colore")
+        self.setText(tr("Colore"))
         self.setProperty("role", "tool")
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         self.setIconSize(QSize(theme.px(20), theme.px(20)))

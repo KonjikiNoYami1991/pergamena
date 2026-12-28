@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .i18n import tr
 from .paths import ASSETS
 from .theme import theme
 from .widgets import IconTile, label
@@ -127,45 +128,52 @@ class Grid(QWidget):
 class Home(QScrollArea):
     openPath = Signal(str)
     command = Signal(str)
-    CARDS = (("export_word", "file-type", "convert", "Converti in Word", "Con titoli, colonne, tabelle e stile"),
-             ("open_ocr", "scan-text", "read", "Leggi una scansione", "Riconosce il testo con l'OCR"),
-             ("merge", "merge", "pages", "Unisci file", "Più PDF e immagini in uno solo"),
-             ("sign", "signature", "sign", "Firma un documento", "Con il tuo certificato digitale"))
+    CARDS = (("export_word", "file-type", "convert", tr("Converti in Word"), tr(
+            "Con titoli, colonne, tabelle e stile")),
+             ("open_ocr", "scan-text", "read", tr("Leggi una scansione"), tr("Riconosce il testo con l'OCR")),
+             ("merge", "merge", "pages", tr("Unisci file"), tr("Più PDF e immagini in uno solo")),
+             ("sign", "signature", "sign", tr("Firma un documento"), tr("Con il tuo certificato digitale")))
     TOOLS = (
-        ("Converti ed esporta", "convert", (
-            ("export_word", "file-type", "PDF in Word", "Anche PowerPoint, LibreOffice ed EPUB",
-             "docx pptx odt ods odp rtf html"),
-            ("export_tables", "file-spreadsheet", "PDF in Excel", "Solo le tabelle, pronte da calcolare", "xlsx"),
-            ("export_images", "file-image", "PDF in immagini", "PNG o JPEG, una per pagina", "foto jpg"),
-            ("office_to_pdf", "arrow-right-left", "Da Office a PDF", "Word, Excel, PowerPoint, LibreOffice",
-             "docx xlsx pptx odt ods odp csv"),
-            ("images_to_pdf", "images", "Da immagini a PDF", "Foto e scansioni in un documento", "jpg png"),
-            ("save_images", "download", "Estrai le foto", "Salva le immagini del documento", ""),
-            ("compress", "gauge", "Riduci il peso", "Per inviarlo per email o PEC", "comprimi leggero"),
-            ("pdfa", "archive", "PDF/A", "Il formato per la conservazione", "archivio"),
-            ("gray", "blend", "Scala di grigi", "Per stampare senza colore", "bianco nero toner"),
-            ("batch", "files", "Molti file insieme", "La stessa operazione su un gruppo", "lotto serie cartella"))),
-        ("Compila e firma", "sign", (
-            ("seal", "pen-line", "Firma a mano", "Scritta, disegnata o da una foto", "autografa sigla"),
-            ("auto_fields", "wand-sparkles", "Modulo compilabile", "Trova da solo righe e caselle", "campi"),
-            ("find_folder", "folder-search", "Cerca in una cartella", "Dentro tutti i PDF insieme", "trova parole"),
-            ("measure_scale", "ruler-dimension-line", "Misura un disegno", "Distanze e superfici in scala",
-             "pianta planimetria"))),
-        ("Pagine", "pages", (
-            ("split", "scissors", "Dividi", "Per pagine, segnalibri o peso", "separa"),
-            ("numbers", "hash", "Numera le pagine", "Con intestazione e piè di pagina", "testata"),
-            ("watermark", "droplets", "Filigrana", "Una scritta su ogni pagina", "bozza"),
-            ("overlay", "layers", "Carta intestata", "Sovrappone un PDF a un altro", "sfondo"),
-            ("booklet", "book-open", "Opuscolo", "Da piegare e pinzare", "libretto"),
-            ("poster", "maximize", "Poster", "Una pagina su più fogli", ""),
-            ("layout", "grid-2x2", "Più pagine per foglio", "Per risparmiare carta", "2 4 affiancate"),
-            ("deskew", "scan-line", "Raddrizza scansioni", "Mette in piano le pagine storte", "storto"))),
-        ("Proteggi e verifica", "protect", (
-            ("verify", "badge-check", "Controlla le firme", "Chi ha firmato, e se è ancora valido", "verifica p7m"),
-            ("protect", "lock", "Password", "Cifra il file con AES a 256 bit", "proteggi"),
-            ("scrub", "shield", "Togli i dati nascosti", "Autore, script, allegati, miniature", "metadati privacy"),
-            ("compare", "git-compare", "Confronta versioni", "Mostra che cosa è cambiato", "differenze"),
-            ("a11y", "accessibility", "Accessibilità", "Controlla se tutti possono leggerlo", "screen reader"))),
+        (tr("Converti ed esporta"), "convert", (
+            ("export_word", "file-type", tr("PDF in Word"), tr("Anche PowerPoint, LibreOffice ed EPUB"),
+             tr("docx pptx odt ods odp rtf html")),
+            ("export_tables", "file-spreadsheet", tr("PDF in Excel"), tr(
+                    "Solo le tabelle, pronte da calcolare"), "xlsx"),
+            ("export_images", "file-image", tr("PDF in immagini"), tr("PNG o JPEG, una per pagina"), tr("foto jpg")),
+            ("office_to_pdf", "arrow-right-left", tr("Da Office a PDF"), tr("Word, Excel, PowerPoint, LibreOffice"),
+             tr("docx xlsx pptx odt ods odp csv")),
+            ("images_to_pdf", "images", tr("Da immagini a PDF"), tr("Foto e scansioni in un documento"), tr("jpg png")),
+            ("save_images", "download", tr("Estrai le foto"), tr("Salva le immagini del documento"), ""),
+            ("compress", "gauge", tr("Riduci il peso"), tr("Per inviarlo per email o PEC"), tr("comprimi leggero")),
+            ("pdfa", "archive", "PDF/A", tr("Il formato per la conservazione"), "archivio"),
+            ("gray", "blend", tr("Scala di grigi"), tr("Per stampare senza colore"), tr("bianco nero toner")),
+            ("batch", "files", tr("Molti file insieme"), tr("La stessa operazione su un gruppo"),
+             tr("lotto serie cartella")))),
+        (tr("Compila e firma"), "sign", (
+            ("seal", "pen-line", tr("Firma a mano"), tr("Scritta, disegnata o da una foto"), tr("autografa sigla")),
+            ("auto_fields", "wand-sparkles", tr("Modulo compilabile"), tr("Trova da solo righe e caselle"), "campi"),
+            ("find_folder", "folder-search", tr("Cerca in una cartella"), tr("Dentro tutti i PDF insieme"),
+             tr("trova parole")),
+            ("measure_scale", "ruler-dimension-line", tr("Misura un disegno"), tr("Distanze e superfici in scala"),
+             tr("pianta planimetria")))),
+        (tr("Pagine"), "pages", (
+            ("split", "scissors", tr("Dividi"), tr("Per pagine, segnalibri o peso"), "separa"),
+            ("numbers", "hash", tr("Numera le pagine"), tr("Con intestazione e piè di pagina"), "testata"),
+            ("watermark", "droplets", tr("Filigrana"), tr("Una scritta su ogni pagina"), "bozza"),
+            ("overlay", "layers", tr("Carta intestata"), tr("Sovrappone un PDF a un altro"), "sfondo"),
+            ("booklet", "book-open", tr("Opuscolo"), tr("Da piegare e pinzare"), "libretto"),
+            ("poster", "maximize", tr("Poster"), tr("Una pagina su più fogli"), ""),
+            ("layout", "grid-2x2", tr("Più pagine per foglio"), tr("Per risparmiare carta"), "2 4 affiancate"),
+            ("deskew", "scan-line", tr("Raddrizza scansioni"), tr("Mette in piano le pagine storte"), "storto"))),
+        (tr("Proteggi e verifica"), "protect", (
+            ("verify", "badge-check", tr("Controlla le firme"), tr("Chi ha firmato, e se è ancora valido"),
+             "verifica p7m"),
+            ("protect", "lock", tr("Password"), tr("Cifra il file con AES a 256 bit"), "proteggi"),
+            ("scrub", "shield", tr("Togli i dati nascosti"), tr("Autore, script, allegati, miniature"),
+             tr("metadati privacy")),
+            ("compare", "git-compare", tr("Confronta versioni"), tr("Mostra che cosa è cambiato"), "differenze"),
+            ("a11y", "accessibility", tr("Accessibilità"), tr("Controlla se tutti possono leggerlo"),
+             tr("screen reader")))),
     )
 
     def __init__(self, settings, parent=None) -> None:
@@ -191,22 +199,23 @@ class Home(QScrollArea):
         head.addWidget(self.logo)
         titles = QVBoxLayout()
         titles.setSpacing(2)
-        titles.addWidget(label("Cosa facciamo oggi?", "h1"))
-        titles.addWidget(label("Trascina qui un file, oppure scegli da dove cominciare. Resta tutto sul tuo computer.",
+        titles.addWidget(label(tr("Cosa facciamo oggi?"), "h1"))
+        titles.addWidget(label(tr("Trascina qui un file, oppure scegli da dove cominciare. Resta tutto sul tuo "
+                                  "computer."),
                                "muted", True))
         head.addLayout(titles, 1)
         col.addLayout(head)
         col.addSpacing(6)
 
-        self.find = QLineEdit(objectName="search", placeholderText="Cerca uno strumento: Word, unire, firma…")
-        self.find.setAccessibleName("Cerca uno strumento")
+        self.find = QLineEdit(objectName="search", placeholderText=tr("Cerca uno strumento: Word, unire, firma…"))
+        self.find.setAccessibleName(tr("Cerca uno strumento"))
         self.find.setClearButtonEnabled(True)
         self.find.textChanged.connect(self._filter)
         self.find.returnPressed.connect(self._first)
         col.addWidget(self.find)
         col.addSpacing(4)
 
-        hero = Tool("folder-open", "read", "Apri un documento", "PDF, immagini, EPUB, XPS, file firmati .p7m",
+        hero = Tool("folder-open", "read", tr("Apri un documento"), tr("PDF, immagini, EPUB, XPS, file firmati .p7m"),
                     role="hero")
         self.cards = [hero]
         hero.clicked.connect(lambda: self.command.emit("open"))
@@ -220,9 +229,9 @@ class Home(QScrollArea):
         self.recent_box = QWidget()
         recents = QVBoxLayout(self.recent_box)
         recents.setContentsMargins(0, 12, 0, 0)
-        recents.addWidget(label("Riprendi da dove eri", "h2"))
+        recents.addWidget(label(tr("Riprendi da dove eri"), "h2"))
         self.recent = QListWidget(objectName="recent")
-        self.recent.setAccessibleName("File recenti")
+        self.recent.setAccessibleName(tr("File recenti"))
         self.recent.setViewMode(QListView.ViewMode.IconMode)
         self.recent.setFlow(QListView.Flow.LeftToRight)
         self.recent.setWrapping(False)
@@ -234,7 +243,7 @@ class Home(QScrollArea):
         self.recent.customContextMenuRequested.connect(self._menu)
         self.recent.itemActivated.connect(self._open)
         self.recent.itemClicked.connect(self._open)
-        self.empty = label("I documenti che apri compariranno qui.", "muted", True)
+        self.empty = label(tr("I documenti che apri compariranno qui."), "muted", True)
         recents.addWidget(self.empty)
         recents.addWidget(self.recent)
         col.addWidget(self.recent_box)
@@ -254,8 +263,8 @@ class Home(QScrollArea):
             column.addWidget(grid)
             col.addWidget(box)
             self.sections.append((box, grid, tools))
-        self.nothing = label("Nessuno strumento con questo nome. Prova con una parola più semplice, oppure premi "
-                             "Ctrl+K dentro un documento per cercare fra tutti i comandi.", "muted", True)
+        self.nothing = label(tr("Nessuno strumento con questo nome. Prova con una parola più semplice, oppure premi "
+                             "Ctrl+K dentro un documento per cercare fra tutti i comandi."), "muted", True)
         self.nothing.hide()
         col.addWidget(self.nothing)
         col.addStretch(1)
@@ -280,7 +289,7 @@ class Home(QScrollArea):
         for w in (self.card_grid, self.recent_box):
             w.setVisible(not words)
         self.nothing.setVisible(not found)
-        self.find.setAccessibleDescription(f"{found} strumenti trovati" if words else "")
+        self.find.setAccessibleDescription(tr("{0} strumenti trovati").format(found) if words else "")
 
     def _first(self) -> None:
         first = next((t for _, _, tools in self.sections for t in tools if not t.property("off")), None)
@@ -309,8 +318,9 @@ class Home(QScrollArea):
             short = name if len(name) < 34 else f"{name[:18]}…{name[-13:]}"
             item = QListWidgetItem(self._paper(None), f"{short}\n{when}")
             item.setData(PATH, path)
-            item.setData(Qt.ItemDataRole.AccessibleTextRole, f"{name}, in {folder}, modificato il {when}")
-            item.setToolTip(f"{path}\nModificato il {when}")
+            item.setData(Qt.ItemDataRole.AccessibleTextRole, tr("{0}, in {1}, modificato il {2}").format(name, folder,
+                                                                                                         when))
+            item.setToolTip(tr("{0}\nModificato il {1}").format(path, when))
             item.setSizeHint(cell)
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             self.recent.addItem(item)
@@ -384,9 +394,9 @@ class Home(QScrollArea):
             return
         path = item.data(PATH)
         menu = QMenu(self)
-        menu.addAction("Apri", lambda: self.openPath.emit(path))
-        menu.addAction("Togli da questo elenco", lambda: self.settings.remove_recent(path))
-        menu.addAction("Svuota l'elenco", self.settings.clear_recents)
+        menu.addAction(tr("Apri"), lambda: self.openPath.emit(path))
+        menu.addAction(tr("Togli da questo elenco"), lambda: self.settings.remove_recent(path))
+        menu.addAction(tr("Svuota l'elenco"), self.settings.clear_recents)
         menu.exec(self.recent.mapToGlobal(pos))
 
     # ------------------------------------------------------------ trascinamento

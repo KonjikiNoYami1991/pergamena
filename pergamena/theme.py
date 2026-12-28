@@ -1,6 +1,7 @@
 """Temi: una tavolozza per tema, un solo foglio di stile, icone ricolorate."""
 from __future__ import annotations
 
+import sys
 import weakref
 from dataclasses import dataclass, field
 
@@ -10,6 +11,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPainter, QPalett
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
+from .i18n import tr
 from .paths import ASSETS
 
 
@@ -46,16 +48,16 @@ _MEDIUM = {"read": ("#ffcdba", "#69503f"), "convert": ("#c3dcff", "#40536d"), "p
 _PLAIN = {k: ("#ffff00", "#000000") for k in _LIGHT}
 
 PALETTES = {
-    "light": Palette("Chiaro", False, "#ede8df", "#fffdf9", "#f5f1e9", "#dcd6ca", "#ded6c8", "#867b6a",
+    "light": Palette(tr("Chiaro"), False, "#ede8df", "#fffdf9", "#f5f1e9", "#dcd6ca", "#ded6c8", "#867b6a",
                      "#241e17", "#5e5447", "#a3341f", "#b23a22", "#ffffff", "#fae3db",
                      "#1d6b3d", "#855000", "#b3261e", "#1c5fd1", _LIGHT),
-    "medium": Palette("Intermedio", True, "#403c38", "#4b4641", "#59534d", "#34302d", "#655e57", "#b4aa9e",
+    "medium": Palette(tr("Intermedio"), True, "#403c38", "#4b4641", "#59534d", "#34302d", "#655e57", "#b4aa9e",
                       "#f8f5f0", "#ded7cd", "#ffcdba", "#ffb39a", "#33150c", "#6a5349",
                       "#a5e3ba", "#ffd890", "#ffc2bb", "#a9ccff", _MEDIUM),
-    "dark": Palette("Scuro", True, "#141210", "#1e1b18", "#2b2723", "#0e0c0b", "#38332d", "#857b6f",
+    "dark": Palette(tr("Scuro"), True, "#141210", "#1e1b18", "#2b2723", "#0e0c0b", "#38332d", "#857b6f",
                     "#f1ece5", "#b3a99c", "#ff9d82", "#ff8a6b", "#2c0f07", "#43271f",
                     "#74d397", "#f2bf62", "#ff938a", "#7db4ff", _DARK),
-    "contrast": Palette("Alto contrasto", True, "#000000", "#000000", "#000000", "#000000", "#ffffff", "#ffffff",
+    "contrast": Palette(tr("Alto contrasto"), True, "#000000", "#000000", "#000000", "#000000", "#ffffff", "#ffffff",
                         "#ffffff", "#ffffff", "#ffff00", "#ffff00", "#000000", "#3d3d00",
                         "#00ff6a", "#ffff00", "#ff9c9c", "#00ffff", _PLAIN),
 }
@@ -98,8 +100,20 @@ class Theme:
     def resolve(self, choice: str) -> str:
         if choice in PALETTES:
             return choice
-        dark = QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
-        return "dark" if dark else "light"
+        hints = QApplication.styleHints()
+        if hints.accessibility().contrastPreference() == Qt.ContrastPreference.HighContrast:
+            return "contrast"       # chi ha chiesto più contrasto al sistema lo trova anche qui
+        return "dark" if hints.colorScheme() == Qt.ColorScheme.Dark else "light"
+
+    @staticmethod
+    def system_scale() -> int:
+        """La grandezza dei testi chiesta al sistema, in percento: mai sotto 100, mai sopra 200."""
+        font = QFontDatabase.systemFont(QFontDatabase.SystemFont.GeneralFont)
+        screen = QApplication.primaryScreen()
+        dots = screen.logicalDotsPerInch() if screen else 96
+        size = font.pixelSize() if font.pixelSize() > 0 else font.pointSizeF() * dots / 72
+        usual = {"win32": 12.0, "darwin": 13.0}.get(sys.platform, 13.4)     # il testo di sistema senza ingrandimenti
+        return max(100, min(200, round(size / usual * 20) * 5))
 
     def px(self, value: float) -> int:
         return round(value * self.scale)
@@ -107,7 +121,7 @@ class Theme:
     def apply(self, app: QApplication, choice: str, scale: int) -> None:
         self.key = self.resolve(choice)
         self.p = PALETTES[self.key]
-        self.scale = scale / 100
+        self.scale = (scale or self.system_scale()) / 100       # 0: segue il sistema
         self._icons.clear()
         p, pal = self.p, QPalette()
         role = QPalette.ColorRole

@@ -45,7 +45,7 @@ TITLE = ('<p:sp><p:nvSpPr><p:cNvPr id="2" name="Titolo"/><p:cNvSpPr><a:spLocks n
 
 
 def _rgb(color: int) -> str:
-    return f'<a:solidFill><a:srgbClr val="{color:06X}"/></a:solidFill>'
+    return f"<a:solidFill><a:srgbClr val=\"{color:06X}\"/></a:solidFill>"
 
 
 def _place(x: float, y: float, w: float, h: float, turn: float = 0, tag: str = "a") -> str:
@@ -101,7 +101,7 @@ class _Slide:
             ("b", 1, look.bold), ("i", 1, look.italic), ("u", "sng", look.underline and not look.link),
             ("strike", "sngStrike", look.strike),
             ("baseline", 30000 if look.script > 0 else -25000, look.script)) if on)
-        shade = f'<a:highlight><a:srgbClr val="{look.shade:06X}"/></a:highlight>' if look.shade >= 0 else ""
+        shade = f"<a:highlight><a:srgbClr val=\"{look.shade:06X}\"/></a:highlight>" if look.shade >= 0 else ""
         font = quoteattr(look.font)
         link = ""
         if look.link and tag == "rPr":
@@ -118,14 +118,14 @@ class _Slide:
             _, _, kind, start = p.listing
             indent = -gap
             if kind == "bullet":
-                bullet = f'<a:buFont typeface="Arial"/><a:buChar char={quoteattr(p.marker.strip() or "•")}/>'
+                bullet = "<a:buFont typeface=\"Arial\"/><a:buChar char={0}/>".format(quoteattr(p.marker.strip() or "•"))
             else:
                 shape = AUTO.get(kind[0], "arabic") + ("ParenR" if ")" in p.marker else "Period")
-                bullet = f'<a:buFont typeface="+mj-lt"/><a:buAutoNum type="{shape}" startAt="{max(1, start)}"/>'
+                bullet = f"<a:buFont typeface=\"+mj-lt\"/><a:buAutoNum type=\"{shape}\" startAt=\"{max(1, start)}\"/>"
         elif p.lines and p.align in ("left", "justify") and len(p.lines) > 1:
             indent = max(-margin, p.lines[0].x0 - min(ln.x0 for ln in p.lines[1:]))
             margin = max(0.0, min(ln.x0 for ln in p.lines[1:]) - left)
-        step = f'<a:lnSpc><a:spcPts val="{round(p.step * 100)}"/></a:lnSpc>' if len(p.lines) > 1 and p.step else ""
+        step = f"<a:lnSpc><a:spcPts val=\"{round(p.step * 100)}\"/></a:lnSpc>" if len(p.lines) > 1 and p.step else ""
         out = (f'<a:pPr marL="{margin * EMU:.0f}" indent="{indent * EMU:.0f}" algn="{ALIGN.get(p.align, "l")}">{step}'
                f'<a:spcBef><a:spcPts val="{round(max(0, before) * 100)}"/></a:spcBef>{bullet}</a:pPr>')
         for s in self._runs(p, edge):
@@ -157,7 +157,7 @@ class _Slide:
         n = self._id()
         kind = '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr>' if title else \
             '<p:cNvSpPr txBox="1"/><p:nvPr/>'
-        return f'<p:nvSpPr><p:cNvPr id="{n}" name="{name} {n}"/>{kind}</p:nvSpPr>'
+        return f"<p:nvSpPr><p:cNvPr id=\"{n}\" name=\"{name} {n}\"/>{kind}</p:nvSpPr>"
 
     def text(self, group: list[Para], edge: float) -> None:
         """Paragrafi vicini nella stessa casella, così si scrive senza inseguire i pezzi."""
@@ -346,14 +346,14 @@ class _Slide:
 
 
 def _rels(items) -> str:
-    return (f'{HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + "".join(
+    return (f"{HEAD}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">" + "".join(
         f'<Relationship Id="rId{n + 1}" Type="{kind}" Target={quoteattr(target)}'
         f'{" TargetMode=" + quoteattr("External") if outside else ""}/>'
         for n, (kind, target, outside) in enumerate(items)) + "</Relationships>")
 
 
 def _theme() -> str:
-    colors = "".join(f'<a:{k}><a:srgbClr val="{v}"/></a:{k}>' for k, v in (
+    colors = "".join(f"<a:{k}><a:srgbClr val=\"{v}\"/></a:{k}>" for k, v in (
         ("dk1", "000000"), ("lt1", "FFFFFF"), ("dk2", "3B3024"), ("lt2", "F5F1E9"), ("accent1", "B23A22"),
         ("accent2", "2F6B8A"), ("accent3", "4B7A3F"), ("accent4", "B07A1E"), ("accent5", "6C4A8C"),
         ("accent6", "5E5447"), ("hlink", "1F5FBF"), ("folHlink", "6C4A8C")))
@@ -402,7 +402,7 @@ class _Book:
                 'xmlns:dcterms="http://purl.org/dc/terms/" '
                 f'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>{escape(BAD_XML.sub("", title))}'
                 f'</dc:title><dcterms:created xsi:type="dcterms:W3CDTF">{now}</dcterms:created></cp:coreProperties>')
-        ids = "".join(f'<p:sldId id="{255 + n}" r:id="rId{n + 2}"/>' for n in count)
+        ids = "".join(f"<p:sldId id=\"{255 + n}\" r:id=\"rId{n + 2}\"/>" for n in count)
         deck = (f'{HEAD}<p:presentation {NS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/>'
                 f'</p:sldMasterIdLst><p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx="{w}" cy="{h}"/>'
                 f'<p:notesSz cx="6858000" cy="9144000"/></p:presentation>')

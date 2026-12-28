@@ -14,6 +14,7 @@ import urllib.parse
 from pathlib import Path
 
 from .engine import PdfError
+from .i18n import tr
 
 _NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge",
           "microsoft-edge-stable", "brave-browser", "vivaldi", "vivaldi-stable")
@@ -23,8 +24,9 @@ _WINDOWS = ("Microsoft/Edge/Application/msedge.exe", "Google/Chrome/Application/
 _MACOS = ("Google Chrome.app/Contents/MacOS/Google Chrome", "Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
           "Chromium.app/Contents/MacOS/Chromium", "Brave Browser.app/Contents/MacOS/Brave Browser",
           "Vivaldi.app/Contents/MacOS/Vivaldi")
-HINT = ("Per trasformare una pagina web in PDF serve uno di questi browser: Chrome, Edge, Chromium, Brave o Vivaldi. "
-        "Firefox e Safari non sanno farlo senza finestra: da lì usa Stampa e poi «Salva come PDF».")
+HINT = (tr("Per trasformare una pagina web in PDF serve uno di questi browser: Chrome, Edge, Chromium, Brave o "
+           "Vivaldi. "
+        "Firefox e Safari non sanno farlo senza finestra: da lì usa Stampa e poi «Salva come PDF»."))
 
 
 def browser() -> str | None:
@@ -45,16 +47,16 @@ def address(text: str) -> str:
     """Un indirizzo completo e sicuro da passare al browser: solo http, https o un file HTML del computer."""
     text = text.strip()
     if not text:
-        raise PdfError("Scrivi l'indirizzo della pagina.")
+        raise PdfError(tr("Scrivi l'indirizzo della pagina."))
     if os.path.isfile(text):
         return Path(text).resolve().as_uri()
     if "://" not in text:
         text = "https://" + text
     parts = urllib.parse.urlsplit(text)
     if parts.scheme not in ("http", "https", "file") or (parts.scheme != "file" and not parts.hostname):
-        raise PdfError("L'indirizzo deve essere una pagina web, per esempio https://www.esempio.it")
+        raise PdfError(tr("L'indirizzo deve essere una pagina web, per esempio https://www.esempio.it"))
     if any(c.isspace() or ord(c) < 32 for c in text):
-        raise PdfError("Nell'indirizzo non possono esserci spazi.")
+        raise PdfError(tr("Nell'indirizzo non possono esserci spazi."))
     return text
 
 
@@ -77,11 +79,12 @@ def to_pdf(url: str, out: str, *, header: bool = False, wait: int = 20, program:
         try:
             done = subprocess.run([*cmd, url], capture_output=True, timeout=wait + 40, creationflags=flags)
         except subprocess.TimeoutExpired as exc:
-            raise PdfError("La pagina non ha finito di caricarsi in tempo.") from exc
+            raise PdfError(tr("La pagina non ha finito di caricarsi in tempo.")) from exc
         except OSError as exc:
-            raise PdfError(f"Non riesco ad avviare il browser: {exc.strerror or exc}") from exc
+            raise PdfError(tr("Non riesco ad avviare il browser: {0}").format(exc.strerror or exc)) from exc
         if not made.is_file() or made.stat().st_size < 200:
             detail = done.stderr.decode(errors="replace").strip().splitlines()[-1:] or [""]
-            raise PdfError("Il browser non è riuscito a stampare la pagina: controlla l'indirizzo e la connessione. "
+            raise PdfError(tr("Il browser non è riuscito a stampare la pagina: controlla l'indirizzo e la "
+                              "connessione. ")
                            + detail[0][-160:])
         shutil.copyfile(made, out)

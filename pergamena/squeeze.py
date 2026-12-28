@@ -16,6 +16,9 @@ from dataclasses import dataclass
 
 import pymupdf
 
+from . import i18n
+from .i18n import tr
+
 log = logging.getLogger(__name__)
 SMALL = 48                      # sotto questo lato in pixel non vale la pena
 _STD_LUMA = (16, 11, 10, 16, 24, 40, 51, 61, 12, 12, 14, 19, 26, 58, 60, 55, 14, 13, 16, 24, 40, 57, 69, 56, 14, 17,
@@ -66,28 +69,34 @@ class Recipe:
     def words(self) -> str:
         """Le scelte in una riga, per chi legge o ascolta l'elenco."""
         if self.color_dpi == self.gray_dpi:
-            dpi = f"{self.color_dpi} ppi" if self.color_dpi else "risoluzione intatta"
+            dpi = f"{self.color_dpi} ppi" if self.color_dpi else tr("risoluzione intatta")
         else:
-            dpi = f"colore {self.color_dpi or 'intatto'}, grigio {self.gray_dpi or 'intatto'} ppi"
-        parts = [dpi, f"qualità {self.quality}"]
+            dpi = tr("colore {0}, grigio {1} ppi").format(self.color_dpi or 'intatto', self.gray_dpi or 'intatto')
+        parts = [dpi, tr("qualità {0}").format(self.quality)]
         if self.gray:
-            parts.append("in grigio")
+            parts.append(tr("in grigio"))
         if self.deep:
-            parts.append("compressione massima")
+            parts.append(tr("compressione massima"))
         if self.target:
-            parts.append(f"entro {human(self.target)}")
+            parts.append(tr("entro {0}").format(human(self.target)))
         return ", ".join(parts)
 
 
 # I preset di serie: nome e ricetta. L'ordine è quello in cui si mostrano.
 BUILT_IN: tuple[tuple[str, Recipe], ...] = (
-    ("Schermo", Recipe(color_dpi=96, gray_dpi=96, mono_dpi=200, quality=60)),
-    ("E-mail", Recipe(color_dpi=130, gray_dpi=130, mono_dpi=300, quality=70)),
-    ("Stampa", Recipe(color_dpi=220, gray_dpi=220, mono_dpi=600, quality=84)),
-    ("Massima qualità", Recipe(color_dpi=0, gray_dpi=0, mono_dpi=0, quality=92)),
-    ("Solo pulizia, senza perdita", Recipe(color_dpi=0, gray_dpi=0, mono_dpi=0, quality=100)),
+    (tr("Schermo"), Recipe(color_dpi=96, gray_dpi=96, mono_dpi=200, quality=60)),
+    (tr("E-mail"), Recipe(color_dpi=130, gray_dpi=130, mono_dpi=300, quality=70)),
+    (tr("Stampa"), Recipe(color_dpi=220, gray_dpi=220, mono_dpi=600, quality=84)),
+    (tr("Massima qualità"), Recipe(color_dpi=0, gray_dpi=0, mono_dpi=0, quality=92)),
+    (tr("Solo pulizia, senza perdita"), Recipe(color_dpi=0, gray_dpi=0, mono_dpi=0, quality=100)),
 )
-DEFAULT = "E-mail"
+DEFAULT = BUILT_IN[1][0]
+_SOURCE = ("Schermo", "E-mail", "Stampa", "Massima qualità", "Solo pulizia, senza perdita")
+
+
+def local(name: str) -> str:
+    """Il nome di un preset di serie nella lingua in uso, anche se è stato salvato in un'altra."""
+    return dict(zip(_SOURCE, (n for n, _ in BUILT_IN), strict=True)).get(i18n.source(name, _SOURCE), name)
 
 
 def human(size: float) -> str:
@@ -97,7 +106,7 @@ def human(size: float) -> str:
     if size < 999_500:
         return f"{size / 1000:.0f} KB"
     text = f"{size / 1_000_000:.1f}" if size < 99_950_000 else f"{size / 1_000_000:.0f}"
-    return f"{text.replace('.', ',')} MB"
+    return f"{i18n.decimal(text)} MB"
 
 
 # ---------------------------------------------------------------- JPEG
@@ -357,7 +366,7 @@ def _once(data: bytes, password: str, recipe: Recipe, progress=None) -> tuple[by
     doc = pymupdf.open("pdf", data)
     try:
         if doc.needs_pass and not doc.authenticate(password):
-            raise ValueError("password errata")
+            raise ValueError(tr("password errata"))
         steps = 3 if recipe.deep else 2
 
         def part(k: int):
@@ -435,7 +444,7 @@ def advise(data: bytes, password: str = "") -> dict:
     doc = pymupdf.open("pdf", data)
     try:
         if doc.needs_pass and not doc.authenticate(password):
-            raise ValueError("password errata")
+            raise ValueError(tr("password errata"))
         shown = _shown(doc)
         image_bytes = sum(len(doc.xref_stream_raw(x)) for x in shown)
         share = image_bytes / max(len(data), 1)
@@ -450,14 +459,16 @@ def advise(data: bytes, password: str = "") -> dict:
         signed = any(w.field_type == pymupdf.PDF_WIDGET_TYPE_SIGNATURE and w.field_value
                      for page in doc for w in page.widgets())
         if share < .15:
-            kind, preset, why = "text", "Solo pulizia, senza perdita", "Quasi tutto testo: c'è poco da togliere."
+            kind, preset, why = "text", tr("Solo pulizia, senza perdita"), tr(
+                    "Quasi tutto testo: c'è poco da togliere.")
         elif scans:
-            kind, preset = "scan", "E-mail"
-            why = f"Scansione a circa {dpi:.0f} ppi: «E-mail» la alleggerisce restando leggibile."
+            kind, preset = "scan", DEFAULT
+            why = tr("Scansione a circa {0:.0f} ppi: «E-mail» la alleggerisce restando leggibile.").format(dpi)
         else:
-            kind, preset = "photos", "E-mail" if dpi > 160 else "Massima qualità"
-            why = (f"Foto a circa {dpi:.0f} ppi: «E-mail» le riduce senza differenze evidenti a schermo." if dpi > 160
-                   else "Le immagini sono già a bassa risoluzione: meglio non ridurle ancora.")
+            kind, preset = "photos", DEFAULT if dpi > 160 else tr("Massima qualità")
+            why = (tr("Foto a circa {0:.0f} ppi: «E-mail» le riduce senza differenze "
+                      "evidenti a schermo.").format(dpi) if dpi > 160
+                   else tr("Le immagini sono già a bassa risoluzione: meglio non ridurle ancora."))
         return {"kind": kind, "preset": preset, "why": why, "dpi": round(dpi), "share": round(share, 3),
                 "pages": len(doc), "signed": signed}
     finally:

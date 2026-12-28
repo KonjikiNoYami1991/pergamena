@@ -6,6 +6,7 @@ import re
 import pymupdf
 
 from .engine import PdfDoc
+from .i18n import tr
 
 BOXES = "☐□❏❐◻▢"
 
@@ -99,7 +100,7 @@ def create(pdf: PdfDoc) -> int:
     fields = []
     for i in range(pdf.count):
         for kind, r, name in find(pdf, i):
-            fields.append((i, kind, r, name or ("Casella" if kind == "check" else "Campo")))
+            fields.append((i, kind, r, name or (tr("Casella") if kind == "check" else tr("Campo"))))
     if fields:
-        pdf.add_fields(fields, "Crea campi automaticamente")
+        pdf.add_fields(fields, tr("Crea campi automaticamente"))
     return len(fields)

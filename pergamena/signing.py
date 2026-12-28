@@ -18,6 +18,7 @@ import pymupdf
 
 from . import __version__
 from .engine import PdfError, atomic_write
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 LIMIT = 20_000_000
@@ -39,7 +40,7 @@ def post(url: str, body: bytes, headers: dict, timeout: int = 60) -> bytes:
     with opener.open(request, timeout=timeout) as answer:
         data = answer.read(LIMIT + 1)
     if len(data) > LIMIT:
-        raise OSError("risposta troppo grande")
+        raise OSError(tr("risposta troppo grande"))
     return data
 
 
@@ -78,8 +79,8 @@ def _stamper(url: str, user: str = "", password: str = ""):
     headers = {"Content-Type": "application/timestamp-query"}
     if user:
         if not url.lower().startswith("https://"):
-            raise Halt("Il servizio di marca temporale chiede una password ma l'indirizzo non è https: "
-                       "la password viaggerebbe in chiaro.")
+            raise Halt(tr("Il servizio di marca temporale chiede una password ma l'indirizzo non è https: "
+                       "la password viaggerebbe in chiaro."))
         headers["Authorization"] = "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()
 
     class Service(TimeStamper):
@@ -88,7 +89,8 @@ def _stamper(url: str, user: str = "", password: str = ""):
                 answer = await asyncio.to_thread(post, url, req.dump(), headers, 20)
                 return tsp.TimeStampResp.load(answer)
             except (OSError, ValueError) as exc:
-                raise PdfError(f"Il servizio di marca temporale non risponde come previsto: {exc}") from exc
+                raise PdfError(tr("Il servizio di marca temporale non risponde come previsto: "
+                                  "{0}").format(exc)) from exc
     return Service()
 
 
@@ -123,13 +125,13 @@ def _p12(job: dict, secret: dict) -> Local:
         log.info("PKCS#12 non caricato: %s", type(exc).__name__)
         signer = None
     if signer is None:
-        raise Halt("Non riesco ad aprire il certificato: password errata oppure file .p12/.pfx danneggiato.")
+        raise Halt(tr("Non riesco ad aprire il certificato: password errata oppure file .p12/.pfx danneggiato."))
     return Local(signer)
 
 
 def _backend(job: dict, secret: dict):
     if job.get("kind", "p12") != "p12":
-        raise Halt("Pergamena firma solo con un certificato in un file .p12 o .pfx.")
+        raise Halt(tr("Pergamena firma solo con un certificato in un file .p12 o .pfx."))
     return _p12(job, secret)
 
 
@@ -137,10 +139,10 @@ def place(data: bytes, page: str | int, corner, password: str = "") -> tuple[int
     """Pagina e riquadro della firma: in coordinate PDF e come si vede a schermo, con l'origine in basso."""
     doc = pymupdf.open("pdf", data)
     if doc.needs_pass and not doc.authenticate(password):
-        raise PdfError("protetto da password: aprilo e firmalo da solo")
+        raise PdfError(tr("protetto da password: aprilo e firmalo da solo"))
     n = {"first": 0, "last": len(doc) - 1}.get(page, page)
     if not 0 <= n < len(doc):
-        raise PdfError(f"la pagina {n + 1} non c'è")
+        raise PdfError(tr("la pagina {0} non c'è").format(n + 1))
     if not corner:
         return n, (), ()
     p = doc[n]
@@ -179,7 +181,7 @@ async def _pades(data: bytes, signer, look: dict, password: str, stamper) -> byt
             back = {"background": content.ImportedPdfPage(look["picture"]), "background_opacity": .4,
                     "background_layout": layout.SimpleBoxLayoutRule(x_align=middle, y_align=middle)}
         style = stamp.TextStampStyle(**{
-            "stamp_text": "Firmato digitalmente da\n%(signer)s\n%(ts)s",
+            "stamp_text": tr("Firmato digitalmente da\n%(signer)s\n%(ts)s"),
             "timestamp_format": "%d/%m/%Y %H:%M:%S", "border_width": 1, "background_opacity": 0, **back})
     out = await signers.PdfSigner(meta, signer=signer, timestamper=stamper, stamp_style=style,
                                   new_field_spec=spec).async_sign_pdf(writer)
@@ -228,7 +230,7 @@ def _check(data: bytes, out: bytes, fmt: str, password: str) -> str:
         report = verifica.verify(str(path), password, online=False)
     mine = [f for f in report.signatures if f.tipo == "Firma"]
     if not same or not mine or not mine[-1].integrita:
-        raise PdfError("il risultato non corrisponde al documento di partenza: non l'ho salvato")
+        raise PdfError(tr("il risultato non corrisponde al documento di partenza: non l'ho salvato"))
     return mine[-1].firmatario
 
 
@@ -262,7 +264,7 @@ async def _run(job: dict, secret: dict, emit) -> int:
                     out = await _lasting(out, password, stamper, job.get("trusted", []))
                 except Exception as exc:
                     log.info("dati di convalida non aggiunti: %s", type(exc).__name__)
-                    note = f"firmato, ma senza i dati per la validità a lungo termine: {_plain(exc)}"
+                    note = tr("firmato, ma senza i dati per la validità a lungo termine: {0}").format(_plain(exc))
             if item.get("out"):
                 target = Path(item["out"])
             elif fmt == "pdf":
@@ -307,5 +309,5 @@ def sign_file(source: str, out: str, p12: str, password: str, *, pdf_password: s
     run({"kind": "p12", "p12": p12, "format": fmt, "files": [{"src": source, "out": out}], **more},
         {"pin": password, "pdfs": {source: pdf_password}, "tsa": tsa_password}, said.append)
     if "error" in said[0]:
-        raise PdfError(f"La firma non è riuscita: {said[0]['error']}")
+        raise PdfError(tr("La firma non è riuscita: {0}").format(said[0]['error']))
     return said[0]["who"]

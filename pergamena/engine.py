@@ -23,6 +23,8 @@ import pymupdf
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 
+from .i18n import tr
+
 log = logging.getLogger(__name__)
 warnings.filterwarnings("ignore", message="Annot.rect")  # evidenziazioni: usa i limiti, va bene
 pymupdf.TOOLS.mupdf_display_errors(False)
@@ -40,7 +42,8 @@ PAGE_COLORS = {
 }
 
 
-CALCS = {"SUM": "Somma", "PRD": "Prodotto", "AVG": "Media", "MIN": "Il più piccolo", "MAX": "Il più grande"}
+CALCS = {"SUM": tr("Somma"), "PRD": tr("Prodotto"), "AVG": tr("Media"), "MIN": tr("Il più piccolo"),
+         "MAX": tr("Il più grande")}
 
 
 # solo per come si vede: il valore resta col punto, che è quello che i calcoli di ogni lettore capiscono
@@ -102,15 +105,16 @@ class AnnotInfo:
 
     @property
     def name(self) -> str:
-        return {"Stamp": "Timbro", "Firma": "Firma a mano"}.get(self.subject) or ANNOT_NAMES.get(self.kind, self.kind)
+        return {"Stamp": tr("Timbro"), "Firma": tr("Firma a mano")}.get(self.subject) or ANNOT_NAMES.get(self.kind,
+                                                                                                         self.kind)
 
 
 ANNOT_NAMES = {
-    "Highlight": "Evidenziazione", "Underline": "Sottolineatura", "StrikeOut": "Barrato",
-    "Squiggly": "Ondulato", "Text": "Nota", "FreeText": "Casella di testo", "Ink": "Disegno",
-    "Square": "Rettangolo", "Circle": "Ellisse", "Line": "Linea", "Stamp": "Timbro",
-    "Redact": "Oscuramento da applicare", "PolyLine": "Linea spezzata", "Polygon": "Poligono",
-    "FileAttachment": "Allegato", "Caret": "Inserimento",
+    "Highlight": tr("Evidenziazione"), "Underline": tr("Sottolineatura"), "StrikeOut": tr("Barrato"),
+    "Squiggly": tr("Ondulato"), "Text": tr("Nota"), "FreeText": tr("Casella di testo"), "Ink": tr("Disegno"),
+    "Square": tr("Rettangolo"), "Circle": tr("Ellisse"), "Line": tr("Linea"), "Stamp": tr("Timbro"),
+    "Redact": tr("Oscuramento da applicare"), "PolyLine": tr("Linea spezzata"), "Polygon": tr("Poligono"),
+    "FileAttachment": tr("Allegato"), "Caret": tr("Inserimento"),
 }
 DRAWN = {"Ink": "InkList", "Line": "L", "PolyLine": "Vertices", "Polygon": "Vertices"}   # forme fatte di punti
 MOVABLE = {"FreeText", "Square", "Circle", "Stamp", "Text", "FileAttachment", "Redact", *DRAWN}
@@ -187,7 +191,9 @@ def atomic_write(path: str | os.PathLike, data: bytes) -> None:
 
 
 def parse_ranges(text: str, count: int) -> list[int]:
-    """"1-3, 5, 8-" diventa [0, 1, 2, 4, 7, ...]. Solleva PdfError se non valido."""
+    """"1-3, 5, 8-" diventa [0, 1, 2, 4, 7, ...]; niente vuol dire tutte. Solleva PdfError se non valido."""
+    if not text.strip(" ,;"):
+        return list(range(count))
     pages: list[int] = []
     for part in text.replace(";", ",").split(","):
         part = part.strip()
@@ -195,16 +201,14 @@ def parse_ranges(text: str, count: int) -> list[int]:
             continue
         m = re.fullmatch(r"(\d*)\s*-\s*(\d*)|(\d+)", part)
         if not m or part == "-":
-            raise PdfError(f"Intervallo non valido: «{part}». Esempio corretto: 1-3, 5, 8-")
+            raise PdfError(tr("Intervallo non valido: «{0}». Esempio corretto: 1-3, 5, 8-").format(part))
         if m.group(3):
             first = last = int(m.group(3))
         else:
             first, last = int(m.group(1) or 1), int(m.group(2) or count)
         if first < 1 or last > count or first > last:
-            raise PdfError(f"«{part}» è fuori dal documento, che ha {count} pagine.")
+            raise PdfError(tr("«{0}» è fuori dal documento, che ha {1} pagine.").format(part, count))
         pages.extend(range(first - 1, last))
-    if not pages:
-        raise PdfError("Indica almeno una pagina.")
     return pages
 
 
@@ -235,14 +239,14 @@ class PdfDoc(QObject):
         self = cls()
         real = str(Path(path).resolve())
         if not os.path.isfile(real):
-            raise PdfError(f"Il file non esiste più o non è raggiungibile:\n{path}")
+            raise PdfError(tr("Il file non esiste più o non è raggiungibile:\n{0}").format(path))
         if os.path.getsize(real) == 0:
-            raise PdfError("Il file è vuoto (0 byte).")
+            raise PdfError(tr("Il file è vuoto (0 byte)."))
         try:
             doc = _open(real)
         except Exception as exc:
             log.warning("apertura fallita: %s", exc)
-            raise PdfError("Il file è danneggiato oppure non è un formato supportato.") from exc
+            raise PdfError(tr("Il file è danneggiato oppure non è un formato supportato.")) from exc
         if doc.needs_pass and not doc.authenticate(password):
             doc.close()
             raise PasswordNeeded
@@ -255,12 +259,12 @@ class PdfDoc(QObject):
             try:
                 data = doc.convert_to_pdf()
             except Exception as exc:
-                raise PdfError("Non riesco a convertire questo file in PDF.") from exc
+                raise PdfError(tr("Non riesco a convertire questo file in PDF.")) from exc
             doc = pymupdf.open("pdf", data)
             self.title_hint = Path(path).stem + ".pdf"
             self.converted = self.modified = True
         if doc.page_count == 0:
-            raise PdfError("Il documento non contiene pagine leggibili.")
+            raise PdfError(tr("Il documento non contiene pagine leggibili."))
         self._set(doc)
         return self
 
@@ -306,8 +310,8 @@ class PdfDoc(QObject):
 
     def require(self, flag: int, what: str) -> None:
         if not self.allowed(flag):
-            raise PdfError(f"La protezione di questo documento non consente di {what}. "
-                           "Serve la password del proprietario.")
+            raise PdfError(tr("La protezione di questo documento non consente di {0}. Serve la password del "
+                              "proprietario.").format(what))
 
     # ------------------------------------------------------------ annulla
     def _dump(self) -> bytes:
@@ -415,20 +419,20 @@ class PdfDoc(QObject):
     def save(self, path: str | None = None) -> None:
         target = str(Path(path).resolve()) if path else self.path
         if not target:
-            raise PdfError("Scegli prima dove salvare il documento.")
+            raise PdfError(tr("Scegli prima dove salvare il documento."))
         try:
             if target == self.path and self.signed and self.can_append():
                 atomic_write(target, self._appended())
             else:
                 atomic_write(target, self.export_bytes())
         except OSError as exc:
-            raise PdfError(f"Non riesco a salvare in:\n{target}\n{exc.strerror or exc}. "
-                           "Controlla permessi e spazio libero.") from exc
+            raise PdfError(tr("Non riesco a salvare in:\n{0}\n{1}. "
+                              "Controlla permessi e spazio libero.").format(target, exc.strerror or exc)) from exc
         except PdfError:
             raise
         except Exception as exc:
             log.exception("salvataggio fallito")
-            raise PdfError(f"Salvataggio non riuscito: {exc}") from exc
+            raise PdfError(tr("Salvataggio non riuscito: {0}").format(exc)) from exc
         password = self.password
         if self.encryption is not None:
             password = self.encryption.get("owner_pw", "") if self.encryption else ""
@@ -635,8 +639,8 @@ class PdfDoc(QObject):
 
     def add_markup(self, i: int, kind: str, rects: list, color: tuple, author: str = "",
                    text: str = "") -> int:
-        labels = {"highlight": "Evidenzia", "underline": "Sottolinea",
-                  "strikeout": "Barra il testo", "squiggly": "Sottolineatura ondulata"}
+        labels = {"highlight": tr("Evidenzia"), "underline": tr("Sottolinea"),
+                  "strikeout": tr("Barra il testo"), "squiggly": tr("Sottolineatura ondulata")}
         with self.edit(labels[kind], {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page = self.doc[i]
             annot = getattr(page, f"add_{kind}_annot")([pymupdf.Rect(r).quad for r in rects])
@@ -645,7 +649,7 @@ class PdfDoc(QObject):
 
     def add_shape(self, i: int, kind: str, a: tuple, b: tuple, color: tuple, width: float = 2,
                   author: str = "") -> int:
-        with self.edit("Aggiungi forma", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Aggiungi forma"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page = self.doc[i]
             if kind in ("line", "arrow"):
                 annot = page.add_line_annot(a, b)
@@ -660,7 +664,7 @@ class PdfDoc(QObject):
 
     def add_ink(self, i: int, strokes: list[list[tuple]], color: tuple, width: float = 2,
                 author: str = "") -> int:
-        with self.edit("Disegno a mano", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Disegno a mano"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page = self.doc[i]
             annot = page.add_ink_annot(strokes)
             annot.set_colors(stroke=color)
@@ -668,7 +672,7 @@ class PdfDoc(QObject):
             return self._finish(page, annot, "", author)
 
     def add_note(self, i: int, p: tuple, text: str, color: tuple, author: str = "") -> int:
-        with self.edit("Aggiungi nota", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Aggiungi nota"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page = self.doc[i]
             annot = page.add_text_annot(p, text, icon="Note")
             annot.set_colors(stroke=color)
@@ -676,7 +680,7 @@ class PdfDoc(QObject):
 
     def add_freetext(self, i: int, rect, text: str, color: tuple, size: float = 12,
                      author: str = "") -> int:
-        with self.edit("Aggiungi casella di testo", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Aggiungi casella di testo"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page = self.doc[i]
             annot = page.add_freetext_annot(pymupdf.Rect(rect), text, fontsize=size,
                                             text_color=color, rotate=page.rotation)
@@ -685,7 +689,7 @@ class PdfDoc(QObject):
 
     def add_stamp(self, i: int, rect, text: str, color: tuple, author: str = "") -> int:
         """Timbro con testo libero: una casella di testo con bordo, in grassetto."""
-        with self.edit("Aggiungi timbro", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Aggiungi timbro"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page = self.doc[i]
             r = pymupdf.Rect(rect)
             font = pymupdf.Font("hebo")
@@ -705,22 +709,22 @@ class PdfDoc(QObject):
         page = self.doc[i]
         annot = page.load_annot(xref)
         if annot is None:
-            raise PdfError("Questa annotazione non esiste più.")
+            raise PdfError(tr("Questa annotazione non esiste più."))
         return page, annot
 
     def delete_annot(self, i: int, xref: int) -> None:
-        with self.edit("Elimina annotazione", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Elimina annotazione"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             page, annot = self._annot(i, xref)
             page.delete_annot(annot)
 
     def set_annot_text(self, i: int, xref: int, text: str) -> None:
-        with self.edit("Modifica commento", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Modifica commento"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             _page, annot = self._annot(i, xref)
             annot.set_info(content=text)
             annot.update()
 
     def set_annot_color(self, i: int, xref: int, color: tuple) -> None:
-        with self.edit("Cambia colore", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Cambia colore"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             _page, annot = self._annot(i, xref)
             if annot.type[1] == "FreeText":
                 annot.update(text_color=color)
@@ -735,11 +739,11 @@ class PdfDoc(QObject):
             marks.refresh_measure(self, i, xref)
 
     def set_annot_rect(self, i: int, xref: int, rect) -> None:
-        with self.edit("Sposta annotazione", {i}, need=pymupdf.PDF_PERM_ANNOTATE):
+        with self.edit(tr("Sposta annotazione"), {i}, need=pymupdf.PDF_PERM_ANNOTATE):
             _page, annot = self._annot(i, xref)
             if annot.type[1] not in MOVABLE:
-                raise PdfError("Questo tipo di annotazione resta legato al testo: "
-                               "eliminala e ricreala nel punto giusto.")
+                raise PdfError(tr("Questo tipo di annotazione resta legato al testo: "
+                               "eliminala e ricreala nel punto giusto."))
             key = DRAWN.get(annot.type[1])
             if key:
                 self._place_drawing(_page, annot, key, pymupdf.Rect(rect))
@@ -767,7 +771,7 @@ class PdfDoc(QObject):
 
     # ------------------------------------------------------------ oscuramento
     def add_redaction(self, i: int, rects: list) -> None:
-        with self.edit("Segna da oscurare", {i}):
+        with self.edit(tr("Segna da oscurare"), {i}):
             page = self.doc[i]
             for r in rects:
                 page.add_redact_annot(pymupdf.Rect(r), fill=(0, 0, 0))
@@ -779,9 +783,9 @@ class PdfDoc(QObject):
         """Rimuove davvero testo, immagini e grafica sotto i riquadri neri."""
         pages = {i for i in range(self.count) if any(a.kind == "Redact" for a in self.annots(i))}
         if not pages:
-            raise PdfError("Non c'è ancora nulla da oscurare: segna prima le zone.")
+            raise PdfError(tr("Non c'è ancora nulla da oscurare: segna prima le zone."))
         total = self.redaction_count()
-        with self.edit("Applica oscuramento", None, at=min(pages)):
+        with self.edit(tr("Applica oscuramento"), None, at=min(pages)):
             for i in pages:
                 page = self.doc[i]
                 areas = [pymupdf.Rect(a.rect) for a in page.annots() if a.type[1] == "Redact"]
@@ -802,7 +806,7 @@ class PdfDoc(QObject):
         return total
 
     def scrub(self) -> None:
-        with self.edit("Rimuovi dati nascosti", None):
+        with self.edit(tr("Rimuovi dati nascosti"), None):
             self.doc.scrub(attached_files=True, embedded_files=True, hidden_text=False,
                            javascript=True, metadata=True, redactions=False, remove_links=False,
                            reset_fields=False, reset_responses=True, thumbnails=True,
@@ -811,14 +815,14 @@ class PdfDoc(QObject):
 
     # ------------------------------------------------------------ pagine
     def rotate(self, pages: list[int], by: int) -> None:
-        with self.edit("Ruota pagine", None, at=min(pages)):
+        with self.edit(tr("Ruota pagine"), None, at=min(pages)):
             for i in pages:
                 self.doc[i].set_rotation((self.doc[i].rotation + by) % 360)
 
     def delete_pages(self, pages: list[int]) -> None:
         if len(set(pages)) >= self.count:
-            raise PdfError("Un PDF deve avere almeno una pagina: non posso eliminarle tutte.")
-        with self.edit("Elimina pagine", None, at=min(pages)):
+            raise PdfError(tr("Un PDF deve avere almeno una pagina: non posso eliminarle tutte."))
+        with self.edit(tr("Elimina pagine"), None, at=min(pages)):
             self.doc.delete_pages(sorted(set(pages)))
 
     def move_pages(self, pages: list[int], dest: int) -> int:
@@ -829,7 +833,7 @@ class PdfDoc(QObject):
         order = rest[:at] + chosen + rest[at:]
         if order == list(range(self.count)):
             return at
-        with self.edit("Sposta pagine", None, at=at):
+        with self.edit(tr("Sposta pagine"), None, at=at):
             # move_page conserva segnalibri e collegamenti, select() no
             current = list(range(self.count))
             for target, original in enumerate(order):
@@ -840,18 +844,18 @@ class PdfDoc(QObject):
         return at
 
     def duplicate_pages(self, pages: list[int]) -> None:
-        with self.edit("Duplica pagine", None, at=min(pages)):
+        with self.edit(tr("Duplica pagine"), None, at=min(pages)):
             for i in sorted(set(pages), reverse=True):
                 self.doc.fullcopy_page(i, i + 1 if i + 1 < self.count else -1)
 
     def insert_blank(self, at: int, like: int) -> None:
         w, h = self.size(like)
-        with self.edit("Inserisci pagina vuota", None, at=at):
+        with self.edit(tr("Inserisci pagina vuota"), None, at=at):
             self.doc.new_page(pno=at if at < self.count else -1, width=w, height=h)
 
     def insert_files(self, paths: list[str], at: int) -> int:
         added = 0
-        with self.edit("Inserisci da file", None, at=at):
+        with self.edit(tr("Inserisci da file"), None, at=at):
             for path in paths:
                 src = PdfDoc.open(path)
                 try:
@@ -863,7 +867,7 @@ class PdfDoc(QObject):
         return added
 
     def extract(self, pages: list[int]) -> bytes:
-        self.require(pymupdf.PDF_PERM_COPY, "estrarre pagine")
+        self.require(pymupdf.PDF_PERM_COPY, tr("estrarre pagine"))
         out = pymupdf.open()
         try:
             start = 0
@@ -905,8 +909,8 @@ class PdfDoc(QObject):
             if level == 1 and page >= 0:
                 starts.setdefault(page, title)
         if not starts:
-            raise PdfError("I segnalibri di questo documento non portano a nessuna pagina.")
-        starts.setdefault(0, "Inizio")
+            raise PdfError(tr("I segnalibri di questo documento non portano a nessuna pagina."))
+        starts.setdefault(0, tr("Inizio"))
         order = sorted(starts)
         return [(list(range(a, b)), starts[a]) for a, b in zip(order, [*order[1:], self.count], strict=True)]
 
@@ -927,7 +931,7 @@ class PdfDoc(QObject):
                 out[-1].append(i)
         parts = [(p, "") for p in out if p]
         if len(parts) < 2:
-            raise PdfError("Non ci sono pagine vuote che separano i documenti.")
+            raise PdfError(tr("Non ci sono pagine vuote che separano i documenti."))
         return parts
 
     def parts_size(self, limit: int) -> list[tuple[list[int], str]]:
@@ -948,13 +952,13 @@ class PdfDoc(QObject):
     def crop(self, pages: list[int], margins: tuple[float, float, float, float]) -> None:
         """Ritaglia i margini (sinistra, alto, destra, basso) in punti, come si vedono."""
         left, top, right, bottom = margins
-        with self.edit("Ritaglia margini", None, at=min(pages)):
+        with self.edit(tr("Ritaglia margini"), None, at=min(pages)):
             for i in pages:
                 page = self.doc[i]
                 r = page.rect
                 shown = pymupdf.Rect(left, top, r.width - right, r.height - bottom)
                 if shown.width < 20 or shown.height < 20:
-                    raise PdfError(f"Con questi margini la pagina {i + 1} sparirebbe.")
+                    raise PdfError(tr("Con questi margini la pagina {0} sparirebbe.").format(i + 1))
                 inner = shown * page.derotation_matrix
                 origin = page.cropbox.tl
                 box = pymupdf.Rect(inner) + (origin.x, origin.y, origin.x, origin.y)
@@ -966,7 +970,7 @@ class PdfDoc(QObject):
 
         «first» è il numero scritto sulla prima delle pagine scelte; None usa quello vero.
         """
-        with self.edit("Filigrana" if watermark else "Numeri di pagina", None, at=min(pages)):
+        with self.edit(tr("Filigrana") if watermark else tr("Numeri di pagina"), None, at=min(pages)):
             font = pymupdf.Font("hebo" if watermark else "helv")
             for k, i in enumerate(sorted(pages)):
                 n, tot = (i + 1, self.count) if first is None else (first + k, first + len(pages) - 1)
@@ -992,10 +996,10 @@ class PdfDoc(QObject):
 
     # ------------------------------------------------------------ segnalibri, proprietà
     def toc(self) -> list[tuple[int, str, int]]:
-        return [(lv, title or "Senza titolo", page - 1) for lv, title, page, *_ in self.doc.get_toc()]
+        return [(lv, title or tr("Senza titolo"), page - 1) for lv, title, page, *_ in self.doc.get_toc()]
 
     def add_bookmark(self, title: str, page: int) -> None:
-        with self.edit("Aggiungi segnalibro", None, at=page):
+        with self.edit(tr("Aggiungi segnalibro"), None, at=page):
             toc = self.doc.get_toc(simple=False)
             pos = next((k for k, e in enumerate(toc) if e[0] == 1 and e[2] > page + 1), len(toc))
             toc.insert(pos, [1, title, page + 1])
@@ -1010,13 +1014,13 @@ class PdfDoc(QObject):
         return end
 
     def delete_bookmark(self, index: int) -> None:
-        with self.edit("Elimina segnalibro", None):
+        with self.edit(tr("Elimina segnalibro"), None):
             toc = self.doc.get_toc(simple=False)
             del toc[index:self._branch(toc, index)]
             self.doc.set_toc(toc)
 
     def edit_bookmark(self, index: int, *, title: str = "", page: int | None = None) -> None:
-        with self.edit("Modifica segnalibro", None, at=page):
+        with self.edit(tr("Modifica segnalibro"), None, at=page):
             toc = self.doc.get_toc(simple=False)
             if title:
                 toc[index][1] = title
@@ -1036,7 +1040,7 @@ class PdfDoc(QObject):
             if end >= len(toc) or toc[end][0] < level:
                 return index
             at = index + self._branch(toc, end) - end
-        with self.edit("Sposta segnalibro", None):
+        with self.edit(tr("Sposta segnalibro"), None):
             part = toc[index:end]
             del toc[index:end]
             toc[at:at] = part
@@ -1049,21 +1053,21 @@ class PdfDoc(QObject):
         level = toc[index][0]
         if by > 0 and (index == 0 or toc[index - 1][0] < level) or by < 0 and level == 1:
             return False
-        with self.edit("Sposta segnalibro", None):
+        with self.edit(tr("Sposta segnalibro"), None):
             for k in range(index, self._branch(toc, index)):
                 toc[k][0] += by
             self.doc.set_toc(toc)
         return True
 
     def replace_bookmarks(self, toc: list) -> None:
-        with self.edit("Crea segnalibri dai titoli", None):
+        with self.edit(tr("Crea segnalibri dai titoli"), None):
             self.doc.set_toc(toc)
 
     def metadata(self) -> dict:
         return dict(self.doc.metadata or {})
 
     def set_metadata(self, data: dict, language: str = "") -> None:
-        with self.edit("Modifica proprietà", None):
+        with self.edit(tr("Modifica proprietà"), None):
             keep = {k: v for k, v in self.metadata().items() if k not in ("format", "encryption") and v}
             keep.update(data)
             self.doc.set_metadata(keep)
@@ -1089,21 +1093,21 @@ class PdfDoc(QObject):
         data = Path(path).read_bytes()
         name = os.path.basename(path)
         if name in self.doc.embfile_names():
-            raise PdfError(f"C'è già un allegato chiamato «{name}».")
-        with self.edit("Aggiungi allegato", None):
+            raise PdfError(tr("C'è già un allegato chiamato «{0}».").format(name))
+        with self.edit(tr("Aggiungi allegato"), None):
             self.doc.embfile_add(name, data, filename=name, ufilename=name)
 
     def delete_attachment(self, index: int) -> None:
-        with self.edit("Elimina allegato", None):
+        with self.edit(tr("Elimina allegato"), None):
             self.doc.embfile_del(self.doc.embfile_names()[index])
 
     def protect(self, user_pw: str, owner_pw: str, permissions: int) -> None:
-        with self.edit("Imposta protezione", set()):
+        with self.edit(tr("Imposta protezione"), set()):
             self.encryption = {"user_pw": user_pw, "owner_pw": owner_pw, "permissions": permissions}
 
     def unprotect(self) -> None:
-        self.require(pymupdf.PDF_PERM_MODIFY, "togliere la protezione")
-        with self.edit("Rimuovi protezione", set()):
+        self.require(pymupdf.PDF_PERM_MODIFY, tr("togliere la protezione"))
+        with self.edit(tr("Rimuovi protezione"), set()):
             self.encryption = {}
 
     # ------------------------------------------------------------ moduli
@@ -1142,10 +1146,10 @@ class PdfDoc(QObject):
         need = pymupdf.PDF_PERM_FORM
         if not self.allowed(need) and self.allowed(pymupdf.PDF_PERM_ANNOTATE):
             need = pymupdf.PDF_PERM_ANNOTATE
-        with self.edit("Compila modulo", range(self.count), at=i, need=need):
+        with self.edit(tr("Compila modulo"), range(self.count), at=i, need=need):
             widget = next((w for w in self.widgets(i) if w.xref == xref), None)
             if widget is None:
-                raise PdfError("Questo campo non esiste più.")
+                raise PdfError(tr("Questo campo non esiste più."))
             if isinstance(value, str) and self._is_number(widget):
                 value = plain_number(value)
             widget.field_value = value
@@ -1233,15 +1237,15 @@ class PdfDoc(QObject):
 
     def set_calculation(self, i: int, xref: int, op: str | None, names: list[str], digits: int = 2) -> None:
         if op is not None and op not in CALCS:
-            raise PdfError("Operazione non prevista.")
+            raise PdfError(tr("Operazione non prevista."))
         if op and not names:
-            raise PdfError("Scegli almeno un campo da cui prendere i numeri.")
-        with self.edit("Calcolo del campo", range(self.count), at=i, need=pymupdf.PDF_PERM_MODIFY):
+            raise PdfError(tr("Scegli almeno un campo da cui prendere i numeri."))
+        with self.edit(tr("Calcolo del campo"), range(self.count), at=i, need=pymupdf.PDF_PERM_MODIFY):
             widget = next((w for w in self.widgets(i) if w.xref == xref), None)
             if widget is None:
-                raise PdfError("Questo campo non esiste più.")
+                raise PdfError(tr("Questo campo non esiste più."))
             if op and widget.field_name in names:
-                raise PdfError("Un campo non può calcolarsi da sé stesso.")
+                raise PdfError(tr("Un campo non può calcolarsi da sé stesso."))
             own, doc = self._owner(xref), self.doc
             order = [x for x in self._order() if x != own]
             kind, flags = doc.xref_get_key(own, "Ff")
@@ -1271,7 +1275,7 @@ class PdfDoc(QObject):
             self._recalculate()
 
     def add_field(self, i: int, kind: str, rect, name: str, choices: list[str] | None = None) -> None:
-        self.add_fields([(i, kind, rect, name)], "Aggiungi campo", choices)
+        self.add_fields([(i, kind, rect, name)], tr("Aggiungi campo"), choices)
 
     def add_fields(self, fields: list[tuple], label: str, choices: list[str] | None = None) -> None:
         """Campi nuovi come (pagina, tipo, riquadro, nome): i nomi doppi ricevono un numero."""
@@ -1296,7 +1300,7 @@ class PdfDoc(QObject):
             w.field_type, w.field_value = pymupdf.PDF_WIDGET_TYPE_CHECKBOX, False
         elif kind == "combo":
             w.field_type = pymupdf.PDF_WIDGET_TYPE_COMBOBOX
-            w.choice_values = choices or ["Opzione 1"]
+            w.choice_values = choices or [tr("Opzione 1")]
             w.field_value = w.choice_values[0]
             w.text_fontsize = max(8, min(14, w.rect.height * .6))
         else:
@@ -1307,7 +1311,7 @@ class PdfDoc(QObject):
         page.add_widget(w)
 
     def delete_field(self, i: int, xref: int) -> None:
-        with self.edit("Elimina campo", {i}):
+        with self.edit(tr("Elimina campo"), {i}):
             page = self.doc[i]
             for w in page.widgets():
                 if w.xref == xref:
@@ -1316,10 +1320,10 @@ class PdfDoc(QObject):
 
     def flatten(self) -> None:
         """Rende definitivi moduli e annotazioni: diventano parte della pagina."""
-        with self.edit("Appiattisci", None):
+        with self.edit(tr("Appiattisci"), None):
             if self.redaction_count():
-                raise PdfError("Ci sono zone da oscurare non ancora applicate: "
-                               "applicale o eliminale prima di appiattire.")
+                raise PdfError(tr("Ci sono zone da oscurare non ancora applicate: "
+                               "applicale o eliminale prima di appiattire."))
             self.doc.bake()
 
     def overlay(self, path: str, pages: list[int], *, under: bool, repeat: bool) -> None:
@@ -1330,7 +1334,7 @@ class PdfDoc(QObject):
             for p in other.doc:
                 if p.rotation:
                     p.remove_rotation()
-            with self.edit("Sovrapponi PDF", None, at=min(pages)):
+            with self.edit(tr("Sovrapponi PDF"), None, at=min(pages)):
                 for k, i in enumerate(sorted(pages)):
                     n = min(k, other.count - 1) if repeat else k
                     if n >= other.count:
@@ -1346,7 +1350,7 @@ class PdfDoc(QObject):
 
     # ------------------------------------------------------------ esportazione
     def text(self) -> str:
-        self.require(pymupdf.PDF_PERM_COPY, "copiare il testo")
+        self.require(pymupdf.PDF_PERM_COPY, tr("copiare il testo"))
         parts = []
         for i in range(self.count):
             parts.append("\n\n".join(t for t, _ in self.reading_text(i)))
@@ -1356,29 +1360,29 @@ class PdfDoc(QObject):
         """Controlli essenziali: (esito ok/warn/bad, titolo, spiegazione)."""
         out = []
         tagged = self.is_tagged()
-        out.append(("ok", "Struttura", "Il documento contiene i tag di struttura.") if tagged else
-                   ("bad", "Struttura", "Mancano i tag: gli screen reader non distinguono titoli, "
-                    "elenchi e tabelle. Vanno creati dal programma che ha generato il PDF."))
+        out.append(("ok", tr("Struttura"), tr("Il documento contiene i tag di struttura.")) if tagged else
+                   ("bad", tr("Struttura"), tr("Mancano i tag: gli screen reader non distinguono titoli, "
+                    "elenchi e tabelle. Vanno creati dal programma che ha generato il PDF.")))
         lang = self.language()
-        out.append(("ok", "Lingua", f"Lingua dichiarata: {lang}.") if lang else
-                   ("bad", "Lingua", "Lingua non dichiarata: la sintesi vocale può usare la pronuncia "
-                    "sbagliata. Impostala in Proprietà."))
+        out.append(("ok", tr("Lingua"), tr("Lingua dichiarata: {0}.").format(lang)) if lang else
+                   ("bad", tr("Lingua"), tr("Lingua non dichiarata: la sintesi vocale può usare la pronuncia "
+                    "sbagliata. Impostala in Proprietà.")))
         title = (self.metadata().get("title") or "").strip()
-        out.append(("ok", "Titolo", f"Titolo: {title}.") if title else
-                   ("warn", "Titolo", "Manca il titolo: verrà letto il nome del file. "
-                    "Impostalo in Proprietà."))
+        out.append(("ok", tr("Titolo"), tr("Titolo: {0}.").format(title)) if title else
+                   ("warn", tr("Titolo"), tr("Manca il titolo: verrà letto il nome del file. "
+                    "Impostalo in Proprietà.")))
         scans = [i + 1 for i in range(self.count) if not self.has_text(i) and self.doc[i].get_images()]
-        out.append(("ok", "Testo leggibile", "Nessuna pagina è una semplice immagine.") if not scans else
-                   ("bad", "Testo leggibile", f"{len(scans)} pagine sono solo immagini "
-                    f"(la prima è la {scans[0]}). Usa Riconosci testo (OCR)."))
+        out.append(("ok", tr("Testo leggibile"), tr("Nessuna pagina è una semplice immagine.")) if not scans else
+                   ("bad", tr("Testo leggibile"), tr("{0} pagine sono solo immagini (la prima è la {1}). Usa Riconosci "
+                                                     "testo (OCR).").format(len(scans), scans[0])))
         if self.count > 9:
-            out.append(("ok", "Segnalibri", "Ci sono i segnalibri per orientarsi.")
+            out.append(("ok", tr("Segnalibri"), tr("Ci sono i segnalibri per orientarsi."))
                        if self.doc.get_toc() else
-                       ("warn", "Segnalibri", "Documento lungo senza segnalibri."))
+                       ("warn", tr("Segnalibri"), tr("Documento lungo senza segnalibri.")))
         unnamed = sum(1 for i in range(self.count) for w in self.widgets(i) if not w.field_label)
         if unnamed:
-            out.append(("warn", "Campi dei moduli",
-                        f"{unnamed} campi non hanno una descrizione per gli screen reader."))
+            out.append(("warn", tr("Campi dei moduli"),
+                        tr("{0} campi non hanno una descrizione per gli screen reader.").format(unnamed)))
         return out
 
 
@@ -1390,10 +1394,10 @@ def merge_files(paths: list[str]) -> bytes:
             try:
                 src = PdfDoc.open(path)
             except PasswordNeeded as exc:
-                raise PdfError(f"«{os.path.basename(path)}» è protetto da password: "
-                               "aprilo e togli la protezione prima di unirlo.") from exc
+                raise PdfError(tr("«{0}» è protetto da password: aprilo e "
+                                  "togli la protezione prima di unirlo.").format(os.path.basename(path))) from exc
             try:
-                src.require(pymupdf.PDF_PERM_ASSEMBLE, "unirlo ad altri")
+                src.require(pymupdf.PDF_PERM_ASSEMBLE, tr("unirlo ad altri"))
                 start = out.page_count
                 out.insert_pdf(src.doc)
                 toc.append([1, Path(path).stem, start + 1])

@@ -10,15 +10,16 @@ import threading
 import zlib
 from pathlib import Path
 
-from . import APP_ID, APP_NAME, __build_date__, __version__
+from . import APP_ID, APP_NAME, __build_date__, __version__, i18n
+from .i18n import tr
 
 
 def _parse(argv: list[str]) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="pergamena", description="Lettore ed editor PDF")
-    p.add_argument("files", nargs="*", metavar="FILE", help="documenti da aprire")
+    p = argparse.ArgumentParser(prog="pergamena", description=tr("Lettore ed editor PDF"))
+    p.add_argument("files", nargs="*", metavar="FILE", help=tr("documenti da aprire"))
     p.add_argument("--version", action="version", version=f"{APP_NAME} {__version__} ({__build_date__})")
-    p.add_argument("--new-window", action="store_true", help="non usa la finestra già aperta")
-    p.add_argument("--selftest", action="store_true", help="controlla che il programma sia completo ed esce")
+    p.add_argument("--new-window", action="store_true", help=tr("non usa la finestra già aperta"))
+    p.add_argument("--selftest", action="store_true", help=tr("controlla che il programma sia completo ed esce"))
     return p.parse_args(argv)
 
 
@@ -28,6 +29,7 @@ def selftest() -> int:
     import dataclasses
     import tempfile
 
+    from PySide6.QtCore import qInstallMessageHandler
     from PySide6.QtWidgets import QApplication
 
     from . import export, layout, ocr, reflow, speech, squeeze, tools, verifica, web, word
@@ -35,7 +37,6 @@ def selftest() -> int:
     from .paths import ASSETS
     from .settings import Settings
     from .theme import load_fonts, theme
-    from PySide6.QtCore import qInstallMessageHandler
 
     def note(_kind, _context, text: str) -> None:
         """Senza schermo Qt ripete due avvisi che non contano: gli altri si vedono."""
@@ -64,7 +65,7 @@ def selftest() -> int:
             app.processEvents()
         ok = "Riuscita" in PdfDoc.open(path).page(0).get_text() and (ASSETS / "icons" / "x.svg").exists()
         report = verifica.verify(path, online=False)
-        ok = ok and not report.error and "n. " in report.trust
+        ok = ok and not report.error and any(c.isdigit() for c in report.trust)     # il numero della Trusted List
         doc = pymupdf.open(path)
         for r in range(3):
             doc[0].draw_line((72, 400 + 30 * r), (272, 400 + 30 * r))
@@ -83,11 +84,11 @@ def selftest() -> int:
         pix = pymupdf.Pixmap(pymupdf.csRGB, side, side, noise, False)
         photo.new_page(width=200, height=200).insert_image((0, 0, 200, 200), pixmap=pix)
         heavy = photo.tobytes()
-        made = squeeze.squeeze(heavy, dataclasses.replace(dict(squeeze.BUILT_IN)["Schermo"], deep=True))[1]
+        made = squeeze.squeeze(heavy, dataclasses.replace(squeeze.BUILT_IN[0][1], deep=True))[1]
         ok = ok and made["changed"] == 1 and web.address("esempio.it") == "https://esempio.it"
         win.close()
     print(f"{APP_NAME} {__version__}: {'ok' if ok else 'ERRORE'}; OCR: "
-          f"{', '.join(ocr.languages()) or 'non installato'}; voce: {speech.backend() or 'non installata'}")
+          f"{', '.join(ocr.languages()) or tr('non installato')}; voce: {speech.backend() or tr('non installata')}")
     return 0 if ok else 1
 
 
@@ -102,8 +103,9 @@ def install_hooks(log: logging.Logger) -> None:
         from .paths import log_file
         app = QApplication.instance()
         if app and threading.current_thread() is threading.main_thread() and not app.activeModalWidget():
-            QMessageBox.critical(None, "Errore inatteso", "Si è verificato un errore. Salva il lavoro con un altro "
-                                 f"nome per sicurezza.\n\nDettagli in:\n{log_file()}")
+            QMessageBox.critical(None, tr("Errore inatteso"), tr(
+                "Si è verificato un errore. Salva il lavoro con un altro nome per sicurezza.\n\nDettagli in:\n{0}"
+            ).format(log_file()))
 
     sys.excepthook = report
     threading.excepthook = lambda a: log.critical("errore in un thread",
@@ -179,9 +181,13 @@ def main(argv: list[str] | None = None) -> int:
         if not server.listen(name):
             log.warning("istanza unica non disponibile: %s", server.errorString())
 
-    QLocale.setDefault(QLocale(QLocale.Language.Italian, QLocale.Country.Italy))
+    # i testi di Qt (finestre dei file, pulsanti standard) nella stessa lingua dell'interfaccia; numeri e date
+    # secondo le abitudini del sistema, se parla quella lingua
+    lang = i18n.language()
+    system = QLocale.system()
+    QLocale.setDefault(system if system.name().lower().startswith(lang) else QLocale(lang))
     translator = QTranslator(app)
-    if translator.load("qtbase_it", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
+    if translator.load(QLocale(lang), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)):
         app.installTranslator(translator)
     app.setStyle("Fusion")
     app.setWindowIcon(QIcon(str(ASSETS / "pergamena.svg")))

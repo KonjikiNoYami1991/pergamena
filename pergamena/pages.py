@@ -8,6 +8,7 @@ from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QAbstractItemView, QListView, QStyle, QStyledItemDelegate
 
 from .engine import PdfDoc
+from .i18n import tr
 from .theme import theme
 
 MIME = "application/x-pergamena-pages"
@@ -43,7 +44,7 @@ class ThumbModel(QAbstractListModel):
         if not index.isValid() or i >= self.pdf.count:
             return None
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.AccessibleTextRole):
-            return f"Pagina {i + 1}" if role == Qt.ItemDataRole.AccessibleTextRole else str(i + 1)
+            return tr("Pagina {0}").format(i + 1) if role == Qt.ItemDataRole.AccessibleTextRole else str(i + 1)
         if role == Qt.ItemDataRole.DecorationRole:
             if i in self.cache:
                 self.cache.move_to_end(i)
@@ -149,7 +150,7 @@ class ThumbList(QListView):
         self.setMouseTracking(True)
         self.setDragEnabled(True)
         self.setAcceptDrops(True)
-        self.setAccessibleName("Pagine da organizzare" if grid else "Miniature delle pagine")
+        self.setAccessibleName(tr("Pagine da organizzare") if grid else tr("Miniature delle pagine"))
         self._drop = -1
         if grid:
             self.doubleClicked.connect(lambda ix: self.activatedPage.emit(ix.row()))

@@ -16,6 +16,7 @@ from pathlib import Path
 import pymupdf
 
 from .engine import PdfDoc, PdfError
+from .i18n import tr
 from .paths import MACOS, WINDOWS, run
 
 log = logging.getLogger(__name__)
@@ -350,8 +351,8 @@ def pick_font(pdf: PdfDoc, i: int, style: Style, text: str, *, keep: bool = True
     font = pymupdf.Font(family + variant)
     if not _has_all(font, text):
         bad = "".join(sorted({c for c in text if not c.isspace() and not font.has_glyph(ord(c))}))
-        raise PdfError(f"Nessun carattere disponibile contiene: {bad or 'alcuni simboli'}. "
-                       "Installa un carattere che li supporta, per esempio Noto.")
+        raise PdfError(tr("Nessun carattere disponibile contiene: {0}. Installa un carattere che li supporta, per "
+                          "esempio Noto.").format(bad or tr('alcuni simboli')))
     return font, False
 
 
@@ -411,7 +412,7 @@ def _drop_draw(pdf: PdfDoc, page: pymupdf.Page, target: ImageTarget) -> None:
     doc = pdf.doc
     path = _find_draw(doc, page.xref, page.get_contents(), target, [0])
     if not path:
-        raise PdfError("Non trovo questa immagine fra i comandi della pagina, quindi non posso toccarla.")
+        raise PdfError(tr("Non trovo questa immagine fra i comandi della pagina, quindi non posso toccarla."))
 
     def patch(stream: int, m: re.Match, new: bytes) -> None:
         data = doc.xref_stream(stream)
@@ -451,7 +452,7 @@ def _form_resource(doc: pymupdf.Document, holder: int, name: str, xref: int) -> 
 
 
 def delete_image(pdf: PdfDoc, target: ImageTarget) -> None:
-    with pdf.edit("Elimina immagine", {target.page}):
+    with pdf.edit(tr("Elimina immagine"), {target.page}):
         _drop_draw(pdf, pdf.page(target.page), target)
 
 
@@ -459,8 +460,8 @@ def place_image(pdf: PdfDoc, target: ImageTarget, rect) -> None:
     """Sposta o ridimensiona senza ricomprimere: riusa la stessa immagine."""
     new = pymupdf.Rect(rect).normalize()
     if new.width < 2 or new.height < 2:
-        raise PdfError("L'immagine sarebbe troppo piccola.")
-    with pdf.edit("Sposta immagine", {target.page}):
+        raise PdfError(tr("L'immagine sarebbe troppo piccola."))
+    with pdf.edit(tr("Sposta immagine"), {target.page}):
         page = pdf.page(target.page)
         infos = [x for x in page.get_image_info(xrefs=True) if x["xref"] == target.xref]
         shape = pymupdf.Matrix(infos[target.index]["transform"])
@@ -483,19 +484,19 @@ def place_image(pdf: PdfDoc, target: ImageTarget, rect) -> None:
 
 
 def replace_image(pdf: PdfDoc, target: ImageTarget, path: str) -> None:
-    with pdf.edit("Sostituisci immagine", {target.page}):
+    with pdf.edit(tr("Sostituisci immagine"), {target.page}):
         page = pdf.page(target.page)
         _drop_draw(pdf, page, target)
         insert_image(pdf, target.page, target.bbox, path)
 
 
 def insert_image(pdf: PdfDoc, i: int, rect, path: str) -> None:
-    with pdf.edit("Inserisci immagine", {i}):
+    with pdf.edit(tr("Inserisci immagine"), {i}):
         page = pdf.page(i)
         try:
             page.insert_image(pymupdf.Rect(rect).normalize(), filename=path, rotate=-page.rotation % 360)
         except Exception as exc:
-            raise PdfError("Non riesco a leggere questa immagine. Prova con PNG o JPEG.") from exc
+            raise PdfError(tr("Non riesco a leggere questa immagine. Prova con PNG o JPEG.")) from exc
 
 
 def insert_qr(pdf: PdfDoc, i: int, rect, text: str) -> None:
@@ -505,12 +506,12 @@ def insert_qr(pdf: PdfDoc, i: int, rect, text: str) -> None:
     r = pymupdf.Rect(rect).normalize()
     side, mid = min(r.width, r.height) / 2, (r.tl + r.br) / 2
     page = pdf.page(i)
-    with pdf.edit("Codice QR", {i}):
+    with pdf.edit(tr("Codice QR"), {i}):
         page.insert_image((mid.x - side, mid.y - side, mid.x + side, mid.y + side), stream=data,
                           rotate=-page.rotation % 360)
 
 
 def image_bytes(pdf: PdfDoc, target: ImageTarget) -> tuple[bytes, str]:
-    pdf.require(pymupdf.PDF_PERM_COPY, "estrarre immagini")
+    pdf.require(pymupdf.PDF_PERM_COPY, tr("estrarre immagini"))
     data = pdf.doc.extract_image(target.xref)
     return data["image"], data["ext"]

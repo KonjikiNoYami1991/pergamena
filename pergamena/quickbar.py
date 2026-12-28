@@ -6,6 +6,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QFrame, QHBoxLayout
 
 from .edit_ops import ImageTarget
+from .i18n import tr
 from .theme import theme
 from .widgets import ColorButton, icon_button, separator
 
@@ -21,7 +22,7 @@ class QuickBar(QFrame):
     def __init__(self, view, window) -> None:
         super().__init__(view, objectName="floating")
         self.view, self.window_ = view, window
-        self.setAccessibleName("Comandi per la selezione")
+        self.setAccessibleName(tr("Comandi per la selezione"))
         self.setCursor(Qt.CursorShape.ArrowCursor)
         self.row = QHBoxLayout(self)
         self.row.setContentsMargins(5, 4, 5, 4)
@@ -61,7 +62,7 @@ class QuickBar(QFrame):
         if name == "|":
             return separator()
         if name == "*color":
-            w = ColorButton(win.color_button.color, "Colore")
+            w = ColorButton(win.color_button.color, tr("Colore"))
             w.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
             w.setProperty("role", "")
             w.picked.connect(win.recolor_selected)

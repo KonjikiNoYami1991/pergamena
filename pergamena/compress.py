@@ -41,17 +41,18 @@ from PySide6.QtWidgets import (
 from .batch import BatchDialog, _Runner
 from .dialogs import ask
 from .engine import PdfError
+from .i18n import tr
 from .signing import free_name
-from .squeeze import BUILT_IN, DEFAULT, Recipe, human
+from .squeeze import BUILT_IN, DEFAULT, Recipe, human, local
 from .widgets import button, flow, label
 
-OWN = "Impostazioni a mano"
+OWN = tr("Impostazioni a mano")
 
 
 def presets(settings) -> list[tuple[str, Recipe]]:
     """I preset salvati; la prima volta sono quelli di serie."""
     saved = settings._json("compress_presets", []) if settings else []
-    found = [(str(n), Recipe.from_dict(r)) for n, r in saved if isinstance(r, dict)] if saved else []
+    found = [(local(str(n)), Recipe.from_dict(r)) for n, r in saved if isinstance(r, dict)] if saved else []
     return found or [(n, replace(r)) for n, r in BUILT_IN]
 
 
@@ -72,12 +73,13 @@ class _File:
 
 class CompressDialog(_Runner):
     ICON = ("gauge", "convert")
-    KEEP = (("non salvo niente", "skip"), ("copio l'originale", "copy"))
+    KEEP = ((tr("non salvo niente"), "skip"), (tr("copio l'originale"), "copy"))
 
     def __init__(self, parent, settings, files: list[str], passwords: dict[str, str] | None = None) -> None:
-        super().__init__(parent, "Riduci il peso", "Il peso nuovo è quello vero: lo ricalcolo a ogni scelta. Gli "
-                         "originali non cambiano. Testo e disegni restano nitidi, si alleggeriscono solo le immagini.",
-                         "Salva", width=700)
+        super().__init__(parent, tr("Riduci il peso"), tr("Il peso nuovo è quello vero: lo ricalcolo a ogni scelta. "
+                                                          "Gli "
+                         "originali non cambiano. Testo e disegni restano nitidi, si alleggeriscono solo le immagini."),
+                         tr("Salva"), width=700)
         self.settings, self.passwords = settings, passwords or {}
         self.items: list[_File] = []
         self.made: list[str] = []
@@ -91,11 +93,11 @@ class CompressDialog(_Runner):
 
         # --- elenco
         self.list = QTreeWidget()
-        self.list.setHeaderLabels(["File", "Adesso", "Dopo", "Impostazioni"])
+        self.list.setHeaderLabels([tr("File"), tr("Adesso"), tr("Dopo"), tr("Impostazioni")])
         self.list.setRootIsDecorated(False)
         self.list.setUniformRowHeights(True)
         self.list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.list.setAccessibleName("File da alleggerire: scegline uno o più per dare loro impostazioni proprie")
+        self.list.setAccessibleName(tr("File da alleggerire: scegline uno o più per dare loro impostazioni proprie"))
         self.list.setMinimumHeight(150)
         head = self.list.header()
         head.setStretchLastSection(True)
@@ -104,14 +106,14 @@ class CompressDialog(_Runner):
         for col in (1, 2):
             head.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         self.outer.insertWidget(2, self.list)
-        self.tools = flow(button("Aggiungi file…", icon="plus", slot=self._add),
-                          button("Aggiungi una cartella…", icon="folder-open", slot=self._add_folder),
-                          button("Togli", icon="trash-2", slot=self._remove),
-                          button("Confronta prima e dopo", icon="eye", slot=self.compare,
-                                 tip="Guarda una pagina del file scelto com'è e come diventa"))
+        self.tools = flow(button(tr("Aggiungi file…"), icon="plus", slot=self._add),
+                          button(tr("Aggiungi una cartella…"), icon="folder-open", slot=self._add_folder),
+                          button(tr("Togli"), icon="trash-2", slot=self._remove),
+                          button(tr("Confronta prima e dopo"), icon="eye", slot=self.compare,
+                                 tip=tr("Guarda una pagina del file scelto com'è e come diventa")))
         if hasattr(parent, "watch_folder"):
-            self.tools.layout().addWidget(button("Cartella sorvegliata…", slot=parent.watch_folder,
-                                                 tip="Alleggerisce da sola i PDF che metti in una cartella"))
+            self.tools.layout().addWidget(button(tr("Cartella sorvegliata…"), slot=parent.watch_folder,
+                                                 tip=tr("Alleggerisce da sola i PDF che metti in una cartella")))
         self.outer.insertWidget(3, self.tools)
         self.total = label("", "muted", True)
         self.outer.insertWidget(4, self.total)
@@ -121,29 +123,29 @@ class CompressDialog(_Runner):
         self.scope.setProperty("role", "strong")
         self.form.addRow(self.scope)
         self.preset = QComboBox()
-        self.row("Preset", self.preset)
-        self.preset_tools = flow(button("Salva come…", icon="save", slot=self._save_preset,
-                                        tip="Salva queste impostazioni con un nome nuovo"),
-                                 button("Rinomina…", slot=self._rename_preset),
-                                 button("Elimina", icon="trash-2", slot=self._delete_preset),
-                                 button("Ripristina i predefiniti", icon="undo-2", slot=self._restore_presets))
+        self.row(tr("Preset"), self.preset)
+        self.preset_tools = flow(button(tr("Salva come…"), icon="save", slot=self._save_preset,
+                                        tip=tr("Salva queste impostazioni con un nome nuovo")),
+                                 button(tr("Rinomina…"), slot=self._rename_preset),
+                                 button(tr("Elimina"), icon="trash-2", slot=self._delete_preset),
+                                 button(tr("Ripristina i predefiniti"), icon="undo-2", slot=self._restore_presets))
         self.form.addRow(self.preset_tools)
-        self.limit = QCheckBox("Non superare")
+        self.limit = QCheckBox(tr("Non superare"))
         self.limit_mb = QDoubleSpinBox()
         self.limit_mb.setRange(.05, 2000)
         self.limit_mb.setDecimals(2)
         self.limit_mb.setValue(5)
         self.limit_mb.setSuffix(" MB")
-        self.limit_mb.setAccessibleName("Peso massimo in megabyte")
+        self.limit_mb.setAccessibleName(tr("Peso massimo in megabyte"))
         line = QWidget()
         box = QHBoxLayout(line)
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(self.limit)
         box.addWidget(self.limit_mb)
-        box.addWidget(label("abbasso qualità e risoluzione finché ci sta", "small"), 1)
-        self.row("Peso massimo", line, "Per esempio il limite degli allegati della posta")
+        box.addWidget(label(tr("abbasso qualità e risoluzione finché ci sta"), "small"), 1)
+        self.row(tr("Peso massimo"), line, tr("Per esempio il limite degli allegati della posta"))
         line.setFocusProxy(self.limit)
-        self.more = QCheckBox("Mostra i parametri")
+        self.more = QCheckBox(tr("Mostra i parametri"))
         self.form.addRow("", self.more)
         self.params = QWidget()
         grid = QFormLayout(self.params)
@@ -154,17 +156,17 @@ class CompressDialog(_Runner):
             w.setRange(0, 1200)
             w.setSingleStep(10)
             w.setSuffix(" ppi")
-            w.setSpecialValueText("non ridurre")
+            w.setSpecialValueText(tr("non ridurre"))
             w.setAccessibleName(title)
             grid.addRow(label(title), w)
             return w
-        self.color_dpi = dpi("Immagini a colori")
-        self.gray_dpi = dpi("Immagini in grigio")
-        self.mono_dpi = dpi("Immagini in bianco e nero")
+        self.color_dpi = dpi(tr("Immagini a colori"))
+        self.gray_dpi = dpi(tr("Immagini in grigio"))
+        self.mono_dpi = dpi(tr("Immagini in bianco e nero"))
         self.quality = QSlider(Qt.Orientation.Horizontal)
         self.quality.setRange(10, 100)
         self.quality.setPageStep(5)
-        self.quality.setAccessibleName("Qualità delle foto, da 10 a 100")
+        self.quality.setAccessibleName(tr("Qualità delle foto, da 10 a 100"))
         self.quality_text = label("")
         self.quality_text.setMinimumWidth(170)
         line = QWidget()
@@ -172,41 +174,43 @@ class CompressDialog(_Runner):
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(self.quality, 1)
         box.addWidget(self.quality_text)
-        grid.addRow(label("Qualità delle foto"), line)
+        grid.addRow(label(tr("Qualità delle foto")), line)
         self.checks = {}
-        for name, text in (("gray", "Tutto in scala di grigi"), ("fonts", "Tieni dei caratteri solo le lettere usate"),
-                           ("metadata", "Togli autore, titolo e gli altri dati del documento"),
-                           ("thumbs", "Togli le miniature incorporate"),
-                           ("unused", "Togli oggetti non usati e doppioni"), ("tidy", "Riordina la struttura interna"),
-                           ("deep", "Compressione massima di testo e caratteri (molto più lenta)")):
+        for name, text in (("gray", tr("Tutto in scala di grigi")), ("fonts", tr(
+                "Tieni dei caratteri solo le lettere usate")),
+                           ("metadata", tr("Togli autore, titolo e gli altri dati del documento")),
+                           ("thumbs", tr("Togli le miniature incorporate")),
+                           ("unused", tr("Togli oggetti non usati e doppioni")), ("tidy",
+                                                                                  tr("Riordina la struttura interna")),
+                           ("deep", tr("Compressione massima di testo e caratteri (molto più lenta)"))):
             self.checks[name] = QCheckBox(text)
             grid.addRow(self.checks[name])
         self.form.addRow(self.params)
-        self.per_file = flow(button("Torna alle impostazioni comuni", icon="undo-2", slot=self._follow,
-                                    tip="I file scelti tornano a seguire le impostazioni comuni"),
-                             button("Copia impostazioni", icon="copy", slot=self._copy, tip="Ctrl+Maiusc+C"),
-                             button("Incolla sui file scelti", icon="clipboard-list", slot=self._paste,
-                                    tip="Ctrl+Maiusc+V"),
-                             button("Regola le impostazioni comuni", slot=self.list.clearSelection,
-                                    tip="Toglie la scelta dall'elenco: Esc fa lo stesso"))
+        self.per_file = flow(button(tr("Torna alle impostazioni comuni"), icon="undo-2", slot=self._follow,
+                                    tip=tr("I file scelti tornano a seguire le impostazioni comuni")),
+                             button(tr("Copia impostazioni"), icon="copy", slot=self._copy, tip=tr("Ctrl+Maiusc+C")),
+                             button(tr("Incolla sui file scelti"), icon="clipboard-list", slot=self._paste,
+                                    tip=tr("Ctrl+Maiusc+V")),
+                             button(tr("Regola le impostazioni comuni"), slot=self.list.clearSelection,
+                                    tip=tr("Toglie la scelta dall'elenco: Esc fa lo stesso")))
         self.form.addRow(self.per_file)
         self.advice = label("", "small", True)
-        self.use_advice = button("Usa il consiglio", slot=self._take_advice)
+        self.use_advice = button(tr("Usa il consiglio"), slot=self._take_advice)
         self.form.addRow(self.advice)
         self.form.addRow("", self.use_advice)
 
         # --- dove e come salvare
-        self.suffix = self.row("Aggiungi al nome", QLineEdit(settings.get("compress_suffix")))
+        self.suffix = self.row(tr("Aggiungi al nome"), QLineEdit(settings.get("compress_suffix")))
         self.place = QComboBox()
-        self.place.addItem("Accanto a ogni originale", "same")
-        self.place.addItem("In una cartella che scelgo", "folder")
+        self.place.addItem(tr("Accanto a ogni originale"), "same")
+        self.place.addItem(tr("In una cartella che scelgo"), "folder")
         self.place.setCurrentIndex(max(0, self.place.findData(settings.get("compress_place"))))
-        self.row("Dove salvo", self.place)
+        self.row(tr("Dove salvo"), self.place)
         self.keep = QComboBox()
         for text, key in self.KEEP:
             self.keep.addItem(text, key)
         self.keep.setCurrentIndex(max(0, self.keep.findData(settings.get("compress_keep"))))
-        self.row("Se non diventa più leggero", self.keep)
+        self.row(tr("Se non diventa più leggero"), self.keep)
         for w in (self.bar, self.state):
             self.outer.insertWidget(self.outer.count() - 1, w)
 
@@ -243,10 +247,11 @@ class CompressDialog(_Runner):
         self._work()
 
     def _add(self) -> None:
-        self.add(QFileDialog.getOpenFileNames(self, "Aggiungi file", str(Path.home()), "PDF (*.pdf)")[0])
+        self.add(QFileDialog.getOpenFileNames(self, tr("Aggiungi file"), str(Path.home()), "PDF (*.pdf)")[0])
 
     def _add_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Aggiungi una cartella con le sottocartelle", str(Path.home()))
+        folder = QFileDialog.getExistingDirectory(self, tr("Aggiungi una cartella con le "
+                                                           "sottocartelle"), str(Path.home()))
         if folder:
             self.add(BatchDialog.inside(folder, True))
 
@@ -308,14 +313,16 @@ class CompressDialog(_Runner):
         self._words()
         followers = sum(1 for f in self.items if not f.own)
         if not chosen:
-            self.scope.setText(f"Stai regolando le impostazioni comuni: le seguono {followers} file su "
-                               f"{len(self.items)}." if self.items else "Aggiungi i PDF da alleggerire.")
+            self.scope.setText(tr("Stai regolando le impostazioni comuni: le seguono {0} file su {1}.").format(
+                followers, len(self.items)) if self.items else tr("Aggiungi i PDF da alleggerire."))
         elif len(chosen) == 1:
-            own = "ha impostazioni proprie" if self.items[chosen[0]].own else "segue le comuni: se cambi qualcosa " \
-                "qui sotto avrà le sue"
-            self.scope.setText(f"Stai regolando solo «{os.path.basename(self.items[chosen[0]].path)}», che {own}.")
+            own = tr("ha impostazioni proprie") if self.items[chosen[0]].own else tr(
+                "segue le comuni: se cambi qualcosa qui sotto avrà le sue")
+            self.scope.setText(tr("Stai regolando solo «{0}», che {1}.").format(
+                os.path.basename(self.items[chosen[0]].path), own))
         else:
-            self.scope.setText(f"Stai regolando i {len(chosen)} file scelti: ciò che cambi qui vale solo per loro.")
+            self.scope.setText(tr("Stai regolando i {0} file scelti: ciò che cambi qui vale solo "
+                                  "per loro.").format(len(chosen)))
         self.scope.setAccessibleName(self.scope.text())
         buttons = [self.per_file.layout().itemAt(k).widget() for k in range(4)]
         buttons[0].setEnabled(any(self.items[n].own for n in chosen))
@@ -326,8 +333,8 @@ class CompressDialog(_Runner):
 
     def _words(self) -> None:
         q = self.quality.value()
-        self.quality_text.setText(f"{q}: " + ("senza perdita" if q >= 100 else "ottima" if q >= 85 else "buona"
-                                              if q >= 70 else "media" if q >= 55 else "bassa, si nota"))
+        self.quality_text.setText(f"{q}: " + (tr("senza perdita") if q >= 100 else "ottima" if q >= 85 else "buona"
+                                              if q >= 70 else "media" if q >= 55 else tr("bassa, si nota")))
 
     def _panel(self) -> Recipe:
         return Recipe(color_dpi=self.color_dpi.value(), gray_dpi=self.gray_dpi.value(), mono_dpi=self.mono_dpi.value(),
@@ -366,18 +373,19 @@ class CompressDialog(_Runner):
         self._load()
 
     def _ask_name(self, title: str, start: str = "") -> str:
-        name, ok = QInputDialog.getText(self, title, "Nome del preset", text=start)
+        name, ok = QInputDialog.getText(self, title, tr("Nome del preset"), text=start)
         name = " ".join(name.split())[:40]
         if ok and name == OWN:
             name = ""
         return name if ok else ""
 
     def _save_preset(self) -> None:
-        name = self._ask_name("Salva come preset")
+        name = self._ask_name(tr("Salva come preset"))
         if not name:
             return
         recipe = replace(self._panel(), target=0)
-        if name in dict(self.presets) and not ask(self, "Esiste già", f"Sostituire il preset «{name}»?", "Sostituisci"):
+        if name in dict(self.presets) and not ask(self, tr("Esiste già"),
+                                                  tr("Sostituire il preset «{0}»?").format(name), tr("Sostituisci")):
             return
         self.presets = [(n, r) for n, r in self.presets if n != name] + [(name, recipe)]
         store(self.settings, self.presets)
@@ -389,7 +397,7 @@ class CompressDialog(_Runner):
         old = self.preset.currentText()
         if old == OWN:
             return
-        name = self._ask_name("Rinomina il preset", old)
+        name = self._ask_name(tr("Rinomina il preset"), old)
         if not name or name == old or name in dict(self.presets):
             return
         self.presets = [(name if n == old else n, r) for n, r in self.presets]
@@ -406,8 +414,8 @@ class CompressDialog(_Runner):
         old = self.preset.currentText()
         if old == OWN or len(self.presets) < 2:
             return
-        if not ask(self, "Elimina il preset", f"«{old}» sparisce dall'elenco. I file che lo usano tengono le stesse "
-                   "impostazioni.", "Elimina", danger=True):
+        if not ask(self, tr("Elimina il preset"), tr("«{0}» sparisce dall'elenco. I file che lo usano tengono le "
+                                                     "stesse impostazioni.").format(old), tr("Elimina"), danger=True):
             return
         self.presets = [(n, r) for n, r in self.presets if n != old]
         store(self.settings, self.presets)
@@ -437,7 +445,7 @@ class CompressDialog(_Runner):
     def _copy(self) -> None:
         recipe, name = self._shown()
         self.clip = (replace(recipe), name)
-        self.tell("Impostazioni copiate: scegli altri file e incollale.")
+        self.tell(tr("Impostazioni copiate: scegli altri file e incollale."))
         self._load()
 
     def _paste(self) -> None:
@@ -450,9 +458,9 @@ class CompressDialog(_Runner):
         said = self.items[chosen[0]].info.get("advice") if len(chosen) == 1 else None
         text = ""
         if said:
-            text = f"Consiglio: {said['why']}"
+            text = tr("Consiglio: {0}").format(said['why'])
             if said.get("signed"):
-                text += " Attenzione: è firmato, e una copia compressa non conserva la validità della firma."
+                text += tr(" Attenzione: è firmato, e una copia compressa non conserva la validità della firma.")
         self.advice.setText(text)
         self.form.setRowVisible(self.advice, bool(text))
         self.form.setRowVisible(self.use_advice, bool(said) and said["preset"] in dict(self.presets)
@@ -471,37 +479,39 @@ class CompressDialog(_Runner):
         for n, f in enumerate(self.items):
             row = self.list.topLevelItem(n)
             recipe = self.recipe_of(n)
-            name = (f.own_name if f.own else self.common_name) or "a mano"
-            row.setText(3, f"proprie: {name}, {recipe.words()}" if f.own else f"comuni: {name}")
+            name = (f.own_name if f.own else self.common_name) or tr("a mano")
+            row.setText(3, tr("proprie: {0}, {1}").format(name,
+                                                          recipe.words()) if f.own else tr("comuni: {0}").format(name))
             row.setToolTip(3, recipe.words())
             fresh = f.key == self._key(n)
             if f.error and fresh:
-                row.setText(2, f"non riesco: {f.error}")
+                row.setText(2, tr("non riesco: {0}").format(f.error))
             elif fresh and f.info:
                 gain = 100 - 100 * f.info["after"] / max(f.size, 1)
-                text = f"{human(f.info['after'])} (−{gain:.0f}%)" if f.info["smaller"] else "già leggero"
+                text = f"{human(f.info['after'])} (−{gain:.0f}%)" if f.info["smaller"] else tr("già leggero")
                 if not f.info.get("reached", True):
-                    text += ", oltre il limite"
+                    text += tr(", oltre il limite")
                 row.setText(2, text)
                 before, after = before + f.size, after + f.info["after"]
             else:
-                row.setText(2, "calcolo…")
+                row.setText(2, tr("calcolo…"))
                 pending = True
-            row.setToolTip(2, "Il peso massimo chiesto non si raggiunge senza rovinare le immagini: questo è il "
-                           "minimo sensato." if fresh and f.info and not f.info.get("reached", True) else "")
+            row.setToolTip(2, tr("Il peso massimo chiesto non si raggiunge senza rovinare le immagini: questo è il "
+                           "minimo sensato.") if fresh and f.info and not f.info.get("reached", True) else "")
         if not self.items:
             self.total.setText("")
         elif pending:
-            self.total.setText("Calcolo il peso nuovo…")
+            self.total.setText(tr("Calcolo il peso nuovo…"))
         else:
             gain = 100 - 100 * after / max(before, 1)
-            self.total.setText(f"In tutto: da {human(before)} a {human(after)}, il {gain:.0f}% in meno."
+            self.total.setText(tr("In tutto: da {0} a {1}, il {2:.0f}% in "
+                                  "meno.").format(human(before), human(after), gain)
                                if before else "")
         self.total.setAccessibleName(self.total.text())
         ready = bool(self.items) and not pending and any(f.info.get("smaller") or self.keep.currentData() == "copy"
                                                          for f in self.items if not f.error)
         n = len(self.items)
-        self.ok.setText(f"Salva {n} file" if n > 1 else "Salva")
+        self.ok.setText(tr("Salva {0} file").format(n) if n > 1 else tr("Salva"))
         self.ok.setEnabled(ready)
 
     # --- calcolo
@@ -559,20 +569,20 @@ class CompressDialog(_Runner):
     def compare(self) -> None:
         chosen = self.chosen() or ([0] if len(self.items) == 1 else [])
         if len(chosen) != 1:
-            self.tell("Scegli un solo file dell'elenco per confrontarlo.")
+            self.tell(tr("Scegli un solo file dell'elenco per confrontarlo."))
             return
         item = self.items[chosen[0]]
         if not item.out or item.key != self._key(chosen[0]):
-            self.tell("Un momento: sto ancora calcolando questo file.")
+            self.tell(tr("Un momento: sto ancora calcolando questo file."))
             return
         Compare(self, item.path, item.out, self.passwords.get(item.path, ""), item.size, item.info["after"]).exec()
 
     # --- salvataggio
     def check(self) -> None:
         if any(c in self.suffix.text() for c in '<>:"/\\|?*'):
-            raise PdfError('Nel nome non possono esserci questi segni: < > : " / \\ | ? *')
+            raise PdfError(tr('Nel nome non possono esserci questi segni: < > : " / \\ | ? *'))
         if self.place.currentData() == "same" and not self.suffix.text().strip():
-            raise PdfError("Accanto all'originale serve un'aggiunta al nome, per non confonderli.")
+            raise PdfError(tr("Accanto all'originale serve un'aggiunta al nome, per non confonderli."))
 
     def _submit(self) -> None:
         if self.made:
@@ -583,7 +593,7 @@ class CompressDialog(_Runner):
             self.check()
             folder = None
             if self.place.currentData() == "folder":
-                picked = QFileDialog.getExistingDirectory(self, "Dove salvo i file leggeri",
+                picked = QFileDialog.getExistingDirectory(self, tr("Dove salvo i file leggeri"),
                                                           str(Path(self.items[0].path).parent))
                 if not picked:
                     return
@@ -604,27 +614,29 @@ class CompressDialog(_Runner):
                 continue
             smaller = f.info["smaller"]
             if not smaller and self.keep.currentData() == "skip":
-                row.setText(2, "già leggero: non salvato")
+                row.setText(2, tr("già leggero: non salvato"))
                 skipped += 1
                 continue
             target = free_name(folder or Path(f.path).parent, Path(f.path).stem + self.suffix.text().strip(), "pdf")
             try:
                 shutil.copyfile(f.out if smaller else f.path, target)
             except OSError as exc:
-                row.setText(2, f"non salvato: {exc.strerror or exc}")
+                row.setText(2, tr("non salvato: {0}").format(exc.strerror or exc))
                 continue
             self.made.append(str(target))
             saved += 1
             row.setText(2, f"✓ {target.name}, {human(f.info['after'])}")
         self.folder = folder or Path(self.items[0].path).parent
-        self.tell(f"Salvati {saved} file." + (f" {skipped} erano già leggeri e non li ho copiati." if skipped else ""))
+        self.tell(tr("Salvati {0} file.").format(saved)
+                  + (tr(" {0} erano già leggeri e non li ho copiati.").format(skipped) if skipped else ""))
         if saved:
-            self.ok.setText("Chiudi")
+            self.ok.setText(tr("Chiudi"))
             self.cancel.hide()
             for w in (self.tools, self.per_file):
                 w.setEnabled(False)
             self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
-            self.outer.addWidget(button("Apri la cartella", icon="folder-open", slot=lambda: QDesktopServices.openUrl(
+            self.outer.addWidget(button(tr("Apri la cartella"), icon="folder-open",
+                                        slot=lambda: QDesktopServices.openUrl(
                 QUrl.fromLocalFile(str(self.folder)))))
 
     def keyPressEvent(self, e) -> None:
@@ -644,7 +656,7 @@ class Compare(QDialog):
 
     def __init__(self, parent, before: str, after: str, password: str, size_a: int, size_b: int) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Prima e dopo")
+        self.setWindowTitle(tr("Prima e dopo"))
         self.docs = [pymupdf.open(before), pymupdf.open(after)]
         for doc in self.docs:
             if doc.needs_pass:
@@ -653,21 +665,21 @@ class Compare(QDialog):
         top = QHBoxLayout()
         self.page = QSpinBox()
         self.page.setRange(1, len(self.docs[0]))
-        self.page.setPrefix("Pagina ")
-        self.page.setAccessibleName("Pagina da confrontare")
+        self.page.setPrefix(tr("Pagina "))
+        self.page.setAccessibleName(tr("Pagina da confrontare"))
         self.zoom = QComboBox()
-        for text, value in (("Pagina intera", 60), ("Come a schermo", 110), ("Ingrandita due volte", 220),
-                            ("Ingrandita quattro volte", 440)):
+        for text, value in ((tr("Pagina intera"), 60), (tr("Come a schermo"), 110), (tr("Ingrandita due volte"), 220),
+                            (tr("Ingrandita quattro volte"), 440)):
             self.zoom.addItem(text, value)
         self.zoom.setCurrentIndex(2)
-        self.zoom.setAccessibleName("Ingrandimento")
+        self.zoom.setAccessibleName(tr("Ingrandimento"))
         top.addWidget(self.page)
         top.addWidget(self.zoom)
         top.addStretch(1)
         whole.addLayout(top)
         both = QHBoxLayout()
         self.views = []
-        for title in (f"Prima: {human(size_a)}", f"Dopo: {human(size_b)}"):
+        for title in (tr("Prima: {0}").format(human(size_a)), tr("Dopo: {0}").format(human(size_b))):
             column = QVBoxLayout()
             column.addWidget(label(title))
             area = QScrollArea()
@@ -683,7 +695,7 @@ class Compare(QDialog):
             a, b = (getattr(v[0], bar)() for v in self.views)
             a.valueChanged.connect(b.setValue)
             b.valueChanged.connect(a.setValue)
-        close = button("Chiudi", "primary", slot=self.accept)
+        close = button(tr("Chiudi"), "primary", slot=self.accept)
         whole.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
         self.page.valueChanged.connect(self.draw)
         self.zoom.currentIndexChanged.connect(self.draw)

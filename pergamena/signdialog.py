@@ -23,18 +23,21 @@ from PySide6.QtWidgets import (
 from .batch import ROLE, _Runner
 from .dialogs import FilePick, ProtectDialog
 from .engine import PdfError
+from .i18n import tr
 from .widgets import button, flow
 
 
 class SignDialog(_Runner):
     ICON = ("signature", "sign")
-    PLACES = (("In basso a destra", (1, 1)), ("In basso a sinistra", (0, 1)), ("In alto a destra", (1, 0)),
-              ("In alto a sinistra", (0, 0)), ("Firma invisibile", None))
+    PLACES = ((tr("In basso a destra"), (1, 1)), (tr("In basso a sinistra"), (0, 1)), (tr("In alto a destra"), (1, 0)),
+              (tr("In alto a sinistra"), (0, 0)), (tr("Firma invisibile"), None))
 
     def __init__(self, parent, settings, files: list[str], *, page: int = 0, hand=None,
                  passwords: dict[str, str] | None = None) -> None:
-        super().__init__(parent, "Firma digitale", "Con un certificato in un file .p12 o .pfx. Gli originali non "
-                         "cambiano e la password serve solo per questa firma: non viene salvata.", "Firma", width=620)
+        super().__init__(parent, tr("Firma digitale"), tr("Con un certificato in un file .p12 o .pfx. Gli originali "
+                                                          "non "
+                         "cambiano e la password serve solo per questa firma: non viene salvata."), tr("Firma"),
+                         width=620)
         self.settings, self.hand_maker, self.passwords = settings, hand, passwords or {}
         self.made: list[str] = []
         self.failed: list[int] = []
@@ -43,58 +46,58 @@ class SignDialog(_Runner):
 
         self.list = QListWidget()
         self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        self.list.setAccessibleName("File da firmare")
+        self.list.setAccessibleName(tr("File da firmare"))
         self.list.setWordWrap(True)
         self.files = QWidget()
         column = QHBoxLayout(self.files)
         column.setContentsMargins(0, 0, 0, 0)
-        self.tools = flow(button("Aggiungi file…", icon="plus", slot=self._add),
-                          button("Aggiungi una cartella…", icon="folder-open", slot=self._add_folder),
-                          button("Togli", icon="trash-2", slot=self._remove))
+        self.tools = flow(button(tr("Aggiungi file…"), icon="plus", slot=self._add),
+                          button(tr("Aggiungi una cartella…"), icon="folder-open", slot=self._add_folder),
+                          button(tr("Togli"), icon="trash-2", slot=self._remove))
         self.outer.insertWidget(2, self.list)
         self.outer.insertWidget(3, self.tools)
 
         # certificato
-        self.file = FilePick("File del certificato", "Certificati (*.p12 *.pfx);;Tutti i file (*)")
-        self.row("File del certificato", self.file)
-        self.pin = self.row("Password del certificato", ProtectDialog._pw())
+        self.file = FilePick(tr("File del certificato"), tr("Certificati (*.p12 *.pfx);;Tutti i file (*)"))
+        self.row(tr("File del certificato"), self.file)
+        self.pin = self.row(tr("Password del certificato"), ProtectDialog._pw())
 
         self.format = QComboBox()
-        self.format.addItem("PDF firmato (PAdES): si apre ovunque", "pdf")
-        self.format.addItem("Busta .p7m (CAdES): per qualsiasi file", "p7m")
-        self.row("Risultato", self.format)
+        self.format.addItem(tr("PDF firmato (PAdES): si apre ovunque"), "pdf")
+        self.format.addItem(tr("Busta .p7m (CAdES): per qualsiasi file"), "p7m")
+        self.row(tr("Risultato"), self.format)
         self.place = QComboBox()
         for name, _ in self.PLACES:
             self.place.addItem(name)
-        self.row("Riquadro della firma", self.place)
+        self.row(tr("Riquadro della firma"), self.place)
         self.where = QWidget()
         line = QHBoxLayout(self.where)
         line.setContentsMargins(0, 0, 0, 0)
         self.page = QComboBox()
-        for text, key in (("Ultima", "last"), ("Prima", "first"), ("Numero", "number")):
+        for text, key in ((tr("Ultima"), "last"), (tr("Prima"), "first"), (tr("Numero"), "number")):
             self.page.addItem(text, key)
-        self.page.setAccessibleName("Pagina del riquadro")
+        self.page.setAccessibleName(tr("Pagina del riquadro"))
         self.number = QSpinBox()
         self.number.setRange(1, 99999)
         self.number.setValue(page + 1)
-        self.number.setAccessibleName("Numero della pagina")
+        self.number.setAccessibleName(tr("Numero della pagina"))
         line.addWidget(self.page, 1)
         line.addWidget(self.number)
         self.where.setFocusProxy(self.page)
-        self.row("Pagina", self.where)
+        self.row(tr("Pagina"), self.where)
         self.where.setAccessibleName("")
-        self.hand = QCheckBox("Metti nel riquadro la mia firma a mano")
+        self.hand = QCheckBox(tr("Metti nel riquadro la mia firma a mano"))
         self.form.addRow("", self.hand)
-        self.more = QCheckBox("Motivo, luogo, marca temporale e lungo termine")
+        self.more = QCheckBox(tr("Motivo, luogo, marca temporale e lungo termine"))
         self.form.addRow("", self.more)
-        self.reason = self.row("Motivo", QLineEdit())
-        self.location = self.row("Luogo", QLineEdit())
-        self.tsa = self.row("Marca temporale", QLineEdit(get("tsa_url")),
-                            "Indirizzo di un servizio RFC 3161: attesta data e ora della firma")
-        self.tsa.setPlaceholderText("Indirizzo del servizio, se ne hai uno")
-        self.tsa_user = self.row("Utente della marca (se richiesto)", QLineEdit(get("tsa_user")))
-        self.tsa_password = self.row("Password della marca", ProtectDialog._pw())
-        self.ltv = QCheckBox("Valida a lungo termine: aggiunge i controlli sul certificato (serve la rete)")
+        self.reason = self.row(tr("Motivo"), QLineEdit())
+        self.location = self.row(tr("Luogo"), QLineEdit())
+        self.tsa = self.row(tr("Marca temporale"), QLineEdit(get("tsa_url")),
+                            tr("Indirizzo di un servizio RFC 3161: attesta data e ora della firma"))
+        self.tsa.setPlaceholderText(tr("Indirizzo del servizio, se ne hai uno"))
+        self.tsa_user = self.row(tr("Utente della marca (se richiesto)"), QLineEdit(get("tsa_user")))
+        self.tsa_password = self.row(tr("Password della marca"), ProtectDialog._pw())
+        self.ltv = QCheckBox(tr("Valida a lungo termine: aggiunge i controlli sul certificato (serve la rete)"))
         self.form.addRow("", self.ltv)
         self.more.setChecked(bool(get("tsa_url")))
         for w in (self.bar, self.state):
@@ -125,7 +128,7 @@ class SignDialog(_Runner):
         if self.stage != "ask":
             return
         n = self.list.count()
-        self.ok.setText(f"Firma {n} file" if n > 1 else "Firma")
+        self.ok.setText(tr("Firma {0} file").format(n) if n > 1 else tr("Firma"))
         self.list.setFixedHeight(min(190, 16 + 30 * max(1, n)))
 
     # --- file
@@ -140,11 +143,11 @@ class SignDialog(_Runner):
         self._count()
 
     def _add(self) -> None:
-        kinds = "PDF (*.pdf);;Tutti i file (*)" if self.format.currentData() == "pdf" else "Tutti i file (*)"
-        self.add(QFileDialog.getOpenFileNames(self, "Aggiungi file", str(Path.home()), kinds)[0])
+        kinds = tr("PDF (*.pdf);;Tutti i file (*)") if self.format.currentData() == "pdf" else tr("Tutti i file (*)")
+        self.add(QFileDialog.getOpenFileNames(self, tr("Aggiungi file"), str(Path.home()), kinds)[0])
 
     def _add_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Aggiungi i PDF di una cartella", str(Path.home()))
+        folder = QFileDialog.getExistingDirectory(self, tr("Aggiungi i PDF di una cartella"), str(Path.home()))
         if folder:
             self.add([str(p) for p in sorted(Path(folder).iterdir()) if p.suffix.lower() == ".pdf" and p.is_file()])
 
@@ -158,17 +161,17 @@ class SignDialog(_Runner):
         pdf = self.format.currentData() == "pdf"
         paths = [self.list.item(k).data(ROLE) for k in range(self.list.count())]
         if not paths:
-            raise PdfError("Aggiungi almeno un file da firmare.")
+            raise PdfError(tr("Aggiungi almeno un file da firmare."))
         if pdf and any(not p.lower().endswith(".pdf") for p in paths):
-            raise PdfError("Solo i PDF possono diventare PDF firmati. Per gli altri file scegli la busta .p7m.")
+            raise PdfError(tr("Solo i PDF possono diventare PDF firmati. Per gli altri file scegli la busta .p7m."))
         if not os.path.isfile(self.file.edit.text()):
-            raise PdfError("Scegli il file del certificato (.p12 o .pfx).")
+            raise PdfError(tr("Scegli il file del certificato (.p12 o .pfx)."))
         tsa = self.tsa.text().strip() if self.more.isChecked() else ""
         if self.more.isChecked():
             if tsa and not tsa.lower().startswith(("http://", "https://")):
-                raise PdfError("L'indirizzo della marca temporale deve iniziare con http:// o https://.")
+                raise PdfError(tr("L'indirizzo della marca temporale deve iniziare con http:// o https://."))
             if pdf and self.ltv.isChecked() and not tsa:
-                raise PdfError("Per la validità a lungo termine serve una marca temporale: scrivi l'indirizzo.")
+                raise PdfError(tr("Per la validità a lungo termine serve una marca temporale: scrivi l'indirizzo."))
 
     def _submit(self) -> None:
         if self.stage == "done":
@@ -193,7 +196,7 @@ class SignDialog(_Runner):
             if len(paths) == 1:
                 out = self.ask_out(paths[0])
             else:
-                self.folder = QFileDialog.getExistingDirectory(self, "Dove mettere i file firmati",
+                self.folder = QFileDialog.getExistingDirectory(self, tr("Dove mettere i file firmati"),
                                                                str(Path(paths[0]).parent))
             if not out and not self.folder:
                 return
@@ -222,7 +225,7 @@ class SignDialog(_Runner):
         self.bar.setRange(0, len(self.todo))
         self.bar.setValue(0)
         self.bar.show()
-        self.tell("Firmo…" if len(self.todo) == 1 else f"Firmo {len(self.todo)} file…")
+        self.tell(tr("Firmo…") if len(self.todo) == 1 else tr("Firmo {0} file…").format(len(self.todo)))
         self.seen: dict[int, dict] = {}
         self.launch(["sign", str(listing)], [json.dumps(secret)], self._line, self._end)
 
@@ -230,10 +233,10 @@ class SignDialog(_Runner):
         """Dove salvare quando il file è uno solo."""
         p7m = self.format.currentData() == "p7m"
         name = f"{Path(source).name}.p7m" if p7m else f"{Path(source).stem}_firmato.pdf"
-        out, _ = QFileDialog.getSaveFileName(self, "Salva copia firmata", str(Path(source).parent / name),
-                                             "Busta firmata (*.p7m)" if p7m else "PDF (*.pdf)")
+        out, _ = QFileDialog.getSaveFileName(self, tr("Salva copia firmata"), str(Path(source).parent / name),
+                                             tr("Busta firmata (*.p7m)") if p7m else "PDF (*.pdf)")
         if out and Path(out).resolve() == Path(source).resolve():
-            raise PdfError("Scegli un nome diverso dall'originale.")
+            raise PdfError(tr("Scegli un nome diverso dall'originale."))
         return out
 
     def _remember(self) -> None:
@@ -248,7 +251,7 @@ class SignDialog(_Runner):
                 w.setEnabled(not on)
         self.tools.setEnabled(not on)
         self.ok.setEnabled(not on)
-        self.cancel.setText("Interrompi" if on else "Annulla" if not self.made else "Chiudi")
+        self.cancel.setText(tr("Interrompi") if on else tr("Annulla") if not self.made else tr("Chiudi"))
 
     def _line(self, text: str) -> None:
         if not text.startswith("{"):
@@ -260,7 +263,7 @@ class SignDialog(_Runner):
         self.bar.setValue(len(self.seen))
         if "out" in said:
             self.made.append(said["out"])
-        self.tell(f"Fatti {len(self.seen)} di {len(self.todo)}.")
+        self.tell(tr("Fatti {0} di {1}.").format(len(self.seen), len(self.todo)))
 
     def _mark(self, n: int, said: dict) -> None:
         item = self.list.item(n)
@@ -268,7 +271,8 @@ class SignDialog(_Runner):
         if "error" in said:
             item.setText(f"✕ {name}: {said['error']}")
         else:
-            note = f"! {name}: {said['note']}" if said["note"] else f"✓ {name}: firmato da {said['who']}"
+            note = f"! {name}: {said['note']}" if said['note'] else tr("✓ {0}: firmato da {1}").format(name,
+                                                                                                       said['who'])
             item.setText(note)
 
     def _end(self, code: int, err: str) -> None:
@@ -278,9 +282,10 @@ class SignDialog(_Runner):
         self.failed = [n for n in self.todo if "out" not in self.seen.get(n, {})]
         for n in self.failed:
             if n not in self.seen:
-                self.list.item(n).setText(f"– {os.path.basename(self.list.item(n).data(ROLE))}: non ancora firmato")
+                name = os.path.basename(self.list.item(n).data(ROLE))
+                self.list.item(n).setText(tr("– {0}: non ancora firmato").format(name))
         if code:
-            self._wrong(err.splitlines()[-1] if code == 3 and err else "La firma si è interrotta.")
+            self._wrong(err.splitlines()[-1] if code == 3 and err else tr("La firma si è interrotta."))
         if self.list.count() == 1 and self.made:
             self.accept()
             return
@@ -291,22 +296,22 @@ class SignDialog(_Runner):
             self.tools.hide()
         if not self.failed:
             self.stage = "done"
-            self.tell(f"Firmati tutti i {total} file.")
-            self.ok.setText("Chiudi")
+            self.tell(tr("Firmati tutti i {0} file.").format(total))
+            self.ok.setText(tr("Chiudi"))
             self.cancel.hide()
             for k in range(self.form.rowCount()):
                 self.form.setRowVisible(k, False)
         else:
             if total > 1:
-                self.tell(f"Firmati {done} file su {total}. Il motivo degli altri è accanto al nome.")
-                self.ok.setText(f"Riprova {len(self.failed)} file")
+                self.tell(tr("Firmati {0} file su {1}. Il motivo degli altri è accanto al nome.").format(done, total))
+                self.ok.setText(tr("Riprova {0} file").format(len(self.failed)))
                 self.tools.setEnabled(False)            # l'elenco ormai corrisponde agli esiti
             else:
                 self.tell("")
                 if not code:
-                    self._wrong(self.seen[0]["error"] if self.seen else "La firma non è riuscita.")
+                    self._wrong(self.seen[0]["error"] if self.seen else tr("La firma non è riuscita."))
                 self.failed = []
         if self.made and not hasattr(self, "opener"):
-            self.opener = button("Apri la cartella dei file firmati", icon="folder-open",
+            self.opener = button(tr("Apri la cartella dei file firmati"), icon="folder-open",
                                  slot=lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self.folder)))
             self.outer.addWidget(self.opener)

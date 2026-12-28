@@ -12,6 +12,7 @@ import threading
 from dataclasses import dataclass
 
 from .engine import PdfError
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 SIGNED = (".p7m", ".p7s", ".xml")
@@ -50,15 +51,16 @@ class Report:
         if self.error:
             return self.error
         if not firme:
-            return "Questo documento non è firmato."
+            return tr("Questo documento non è firmato.")
         if any(f.integrita is False or f.mod_livello == "error" for f in firme):
-            return "Almeno una firma non è valida: il documento può essere stato alterato."
+            return tr("Almeno una firma non è valida: il documento può essere stato alterato.")
         names = ", ".join(dict.fromkeys(f.firmatario for f in firme if f.tipo == "Firma")) or firme[0].firmatario
         if self.level == "ok":
-            return f"Firmato da {names}: firme valide e attendibili."
+            return tr("Firmato da {0}: firme valide e attendibili.").format(names)
         if self.intact:
-            return f"Firmato da {names}. Il documento è integro, ma la firma ha un problema: {self.doc.esito}"
-        return f"Firmato da {names}. {self.doc.esito}"
+            return tr("Firmato da {0}. Il documento è integro, ma la firma ha un "
+                      "problema: {1}").format(names, self.doc.esito)
+        return tr("Firmato da {0}. {1}").format(names, self.doc.esito)
 
 
 def level(signature) -> str:
@@ -122,7 +124,7 @@ def content(path: str) -> tuple[str, bytes]:
         raise
     except Exception as exc:
         log.info("busta non leggibile: %s", exc)
-        raise PdfError(f"Non riesco ad aprire la busta firmata: {exc}") from exc
+        raise PdfError(tr("Non riesco ad aprire la busta firmata: {0}").format(exc)) from exc
     return engine.nome_per_contenuto(path.replace("\\", "/").rsplit("/", 1)[-1], data), data
 
 
@@ -143,10 +145,10 @@ def save_report(report: Report, path: str) -> None:
 def facts(sig) -> list[tuple[str, str]]:
     """Dati essenziali della firma, nell'ordine in cui servono."""
     engine = _engine()
-    out = [("Identificativo", sig.identificativo), ("Organizzazione", sig.organizzazione),
-           ("Data", engine.fmt_dt(sig.data_firma) if sig.data_firma else ""),
-           ("Marca temporale", engine.fmt_dt(sig.marca_temporale) if sig.marca_temporale else ""),
-           ("Emesso da", sig.emittente), ("Motivo", sig.motivo), ("Luogo", sig.luogo)]
+    out = [(tr("Identificativo"), sig.identificativo), (tr("Organizzazione"), sig.organizzazione),
+           (tr("Data"), engine.fmt_dt(sig.data_firma) if sig.data_firma else ""),
+           (tr("Marca temporale"), engine.fmt_dt(sig.marca_temporale) if sig.marca_temporale else ""),
+           (tr("Emesso da"), sig.emittente), (tr("Motivo"), sig.motivo), (tr("Luogo"), sig.luogo)]
     return [(k, v) for k, v in out if v]
 
 

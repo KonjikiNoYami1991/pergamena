@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import pymupdf
@@ -27,25 +28,26 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import APP_NAME, CHANGELOG, __version__, ocr
+from . import APP_NAME, CHANGELOG, __version__, i18n, ocr
 from .engine import CALCS, PdfError, parse_ranges
 from .export import OPEN
-from .paths import log_file
+from .i18n import tr
 from .panels import SignaturesPanel
+from .paths import log_file
 from .theme import theme
 from .tools import LAYOUTS, OFFICE, PAPERS
 from .widgets import ColorButton, IconTile, button, label
 
-PDF_FILTER = "PDF (*.pdf);;Tutti i file (*)"
-OFFICE_FILTER = f"Documenti da ufficio ({' '.join('*' + e for e in OFFICE)})"
-OPEN_FILTER = ("Documenti (*.pdf *.xps *.epub *.mobi *.fb2 *.cbz *.svg *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp "
+PDF_FILTER = tr("PDF (*.pdf);;Tutti i file (*)")
+OFFICE_FILTER = tr("Documenti da ufficio ({0})").format(' '.join('*' + e for e in OFFICE))
+OPEN_FILTER = (tr("Documenti (*.pdf *.xps *.epub *.mobi *.fb2 *.cbz *.svg *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp "
                "*.p7m *.p7s *.xml *.txt *.md);;"
-               "PDF (*.pdf);;Tutti i file (*)")
+               "PDF (*.pdf);;Tutti i file (*)"))
 ANY_FILTER = OPEN_FILTER.replace(" *.md)", f" *.md {' '.join('*' + e for e in OFFICE)})", 1)
-IMAGE_FILTER = "Immagini (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)"
+IMAGE_FILTER = tr("Immagini (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif)")
 
 
-def ask(parent, title: str, text: str, yes: str, *, danger: bool = False, no: str = "Annulla") -> bool:
+def ask(parent, title: str, text: str, yes: str, *, danger: bool = False, no: str = tr("Annulla")) -> bool:
     box = QMessageBox(parent)
     box.setWindowTitle(title)
     box.setText(title)
@@ -62,7 +64,7 @@ def ask(parent, title: str, text: str, yes: str, *, danger: bool = False, no: st
 def tell(parent, title: str, text: str, icon=QMessageBox.Icon.Information) -> None:
     box = QMessageBox(icon, title, title, parent=parent)
     box.setInformativeText(text)
-    box.addButton("Ho capito", QMessageBox.ButtonRole.AcceptRole)
+    box.addButton(tr("Ho capito"), QMessageBox.ButtonRole.AcceptRole)
     box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                 | Qt.TextInteractionFlag.TextSelectableByKeyboard)
     box.exec()
@@ -94,7 +96,7 @@ class FormDialog(QDialog):
     """Base: icona, titolo, spiegazione, campi, errore in linea, pulsanti con verbi chiari."""
     ICON = ("settings", "read")
 
-    def __init__(self, parent, title: str, intro: str = "", ok: str = "Applica", width: int = 460) -> None:
+    def __init__(self, parent, title: str, intro: str = "", ok: str = tr("Applica"), width: int = 460) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
         self.setMinimumWidth(theme.px(width))
@@ -130,7 +132,7 @@ class FormDialog(QDialog):
         self.buttons = QHBoxLayout(foot)
         self.buttons.setContentsMargins(24, 12, 24, 12)
         self.buttons.addStretch(1)
-        self.cancel = button("Annulla", slot=self.reject)
+        self.cancel = button(tr("Annulla"), slot=self.reject)
         self.ok = button(ok, "primary", slot=self._submit)
         self.ok.setDefault(True)
         self.buttons.addWidget(self.cancel)
@@ -173,10 +175,65 @@ class FormDialog(QDialog):
         self.accept()
 
 
-def pages_field(count: int, default: str = "") -> QLineEdit:
-    w = QLineEdit(default or f"1-{count}")
-    w.setPlaceholderText("Esempio: 1-3, 5, 8-")
-    return w
+class PagesField(QWidget):
+    """Quali pagine: dalla prima all'ultima se non tocchi nulla, due caselle per un tratto, un elenco per il resto."""
+
+    def __init__(self, count: int, default: str = "") -> None:
+        super().__init__()
+        self.count = max(1, count)
+        self.first, self.last = QSpinBox(), QSpinBox()
+        for box, value, name in ((self.first, 1, tr("Dalla pagina")), (self.last, self.count, tr("Alla pagina"))):
+            box.setRange(1, self.count)
+            box.setValue(value)
+            box.setAccessibleName(name)
+            box.setToolTip(name)
+        self.first.valueChanged.connect(lambda v: self.last.setValue(max(v, self.last.value())))
+        self.last.valueChanged.connect(lambda v: self.first.setValue(min(v, self.first.value())))
+        self.list = QLineEdit()
+        self.list.setPlaceholderText(tr("Oppure un elenco: 1-3, 5, 8-"))
+        self.list.setAccessibleName(tr("Elenco di pagine, al posto delle due caselle"))
+        self.list.setToolTip(tr("Per pagine sparse scrivi un elenco, per esempio 1-3, 5, 8-. Se resta vuoto valgono "
+                                "le due caselle, che all'inizio prendono tutto il documento."))
+        self.list.textChanged.connect(self._dim)
+        self.unset = False
+        for signal in (self.first.valueChanged, self.last.valueChanged, self.list.textEdited,
+                       self.first.editingFinished, self.last.editingFinished):
+            signal.connect(lambda *_: setattr(self, "unset", False))
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(label(tr("da")))
+        row.addWidget(self.first)
+        row.addWidget(label(tr("a")))
+        row.addWidget(self.last)
+        row.addWidget(self.list, 1)
+        self.setFocusProxy(self.first)
+        m = re.fullmatch(r"\s*(\d+)\s*(?:-\s*(\d+))?\s*", default)
+        if m and 1 <= int(m[1]) <= int(m[2] or m[1]) <= self.count:
+            self.last.setValue(int(m[2] or m[1]))
+            self.first.setValue(int(m[1]))
+        else:
+            self.list.setText(default)
+
+    def _dim(self) -> None:
+        for box in (self.first, self.last):
+            box.setEnabled(not self.list.text().strip())
+
+    def text(self) -> str:
+        if self.unset:
+            return ""
+        return self.list.text().strip() or f"{self.first.value()}-{self.last.value()}"
+
+    def setText(self, text: str) -> None:
+        self.list.setText(text)
+
+    def clear(self) -> None:
+        """Nessuna scelta: serve dove prendere tutto sarebbe un danno, e finché non si tocca nulla il testo è vuoto."""
+        self.list.clear()
+        self.unset = True
+
+
+def pages_field(count: int, default: str = "") -> PagesField:
+    return PagesField(count, default)
 
 
 class TextDialog(FormDialog):
@@ -184,7 +241,7 @@ class TextDialog(FormDialog):
     ICON = ("text-cursor-input", "edit")
 
     def __init__(self, parent, title: str, field: str, value: str = "", *, multi: bool = False,
-                 ok: str = "Salva", intro: str = "", required: bool = True, password: bool = False) -> None:
+                 ok: str = tr("Salva"), intro: str = "", required: bool = True, password: bool = False) -> None:
         super().__init__(parent, title, intro, ok)
         self.required = required
         self.edit = QPlainTextEdit(value) if multi else QLineEdit(value)
@@ -201,7 +258,7 @@ class TextDialog(FormDialog):
 
     def check(self) -> None:
         if self.required and not self.value().strip():
-            raise PdfError("Scrivi qualcosa prima di continuare.")
+            raise PdfError(tr("Scrivi qualcosa prima di continuare."))
 
     @classmethod
     def get(cls, *args, **kw) -> str | None:
@@ -213,22 +270,22 @@ class ProtectDialog(FormDialog):
     ICON = ("lock", "protect")
 
     def __init__(self, parent) -> None:
-        super().__init__(parent, "Proteggi con password", "Il file sarà cifrato con AES a 256 bit al prossimo "
-                         "salvataggio. Se perdi la password, nessuno può recuperare il contenuto.",
-                         "Imposta protezione")
-        self.user = self.row("Password per aprire", self._pw())
-        self.again = self.row("Ripeti la password", self._pw())
-        self.owner = self.row("Password del proprietario", self._pw(),
-                              "Serve per cambiare i permessi. Se la lasci vuota ne viene creata una casuale.")
-        self.form.addRow(button("Crea una password sicura", icon="key-round", slot=self._generate))
-        self.printing = QCheckBox("Consenti la stampa")
-        self.copying = QCheckBox("Consenti di copiare il testo")
-        self.editing = QCheckBox("Consenti modifiche e commenti")
+        super().__init__(parent, tr("Proteggi con password"), tr("Il file sarà cifrato con AES a 256 bit al prossimo "
+                         "salvataggio. Se perdi la password, nessuno può recuperare il contenuto."),
+                         tr("Imposta protezione"))
+        self.user = self.row(tr("Password per aprire"), self._pw())
+        self.again = self.row(tr("Ripeti la password"), self._pw())
+        self.owner = self.row(tr("Password del proprietario"), self._pw(),
+                              tr("Serve per cambiare i permessi. Se la lasci vuota ne viene creata una casuale."))
+        self.form.addRow(button(tr("Crea una password sicura"), icon="key-round", slot=self._generate))
+        self.printing = QCheckBox(tr("Consenti la stampa"))
+        self.copying = QCheckBox(tr("Consenti di copiare il testo"))
+        self.editing = QCheckBox(tr("Consenti modifiche e commenti"))
         for w in (self.printing, self.copying, self.editing):
             w.setChecked(True)
             self.form.addRow(w)
-        self.note("I permessi sono un'indicazione che i programmi corretti rispettano, non una barriera tecnica. "
-                  "Gli screen reader possono sempre leggere il testo.")
+        self.note(tr("I permessi sono un'indicazione che i programmi corretti rispettano, non una barriera tecnica. "
+                  "Gli screen reader possono sempre leggere il testo."))
 
     @staticmethod
     def _pw() -> QLineEdit:
@@ -248,12 +305,12 @@ class ProtectDialog(FormDialog):
 
     def check(self) -> None:
         if self.user.text() != self.again.text():
-            raise PdfError("Le due password per aprire non coincidono.")
+            raise PdfError(tr("Le due password per aprire non coincidono."))
         limited = not all(w.isChecked() for w in (self.printing, self.copying, self.editing))
         if not self.user.text() and not limited and not self.owner.text():
-            raise PdfError("Scegli una password, oppure limita almeno un permesso.")
+            raise PdfError(tr("Scegli una password, oppure limita almeno un permesso."))
         if self.owner.text() and self.owner.text() == self.user.text():
-            raise PdfError("La password del proprietario deve essere diversa da quella per aprire.")
+            raise PdfError(tr("La password del proprietario deve essere diversa da quella per aprire."))
 
     def values(self) -> tuple[str, str, int]:
         import secrets
@@ -277,7 +334,7 @@ class FilePick(QWidget):
         self.edit = QLineEdit()
         self.edit.setAccessibleName(title)
         row.addWidget(self.edit, 1)
-        row.addWidget(button("Sfoglia…", slot=self._browse))
+        row.addWidget(button(tr("Sfoglia…"), slot=self._browse))
         self.setFocusProxy(self.edit)
 
     def _browse(self) -> None:
@@ -290,44 +347,48 @@ class ConvertDialog(FormDialog):
     """Da PDF a documento modificabile: formato, pagine e, per le scansioni, la lettura del testo."""
     ICON = ("file-type", "convert")
     KINDS = (
-        ("docx", "Word (.docx)", "Stessi caratteri, colori, tabelle, colonne e margini, tutto modificabile. Si apre "
-                                 "anche con LibreOffice, Google Documenti e Pages."),
-        ("xlsx", "Excel (.xlsx)", "Solo le tabelle, una per foglio, con bordi, colori, celle unite e numeri veri."),
-        ("pptx", "PowerPoint (.pptx)", "Una diapositiva per pagina: testo, tabelle e immagini al loro posto, "
-                                       "tutto modificabile."),
-        ("odt", "LibreOffice Writer (.odt)", "Come Word, nel formato aperto OpenDocument."),
-        ("ods", "LibreOffice Calc (.ods)", "Come Excel, nel formato aperto OpenDocument."),
-        ("odp", "LibreOffice Impress (.odp)", "Come PowerPoint, nel formato aperto OpenDocument."),
-        ("epub", "Libro elettronico (.epub)", "Per lettori di ebook: il testo si adatta allo schermo e c'è l'indice."),
-        ("html", "Pagina web (.html)", "Un solo file, immagini comprese, che si adatta allo schermo."),
-        ("md", "Markdown (.md)", "Titoli, elenchi e tabelle in testo semplice, senza immagini né colori."),
-        ("rtf", "Rich Text (.rtf)", "Per programmi vecchi o molto semplici."),
-        ("doc", "Word 97-2003 (.doc)", "Solo se chi lo riceve ha un Word molto vecchio."),
-        ("xls", "Excel 97-2003 (.xls)", "Solo se chi lo riceve ha un Excel molto vecchio."),
-        ("ppt", "PowerPoint 97-2003 (.ppt)", "Solo se chi lo riceve ha un PowerPoint molto vecchio."),
+        ("docx", tr("Word (.docx)"), tr("Stessi caratteri, colori, tabelle, colonne e margini, tutto modificabile. Si "
+                                        "apre "
+                                 "anche con LibreOffice, Google Documenti e Pages.")),
+        ("xlsx", tr("Excel (.xlsx)"), tr("Solo le tabelle, una per foglio, con bordi, colori, celle unite e numeri "
+                                         "veri.")),
+        ("pptx", tr("PowerPoint (.pptx)"), tr("Una diapositiva per pagina: testo, tabelle e immagini al loro posto, "
+                                       "tutto modificabile.")),
+        ("odt", tr("LibreOffice Writer (.odt)"), tr("Come Word, nel formato aperto OpenDocument.")),
+        ("ods", tr("LibreOffice Calc (.ods)"), tr("Come Excel, nel formato aperto OpenDocument.")),
+        ("odp", tr("LibreOffice Impress (.odp)"), tr("Come PowerPoint, nel formato aperto OpenDocument.")),
+        ("epub", tr("Libro elettronico (.epub)"), tr("Per lettori di ebook: il testo si adatta allo schermo e c'è "
+                                                     "l'indice.")),
+        ("html", tr("Pagina web (.html)"), tr("Un solo file, immagini comprese, che si adatta allo schermo.")),
+        ("md", tr("Markdown (.md)"), tr("Titoli, elenchi e tabelle in testo semplice, senza immagini né colori.")),
+        ("rtf", tr("Rich Text (.rtf)"), tr("Per programmi vecchi o molto semplici.")),
+        ("doc", tr("Word 97-2003 (.doc)"), tr("Solo se chi lo riceve ha un Word molto vecchio.")),
+        ("xls", tr("Excel 97-2003 (.xls)"), tr("Solo se chi lo riceve ha un Excel molto vecchio.")),
+        ("ppt", tr("PowerPoint 97-2003 (.ppt)"), tr("Solo se chi lo riceve ha un PowerPoint molto vecchio.")),
     )
 
     STYLES = (
-        ("auto", "Scelta automatica", "Pergamena guarda le pagine: testo che scorre per lettere e relazioni, "
-                                      "posizione fissa per manuali, cataloghi e volantini."),
-        ("fixed", "Fedele: ogni riquadro al suo posto", "La pagina resta identica, con il testo in caselle. Si "
+        ("auto", tr("Scelta automatica"), tr("Pergamena guarda le pagine: testo che scorre per lettere e relazioni, "
+                                      "posizione fissa per manuali, cataloghi e volantini.")),
+        ("fixed", tr("Fedele: ogni riquadro al suo posto"), tr("La pagina resta identica, con il testo in caselle. Si "
                                                         "corregge e si riscrive tutto, ma il testo non scorre da una "
-                                                        "casella all'altra né da una pagina alla successiva."),
-        ("flow", "Scorrevole: testo continuo", "Il testo scorre come in un documento scritto a mano: comodo per "
-                                               "riscrivere e aggiungere. Le pagine molto disegnate cambiano aspetto."),
+                                                        "casella all'altra né da una pagina alla successiva.")),
+        ("flow", tr("Scorrevole: testo continuo"), tr("Il testo scorre come in un documento scritto a mano: comodo per "
+                                               "riscrivere e aggiungere. Le pagine molto disegnate cambiano aspetto.")),
     )
     TEXTS = ("docx", "odt", "rtf", "doc")       # i formati in cui l'impaginazione si può scegliere
 
     def __init__(self, parent, count: int, scans: int, kind: str, langs: str, office: bool,
                  style: str = "auto") -> None:
-        super().__init__(parent, "Converti in documento modificabile", "Il PDF resta com'è: si crea un file nuovo.",
-                         "Converti", 520)
+        super().__init__(parent, tr("Converti in documento modificabile"), tr(
+                "Il PDF resta com'è: si crea un file nuovo."),
+                         tr("Converti"), 520)
         self.count, self.office = count, office
         self.kind = QComboBox()
         for code, name, _ in self.KINDS:
             self.kind.addItem(name, code)
         self.kind.setCurrentIndex(max(0, self.kind.findData(kind)))
-        self.row("Formato", self.kind)
+        self.row(tr("Formato"), self.kind)
         self.about = label("", "small", True)
         self.form.addRow("", self.about)
         self.kind.currentIndexChanged.connect(self._explain)
@@ -335,13 +396,13 @@ class ConvertDialog(FormDialog):
         for code, name, _ in self.STYLES:
             self.style.addItem(name, code)
         self.style.setCurrentIndex(max(0, self.style.findData(style)))
-        self.row("Impaginazione", self.style)
+        self.row(tr("Impaginazione"), self.style)
         self.how = label("", "small", True)
         self.form.addRow("", self.how)
         self.style.currentIndexChanged.connect(self._explain)
         self.pages = pages_field(count, "")
-        self.row("Pagine", self.pages)
-        self.read = QCheckBox("Leggi il testo delle scansioni (OCR)")
+        self.row(tr("Pagine"), self.pages)
+        self.read = QCheckBox(tr("Leggi il testo delle scansioni (OCR)"))
         self.langs = QComboBox()
         if scans:
             known = ocr.languages()
@@ -352,28 +413,29 @@ class ConvertDialog(FormDialog):
             for code in dict.fromkeys([langs, both, *known]):
                 if code and all(c in known for c in code.split("+")):
                     self.langs.addItem(" e ".join(ocr.name(c) for c in code.split("+")), code)
-            self.row("Lingua", self.langs)
+            self.row(tr("Lingua"), self.langs)
             self.read.toggled.connect(self.langs.setEnabled)
-            what = "Una pagina è una fotografia" if scans == 1 else f"{scans} pagine sono fotografie"
-            self.note(f"{what}, senza testo: per modificarle va prima letto. Dopo, controlla: "
-                      "la lettura può sbagliare qualche lettera.")
+            what = tr("Una pagina è una fotografia") if scans == 1 else tr("{0} pagine sono fotografie").format(scans)
+            self.note(tr("{0}, senza testo: per modificarle va prima letto. Dopo, controlla: la lettura può sbagliare "
+                         "qualche lettera.").format(what))
         self._explain()
 
     def _explain(self) -> None:
         code, _, text = self.KINDS[self.kind.currentIndex()]
         if code in OPEN and not self.office:
-            text += " Serve LibreOffice, che qui non è installato."
+            text += tr(" Serve LibreOffice, che qui non è installato.")
         self.about.setText(text)
         free = code in self.TEXTS
         self.style.setEnabled(free)
         self.how.setText(self.STYLES[self.style.currentIndex()][2] if free else
-                         "Si sceglie solo per i documenti di testo.")
+                         tr("Si sceglie solo per i documenti di testo."))
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
         code = self.kind.currentData()
         if code in OPEN and not self.office:
-            raise PdfError(f"Per questo formato serve LibreOffice. Scegli .{OPEN[code]}: LibreOffice lo apre comunque.")
+            raise PdfError(tr("Per questo formato serve LibreOffice. Scegli .{0}: LibreOffice lo "
+                              "apre comunque.").format(OPEN[code]))
 
     def ocr_langs(self) -> str:
         return self.langs.currentData() or "" if self.read.isChecked() else ""
@@ -389,29 +451,30 @@ class OcrDialog(FormDialog):
     ICON = ("scan-text", "read")
 
     def __init__(self, parent, count: int, scans: list[int], langs: str) -> None:
-        super().__init__(parent, "Riconosci testo (OCR)", "Rende le scansioni ricercabili, copiabili e leggibili ad "
-                         "alta voce. L'aspetto delle pagine non cambia e tutto resta sul tuo computer.", "Avvia")
+        super().__init__(parent, tr("Riconosci testo (OCR)"), tr("Rende le scansioni ricercabili, copiabili e "
+                                                                 "leggibili ad "
+                         "alta voce. L'aspetto delle pagine non cambia e tutto resta sul tuo computer."), tr("Avvia"))
         self.count = count
         self.pages = pages_field(count, _compact(scans) if scans else "")
-        self.row("Pagine", self.pages)
-        self.note(f"{len(scans)} pagine non hanno testo: le ho già scelte." if scans else
-                  "Tutte le pagine hanno già del testo: ripetere l'OCR lo raddoppierebbe. "
-                  "Indica solo quelle che servono.")
+        self.row(tr("Pagine"), self.pages)
+        self.note(tr("{0} pagine non hanno testo: le ho già scelte.").format(len(scans)) if scans else
+                  tr("Tutte le pagine hanno già del testo: ripetere l'OCR lo raddoppierebbe. "
+                  "Indica solo quelle che servono."))
         if not scans:
             self.pages.clear()
         self.chosen_langs = langs.split("+")
         self.boxes: list[tuple[str, QCheckBox]] = []
         self.holder = QWidget()
-        self.holder.setAccessibleName("Lingue del documento")
+        self.holder.setAccessibleName(tr("Lingue del documento"))
         self.column = QVBoxLayout(self.holder)
         self.column.setContentsMargins(0, 0, 0, 0)
-        self.form.addRow(label("Lingue"), self.holder)
+        self.form.addRow(label(tr("Lingue")), self.holder)
         self._fill()
         if ocr.tesserocr is not None:
-            self.form.addRow("", button("Altre lingue…", icon="download", slot=self._more,
-                                        tip="Scarica altre lingue dal progetto Tesseract"))
+            self.form.addRow("", button(tr("Altre lingue…"), icon="download", slot=self._more,
+                                        tip=tr("Scarica altre lingue dal progetto Tesseract")))
         elif "ita" not in ocr.languages():
-            self.note("Manca l'italiano. " + ocr.install_hint())
+            self.note(tr("Manca l'italiano. ") + ocr.install_hint())
 
     def _fill(self) -> None:
         for _, box in self.boxes:
@@ -435,9 +498,11 @@ class OcrDialog(FormDialog):
         return "+".join(c for c, b in self.boxes if b.isChecked())
 
     def check(self) -> None:
+        if not self.pages.text():
+            raise PdfError(tr("Indica le pagine da leggere: qui tutte hanno già del testo."))
         parse_ranges(self.pages.text(), self.count)
         if not self.langs():
-            raise PdfError("Scegli almeno una lingua.")
+            raise PdfError(tr("Scegli almeno una lingua."))
 
     def chosen(self) -> list[int]:
         return parse_ranges(self.pages.text(), self.count)
@@ -462,23 +527,24 @@ class LanguagesDialog(FormDialog):
     ICON = ("globe", "read")
 
     def __init__(self, parent) -> None:
-        super().__init__(parent, "Lingue per il riconoscimento", "Italiano e inglese sono già dentro Pergamena. Le "
-                         "altre arrivano dal progetto Tesseract su GitHub e vengono controllate prima dell'uso.",
-                         "Chiudi", 520)
+        super().__init__(parent, tr("Lingue per il riconoscimento"), tr(
+                "Italiano e inglese sono già dentro Pergamena. Le "
+                         "altre arrivano dal progetto Tesseract su GitHub e vengono controllate prima dell'uso."),
+                         tr("Chiudi"), 520)
         self.cancel.hide()
         self.job: _Download | None = None
         self.filter = QLineEdit()
         self.filter.setClearButtonEnabled(True)
-        self.row("Trova una lingua", self.filter)
+        self.row(tr("Trova una lingua"), self.filter)
         self.list = QListWidget()
-        self.list.setAccessibleName("Lingue disponibili")
+        self.list.setAccessibleName(tr("Lingue disponibili"))
         self.list.setMinimumHeight(theme.px(260))
         self.form.addRow(self.list)
         self.bar = QProgressBar()
-        self.bar.setAccessibleName("Scaricamento")
+        self.bar.setAccessibleName(tr("Scaricamento"))
         self.bar.hide()
         self.form.addRow(self.bar)
-        self.act = button("Scarica", icon="download", slot=self._act)
+        self.act = button(tr("Scarica"), icon="download", slot=self._act)
         self.form.addRow(self.act)
         self.filter.textChanged.connect(lambda _t: self._fill())
         self.list.currentRowChanged.connect(lambda _r: self._sync())
@@ -491,7 +557,7 @@ class LanguagesDialog(FormDialog):
         self.list.clear()
         for code, (title, size, _) in ocr.CATALOG.items():
             if words in title.lower():
-                state = "installata" if code in here else f"{size / 1e6:.1f} MB".replace(".", ",")
+                state = tr("installata") if code in here else i18n.decimal(f"{size / 1e6:.1f} MB")
                 item = QListWidgetItem(f"{title}, {state}")
                 item.setData(Qt.ItemDataRole.UserRole, code)
                 self.list.addItem(item)
@@ -507,7 +573,7 @@ class LanguagesDialog(FormDialog):
 
     def _sync(self) -> None:
         have = self._code() in ocr.languages()
-        self.act.setText("Interrompi" if self.job else "Rimuovi" if have else "Scarica")
+        self.act.setText(tr("Interrompi") if self.job else tr("Rimuovi") if have else tr("Scarica"))
         theme.set_icon(self.act, "x" if self.job else "trash-2" if have else "download")
         self.act.setEnabled(bool(self._code()))
 
@@ -557,52 +623,56 @@ class StampDialog(FormDialog):
     ICON = ("hash", "pages")
 
     def __init__(self, parent, count: int, watermark: bool) -> None:
-        super().__init__(parent, "Filigrana" if watermark else "Numeri, intestazione e piè di pagina",
-                         "" if watermark else "Scrivi un testo qualsiasi: {n} diventa il numero della pagina, {tot} il "
-                         "totale.", "Aggiungi")
+        super().__init__(parent, tr("Filigrana") if watermark else tr("Numeri, intestazione e piè di pagina"),
+                         '' if watermark else tr("Scrivi un testo qualsiasi: {n} diventa il numero della pagina, {tot} "
+                                                 "il "
+                         "totale."), tr("Aggiungi"))
         self.count = count
-        self.text = self.row("Testo", QLineEdit("BOZZA" if watermark else "{n} di {tot}"))
+        self.text = self.row(tr("Testo"), QLineEdit("BOZZA" if watermark else "{n} di {tot}"))
         self.size = QSpinBox()
         self.size.setRange(6, 200)
         self.size.setValue(72 if watermark else 10)
-        self.row("Grandezza", self.size)
-        self.color = ColorButton("#d92d20" if watermark else "#000000", "Colore del testo")
-        self.row("Colore", self.color)
+        self.row(tr("Grandezza"), self.size)
+        self.color = ColorButton("#d92d20" if watermark else "#000000", tr("Colore del testo"))
+        self.row(tr("Colore"), self.color)
         self.place, self.first = QComboBox(), QSpinBox()
-        for name, key in (("In basso al centro", "bc"), ("In basso a sinistra", "bl"), ("In basso a destra", "br"),
-                          ("In alto al centro", "tc"), ("In alto a sinistra", "tl"), ("In alto a destra", "tr")):
+        for name, key in ((tr("In basso al centro"), "bc"), (tr("In basso a sinistra"), "bl"),
+                          (tr("In basso a destra"), "br"),
+                          (tr("In alto al centro"), "tc"), (tr("In alto a sinistra"), "tl"), (tr("In alto a destra"),
+                                                                                              "tr")):
             self.place.addItem(name, key)
         self.first.setRange(0, 99999)
-        self.first.setSpecialValueText("dal numero vero della pagina")
+        self.first.setSpecialValueText(tr("dal numero vero della pagina"))
         if not watermark:
-            self.row("Posizione", self.place)
-            self.row("Conta", self.first, "Per esempio 1, se la copertina non va numerata")
-        self.pages = self.row("Pagine", pages_field(count))
+            self.row(tr("Posizione"), self.place)
+            self.row(tr("Conta"), self.first, tr("Per esempio 1, se la copertina non va numerata"))
+        self.pages = self.row(tr("Pagine"), pages_field(count))
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
         if not self.text.text().strip():
-            raise PdfError("Scrivi il testo da aggiungere.")
+            raise PdfError(tr("Scrivi il testo da aggiungere."))
 
 
 class LayoutDialog(FormDialog):
     ICON = ("grid-2x2", "pages")
-    HELP = {"booklet": "Stampa fronte-retro girando sul lato corto, poi piega e pinza al centro.",
-            "poster2": "Le pagine vicine ripetono 10 mm: servono per incollare i fogli.",
-            "halves": "Per le scansioni di libri aperti. Ogni pagina larga ne diventa due."}
+    HELP = {"booklet": tr("Stampa fronte-retro girando sul lato corto, poi piega e pinza al centro."),
+            "poster2": tr("Le pagine vicine ripetono 10 mm: servono per incollare i fogli."),
+            "halves": tr("Per le scansioni di libri aperti. Ogni pagina larga ne diventa due.")}
 
     def __init__(self, parent, kind: str = "") -> None:
-        super().__init__(parent, "Impagina", "Crea un documento nuovo. L'originale non cambia. Commenti e moduli "
-                         "vengono fissati nella pagina, i collegamenti si perdono.", "Crea")
+        super().__init__(parent, tr("Impagina"), tr("Crea un documento nuovo. L'originale non cambia. Commenti e "
+                                                    "moduli "
+                         "vengono fissati nella pagina, i collegamenti si perdono."), tr("Crea"))
         self.kind, self.paper = QComboBox(), QComboBox()
         for key, name in LAYOUTS:
             self.kind.addItem(name, key)
         for p in PAPERS:
             self.paper.addItem(p.upper() if len(p) == 2 else p.capitalize(), p)
         self.paper.setCurrentIndex(1)
-        self.border = QCheckBox("Bordo sottile attorno alle pagine")
-        self.row("Disposizione", self.kind)
-        self.row("Carta", self.paper)
+        self.border = QCheckBox(tr("Bordo sottile attorno alle pagine"))
+        self.row(tr("Disposizione"), self.kind)
+        self.row(tr("Carta"), self.paper)
         self.form.addRow(self.border)
         self.hint = label("", "small", True)
         self.form.addRow(self.hint)
@@ -625,45 +695,47 @@ class OverlayDialog(FormDialog):
     ICON = ("layers", "pages")
 
     def __init__(self, parent, count: int) -> None:
-        super().__init__(parent, "Sovrapponi un PDF", "Per esempio una carta intestata o un modulo già stampato.",
-                         "Sovrapponi")
+        super().__init__(parent, tr("Sovrapponi un PDF"), tr("Per esempio una carta intestata o un modulo già "
+                                                             "stampato."),
+                         tr("Sovrapponi"))
         self.count = count
-        self.file = self.row("PDF da aggiungere", FilePick("PDF da aggiungere", PDF_FILTER))
+        self.file = self.row(tr("PDF da aggiungere"), FilePick(tr("PDF da aggiungere"), PDF_FILTER))
         self.where = QComboBox()
-        self.where.addItem("Sotto il contenuto, come una carta intestata", True)
-        self.where.addItem("Sopra il contenuto, come un timbro", False)
-        self.row("Posizione", self.where)
-        self.repeat = QCheckBox("Ripeti l'ultima pagina fino alla fine")
+        self.where.addItem(tr("Sotto il contenuto, come una carta intestata"), True)
+        self.where.addItem(tr("Sopra il contenuto, come un timbro"), False)
+        self.row(tr("Posizione"), self.where)
+        self.repeat = QCheckBox(tr("Ripeti l'ultima pagina fino alla fine"))
         self.repeat.setChecked(True)
         self.form.addRow(self.repeat)
-        self.pages = self.row("Pagine", pages_field(count))
+        self.pages = self.row(tr("Pagine"), pages_field(count))
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
         if not os.path.isfile(self.file.edit.text()):
-            raise PdfError("Scegli il PDF da aggiungere.")
+            raise PdfError(tr("Scegli il PDF da aggiungere."))
 
 
 class CropDialog(FormDialog):
     ICON = ("minimize-2", "pages")
 
     def __init__(self, parent, count: int, page: int) -> None:
-        super().__init__(parent, "Ritaglia margini", "Millimetri da nascondere su ogni lato. Il contenuto tagliato "
-                         "resta nel file: per eliminarlo davvero usa Oscura.", "Ritaglia")
+        super().__init__(parent, tr("Ritaglia margini"), tr("Millimetri da nascondere su ogni lato. Il contenuto "
+                                                            "tagliato "
+                         "resta nel file: per eliminarlo davvero usa Oscura."), tr("Ritaglia"))
         self.count = count
         self.sides = []
-        for name in ("Sinistra", "Alto", "Destra", "Basso"):
+        for name in (tr("Sinistra"), tr("Alto"), tr("Destra"), tr("Basso")):
             w = QSpinBox()
             w.setRange(0, 500)
             w.setSuffix(" mm")
             self.sides.append(w)
             self.row(name, w)
-        self.pages = self.row("Pagine", pages_field(count, str(page + 1)))
+        self.pages = self.row(tr("Pagine"), pages_field(count, str(page + 1)))
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
         if not any(w.value() for w in self.sides):
-            raise PdfError("Indica almeno un margine da ritagliare.")
+            raise PdfError(tr("Indica almeno un margine da ritagliare."))
 
     def margins(self) -> tuple:
         return tuple(w.value() * 72 / 25.4 for w in self.sides)
@@ -673,13 +745,14 @@ class WebDialog(FormDialog):
     ICON = ("globe", "convert")
 
     def __init__(self, parent, start: str = "") -> None:
-        super().__init__(parent, "Da pagina web a PDF", "La pagina viene aperta senza finestra dal browser che hai già "
+        super().__init__(parent, tr("Da pagina web a PDF"), tr("La pagina viene aperta senza finestra dal browser che "
+                                                               "hai già "
                          "(Chrome, Edge, Chromium, Brave o Vivaldi) e stampata in PDF, con testo vero e collegamenti. "
-                         "Le pagine che chiedono di accedere si vedono come a chi non è entrato.", "Crea il PDF",
+                         "Le pagine che chiedono di accedere si vedono come a chi non è entrato."), tr("Crea il PDF"),
                          width=560)
-        self.url = self.row("Indirizzo", QLineEdit(start))
+        self.url = self.row(tr("Indirizzo"), QLineEdit(start))
         self.url.setPlaceholderText("https://www.esempio.it/pagina")
-        self.header = QCheckBox("Aggiungi in cima data e titolo, in fondo indirizzo e numero di pagina")
+        self.header = QCheckBox(tr("Aggiungi in cima data e titolo, in fondo indirizzo e numero di pagina"))
         self.form.addRow("", self.header)
 
     def check(self) -> None:
@@ -694,25 +767,26 @@ class CalcDialog(FormDialog):
     ICON = ("list-checks", "edit")
 
     def __init__(self, parent, pdf, fields: list[tuple[str, int, int, str]]) -> None:
-        super().__init__(parent, "Calcolo del campo", "Il campo scelto si riempie da solo con i numeri degli altri, "
+        super().__init__(parent, tr("Calcolo del campo"), tr("Il campo scelto si riempie da solo con i numeri degli "
+                                                             "altri, "
                          "e si aggiorna a ogni modifica. Funziona anche in Acrobat e negli altri lettori che fanno "
-                         "i calcoli.", "Applica", width=520)
+                         "i calcoli."), tr("Applica"), width=520)
         self.pdf, self.fields = pdf, fields
         self.target = QComboBox()
         for text, _, _, _ in fields:
             self.target.addItem(text)
-        self.row("Campo del risultato", self.target)
+        self.row(tr("Campo del risultato"), self.target)
         self.op = QComboBox()
-        self.op.addItem("Nessun calcolo", None)
+        self.op.addItem(tr("Nessun calcolo"), None)
         for key, text in CALCS.items():
             self.op.addItem(text, key)
-        self.row("Operazione", self.op)
+        self.row(tr("Operazione"), self.op)
         self.sources = QListWidget()
         self.sources.setMinimumHeight(theme.px(150))
-        self.row("Campi da cui prendere i numeri", self.sources, "Spazio per spuntare o togliere")
+        self.row(tr("Campi da cui prendere i numeri"), self.sources, tr("Spazio per spuntare o togliere"))
         self.digits = QSpinBox()
         self.digits.setRange(0, 6)
-        self.row("Cifre dopo la virgola", self.digits)
+        self.row(tr("Cifre dopo la virgola"), self.digits)
         self.warn = label("", "small", True)
         self.form.addRow(self.warn)
         self.target.currentIndexChanged.connect(self._load)
@@ -736,8 +810,8 @@ class CalcDialog(FormDialog):
             item.setCheckState(Qt.CheckState.Checked if name in names else Qt.CheckState.Unchecked)
         self.sources.setEnabled(op is not None)
         custom = now is None and self.pdf.has_script(xref)
-        self.warn.setText("Questo campo ha già un calcolo scritto a mano da chi ha fatto il modulo: "
-                          "se applichi, lo sostituisci." if custom else "")
+        self.warn.setText(tr("Questo campo ha già un calcolo scritto a mano da chi ha fatto il modulo: "
+                          "se applichi, lo sostituisci.") if custom else "")
         self.warn.setVisible(custom)
 
     def values(self) -> tuple[int, int, str | None, list[str], int]:
@@ -748,26 +822,27 @@ class CalcDialog(FormDialog):
 
     def check(self) -> None:
         if self.op.currentData() and not self.values()[3]:
-            raise PdfError("Spunta almeno un campo da cui prendere i numeri.")
+            raise PdfError(tr("Spunta almeno un campo da cui prendere i numeri."))
 
 
 class ImagesDialog(FormDialog):
     ICON = ("file-image", "convert")
 
     def __init__(self, parent, count: int) -> None:
-        super().__init__(parent, "Esporta come immagini", "Un file per ogni pagina, nella cartella che scegli dopo.",
-                         "Scegli cartella")
+        super().__init__(parent, tr("Esporta come immagini"), tr("Un file per ogni pagina, nella cartella che scegli "
+                                                                 "dopo."),
+                         tr("Scegli cartella"))
         self.count = count
-        self.pages = self.row("Pagine", pages_field(count))
+        self.pages = self.row(tr("Pagine"), pages_field(count))
         self.fmt = QComboBox()
-        self.fmt.addItem("PNG, nitido per testo e grafica", "png")
-        self.fmt.addItem("JPEG, più leggero per le foto", "jpg")
-        self.row("Formato", self.fmt)
+        self.fmt.addItem(tr("PNG, nitido per testo e grafica"), "png")
+        self.fmt.addItem(tr("JPEG, più leggero per le foto"), "jpg")
+        self.row(tr("Formato"), self.fmt)
         self.dpi = QSpinBox()
         self.dpi.setRange(36, 600)
         self.dpi.setValue(150)
         self.dpi.setSuffix(" dpi")
-        self.row("Risoluzione", self.dpi)
+        self.row(tr("Risoluzione"), self.dpi)
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
@@ -775,30 +850,31 @@ class ImagesDialog(FormDialog):
 
 class SplitDialog(FormDialog):
     ICON = ("scissors", "pages")
-    WAYS = (("Un file ogni tot pagine", "every"), ("Agli intervalli che scrivo", "ranges"),
-            ("A ogni segnalibro principale", "bookmarks"), ("Alle pagine vuote", "blank"),
-            ("Quando supera un peso", "size"))
+    WAYS = ((tr("Un file ogni tot pagine"), "every"), (tr("Agli intervalli che scrivo"), "ranges"),
+            (tr("A ogni segnalibro principale"), "bookmarks"), (tr("Alle pagine vuote"), "blank"),
+            (tr("Quando supera un peso"), "size"))
 
     def __init__(self, parent, count: int, bookmarks: int) -> None:
-        super().__init__(parent, "Dividi documento", f"Il documento ha {count} pagine. L'originale non cambia.",
-                         "Scegli cartella")
+        super().__init__(parent, tr("Dividi documento"), tr("Il documento ha {0} pagine. L'originale "
+                                                            "non cambia.").format(count),
+                         tr("Scegli cartella"))
         self.count = count
         self.way = QComboBox()
         for text, key in self.WAYS:
             if key != "bookmarks" or bookmarks > 1:
                 self.way.addItem(text, key)
-        self.row("Dove dividere", self.way)
+        self.row(tr("Dove dividere"), self.way)
         self.every = QSpinBox()
         self.every.setRange(1, max(1, count - 1))
-        self.every.setSuffix(" pagine per file")
-        self.row("Un file ogni", self.every)
-        self.ranges = self.row("Intervalli", QLineEdit(), "Un file per ogni intervallo")
-        self.ranges.setPlaceholderText("Esempio: 1-3; 4-10; 11, 15-")
+        self.every.setSuffix(tr(" pagine per file"))
+        self.row(tr("Un file ogni"), self.every)
+        self.ranges = self.row(tr("Intervalli"), QLineEdit(), tr("Un file per ogni intervallo"))
+        self.ranges.setPlaceholderText(tr("Esempio: 1-3; 4-10; 11, 15-"))
         self.size = QSpinBox()
         self.size.setRange(1, 2000)
         self.size.setValue(10)
-        self.size.setSuffix(" MB al massimo")
-        self.row("Peso di ogni file", self.size)
+        self.size.setSuffix(tr(" MB al massimo"))
+        self.row(tr("Peso di ogni file"), self.size)
         self.way.currentIndexChanged.connect(self._sync)
         self._sync()
 
@@ -813,7 +889,7 @@ class SplitDialog(FormDialog):
     def parts(self) -> list[list[int]]:
         out = [parse_ranges(p, self.count) for p in self.ranges.text().split(";") if p.strip()]
         if not out:
-            raise PdfError("Scrivi almeno un intervallo, per esempio 1-3; 4-10.")
+            raise PdfError(tr("Scrivi almeno un intervallo, per esempio 1-3; 4-10."))
         return out
 
 
@@ -821,17 +897,18 @@ class LinkDialog(FormDialog):
     ICON = ("link-2", "edit")
 
     def __init__(self, parent, count: int, old: dict | None = None) -> None:
-        super().__init__(parent, "Modifica collegamento" if old else "Nuovo collegamento",
-                         "Chi tocca l'area viene portato dove decidi tu.", "Salva" if old else "Crea collegamento")
+        super().__init__(parent, tr("Modifica collegamento") if old else tr("Nuovo collegamento"),
+                         tr("Chi tocca l'area viene portato dove "
+                            "decidi tu."), tr("Salva") if old else tr("Crea collegamento"))
         self.kind = QComboBox()
-        self.kind.addItem("A una pagina di questo documento", "page")
-        self.kind.addItem("A un indirizzo web o di posta", "uri")
-        self.row("Porta", self.kind)
+        self.kind.addItem(tr("A una pagina di questo documento"), "page")
+        self.kind.addItem(tr("A un indirizzo web o di posta"), "uri")
+        self.row(tr("Porta"), self.kind)
         self.page = QSpinBox()
         self.page.setRange(1, count)
-        self.row("Pagina", self.page)
-        self.uri = self.row("Indirizzo", QLineEdit())
-        self.uri.setPlaceholderText("www.esempio.it oppure nome@esempio.it")
+        self.row(tr("Pagina"), self.page)
+        self.uri = self.row(tr("Indirizzo"), QLineEdit())
+        self.uri.setPlaceholderText(tr("www.esempio.it oppure nome@esempio.it"))
         self.kind.currentIndexChanged.connect(self._sync)
         self.dropped = False
         if old:
@@ -839,7 +916,7 @@ class LinkDialog(FormDialog):
             self.kind.setCurrentIndex(1 if uri else 0)
             self.uri.setText(uri)
             self.page.setValue(max(0, old.get("page", 0)) + 1)
-            self.form.addRow(button("Elimina questo collegamento", icon="trash-2", slot=self._drop))
+            self.form.addRow(button(tr("Elimina questo collegamento"), icon="trash-2", slot=self._drop))
         self._sync()
 
     def _sync(self) -> None:
@@ -852,7 +929,7 @@ class LinkDialog(FormDialog):
 
     def check(self) -> None:
         if self.kind.currentData() == "uri" and not self.uri.text().strip():
-            raise PdfError("Scrivi l'indirizzo.")
+            raise PdfError(tr("Scrivi l'indirizzo."))
 
     def target(self) -> dict:
         if self.kind.currentData() == "uri":
@@ -867,27 +944,27 @@ class ScaleDialog(FormDialog):
 
     def __init__(self, parent, ratio: str, unit: str, known: float = 0) -> None:
         """`known`: lunghezza sulla carta, in punti, della misura scelta: serve per tarare."""
-        super().__init__(parent, "Scala delle misure", "Per piante e disegni tecnici: 1:100 vuol dire che un "
-                         "centimetro sulla carta è un metro nella realtà.", "Usa questa scala")
+        super().__init__(parent, tr("Scala delle misure"), tr("Per piante e disegni tecnici: 1:100 vuol dire che un "
+                         "centimetro sulla carta è un metro nella realtà."), tr("Usa questa scala"))
         self.known = known
         self.ratio = QComboBox()
         self.ratio.setEditable(True)
         self.ratio.addItems([f"1:{r}" for r in self.RATIOS])
         self.ratio.setCurrentText(f"1:{ratio}")
-        self.row("Scala", self.ratio)
+        self.row(tr("Scala"), self.ratio)
         self.unit = QComboBox()
         for name, value in (("millimetri", "mm"), ("centimetri", "cm"), ("metri", "m"), ("chilometri", "km"),
                             ("pollici", "in"), ("piedi", "ft")):
             self.unit.addItem(name, value)
         self.unit.setCurrentIndex(max(0, self.unit.findData(unit)))
-        self.row("Unità", self.unit)
+        self.row(tr("Unità"), self.unit)
         self.real = QLineEdit()
-        self.real.setPlaceholderText("Esempio: 3,5")
+        self.real.setPlaceholderText(tr("Esempio: 3,5"))
         if known:
-            self.row("La misura scelta vale davvero", self.real, "Lascia vuoto per usare la scala qui sopra")
+            self.row(tr("La misura scelta vale davvero"), self.real, tr("Lascia vuoto per usare la scala qui sopra"))
         else:
-            self.note("Non conosci la scala? Misura una distanza nota, scegli quella misura e torna qui: "
-                      "calcolo la scala da lì.")
+            self.note(tr("Non conosci la scala? Misura una distanza nota, scegli quella misura e torna qui: "
+                      "calcolo la scala da lì."))
 
     @staticmethod
     def _number(text: str) -> float:
@@ -896,7 +973,7 @@ class ScaleDialog(FormDialog):
         except ValueError:
             value = 0
         if not 0 < value < 1e9:
-            raise PdfError("Scrivi un numero maggiore di zero.")
+            raise PdfError(tr("Scrivi un numero maggiore di zero."))
         return value
 
     def check(self) -> None:
@@ -916,18 +993,18 @@ class MergeDialog(FormDialog):
     ICON = ("merge", "pages")
 
     def __init__(self, parent, files: list[str]) -> None:
-        super().__init__(parent, "Unisci file", "PDF e immagini, nell'ordine della lista. Ogni file diventa un "
-                         "segnalibro.", "Unisci", 560)
+        super().__init__(parent, tr("Unisci file"), tr("PDF e immagini, nell'ordine della lista. Ogni file diventa un "
+                         "segnalibro."), tr("Unisci"), 560)
         self.list = QListWidget()
         self.list.setDragDropMode(QListWidget.DragDropMode.InternalMove)
         self.list.setMinimumHeight(theme.px(220))
-        self.list.setAccessibleName("File da unire")
+        self.list.setAccessibleName(tr("File da unire"))
         self.form.addRow(self.list)
         row = QHBoxLayout()
-        row.addWidget(button("Aggiungi file…", icon="plus", slot=self._add))
+        row.addWidget(button(tr("Aggiungi file…"), icon="plus", slot=self._add))
         row.addWidget(button("Su", icon="chevron-up", slot=lambda: self._move(-1)))
-        row.addWidget(button("Giù", icon="chevron-down", slot=lambda: self._move(1)))
-        row.addWidget(button("Togli", icon="x", slot=lambda: self.list.takeItem(self.list.currentRow())))
+        row.addWidget(button(tr("Giù"), icon="chevron-down", slot=lambda: self._move(1)))
+        row.addWidget(button(tr("Togli"), icon="x", slot=lambda: self.list.takeItem(self.list.currentRow())))
         self.form.addRow(row)
         self._append(files)
 
@@ -939,7 +1016,7 @@ class MergeDialog(FormDialog):
             self.list.addItem(item)
 
     def _add(self) -> None:
-        files, _ = QFileDialog.getOpenFileNames(self, "Aggiungi file", str(Path.home()), OPEN_FILTER)
+        files, _ = QFileDialog.getOpenFileNames(self, tr("Aggiungi file"), str(Path.home()), OPEN_FILTER)
         self._append(files)
 
     def _move(self, by: int) -> None:
@@ -954,27 +1031,31 @@ class MergeDialog(FormDialog):
 
     def check(self) -> None:
         if len(self.files()) < 2:
-            raise PdfError("Servono almeno due file.")
+            raise PdfError(tr("Servono almeno due file."))
 
 
 class PropertiesDialog(FormDialog):
     ICON = ("info", "read")
 
-    FIELDS = (("title", "Titolo"), ("author", "Autore"), ("subject", "Argomento"), ("keywords", "Parole chiave"))
+    FIELDS = (("title", tr("Titolo")), ("author", tr("Autore")), ("subject", tr("Argomento")), ('keywords',
+                                                                                                tr("Parole chiave")))
 
     def __init__(self, parent, pdf) -> None:
-        super().__init__(parent, "Proprietà", ok="Salva proprietà", width=520)
+        super().__init__(parent, tr("Proprietà"), ok=tr("Salva proprietà"), width=520)
         meta = pdf.metadata()
         self.edits = {k: self.row(t, QLineEdit(meta.get(k) or "")) for k, t in self.FIELDS}
-        self.lang = self.row("Lingua", QLineEdit(pdf.language()),
-                             "Codice della lingua, per esempio it-IT: serve alla sintesi vocale")
+        self.lang = self.row(tr("Lingua"), QLineEdit(pdf.language()),
+                             tr("Codice della lingua, per esempio it-IT: serve alla sintesi vocale"))
         self.lang.setPlaceholderText("it-IT")
         w, h = pdf.size(0)
-        size = f"{os.path.getsize(pdf.path) / 1024:,.0f} KB".replace(",", ".") if pdf.path else "non ancora salvato"
-        for k, v in (("Pagine", f"{pdf.count}, la prima è {w / 72 * 25.4:.0f} × {h / 72 * 25.4:.0f} mm"),
-                     ("Versione", meta.get("format") or "PDF"), ("Creato con", meta.get("creator") or "Non indicato"),
-                     ("Protezione", meta.get("encryption") or "Nessuna"), ("File", pdf.path or "Non ancora salvato"),
-                     ("Peso", size)):
+        size = f"{os.path.getsize(pdf.path) / 1024:,.0f} KB".replace(",", ".") if pdf.path else tr("non ancora salvato")
+        for k, v in ((tr("Pagine"), tr("{0}, la prima è {1:.0f} × {2:.0f} mm").format(pdf.count, w / 72 * 25.4,
+                                                                                      h / 72 * 25.4)),
+                     (tr("Versione"), meta.get("format") or "PDF"),
+                     (tr("Creato con"), meta.get("creator") or tr("Non indicato")),
+                     (tr("Protezione"), meta.get("encryption") or tr("Nessuna")),
+                     (tr("File"), pdf.path or tr("Non ancora salvato")),
+                     (tr("Peso"), size)):
             self.form.addRow(label(k, "muted"), label(v, "", True))
 
 
@@ -982,64 +1063,74 @@ class AccessibilityDialog(FormDialog):
     ICON = ("accessibility", "protect")
 
     def __init__(self, parent, report: list) -> None:
-        super().__init__(parent, "Controllo accessibilità", "Verifiche essenziali per chi usa uno screen reader. "
-                         "Non è una certificazione PDF/UA.", "Chiudi", 520)
+        super().__init__(parent, tr("Controllo accessibilità"), tr("Verifiche essenziali per chi usa uno screen "
+                                                                   "reader. "
+                         "Non è una certificazione PDF/UA."), tr("Chiudi"), 520)
         self.cancel.hide()
-        heads = {"ok": "Va bene", "warn": "Da migliorare", "bad": "Problema"}
+        heads = {"ok": tr("Va bene"), "warn": tr("Da migliorare"), "bad": tr("Problema")}
         for level, title, text in report:
             self.form.addRow(label(heads[level], level), label(f"{title}. {text}", "", True))
 
 
 class SettingsDialog(FormDialog):
     def __init__(self, parent, settings) -> None:
-        super().__init__(parent, "Impostazioni", ok="Chiudi", width=540)
+        super().__init__(parent, tr("Impostazioni"), ok=tr("Chiudi"), width=540)
         self.cancel.hide()
         self.settings = settings
-        self._combo("Tema", "theme", (("Segui il sistema", "system"), ("Chiaro", "light"), ("Intermedio", "medium"),
-                                      ("Scuro", "dark"), ("Alto contrasto", "contrast")))
-        self._combo("Grandezza dell'interfaccia", "ui_scale",
-                    tuple((f"{v}%", v) for v in (90, 100, 115, 130, 150, 175, 200)))
-        self._combo("Colori delle pagine", "page_colors", PAGE_COLOR_NAMES)
-        self._combo("Lingua della voce", "speech_lang", (("Automatica", "auto"), ("Italiano", "it"), ("Inglese", "en"),
-                                                         ("Francese", "fr"), ("Tedesco", "de"), ("Spagnolo", "es")))
+        languages = ((tr("Segui il sistema"), ""), *((name, code) for code, name in i18n.LANGUAGES.items()))
+        self._combo(tr("Lingua"), "language", languages,
+                    tr("Vale dalla prossima volta che apri Pergamena. «Segui il sistema» usa la lingua del computer "
+                       "e, se non è fra queste, l'inglese."))
+        self._combo(tr("Tema"), "theme", ((tr("Segui il sistema"), "system"), (tr("Chiaro"), "light"),
+                                          (tr("Intermedio"), "medium"),
+                                      (tr("Scuro"), "dark"), (tr("Alto contrasto"), "contrast")))
+        self._combo(tr("Grandezza dell'interfaccia"), "ui_scale",
+                    ((tr("Segui il sistema"), 0), *((f"{v}%", v) for v in (90, 100, 115, 130, 150, 175, 200))),
+                    note=tr("«Segui il sistema» usa la grandezza dei testi scelta nel computer, letta all'avvio."))
+        self._combo(tr("Colori delle pagine"), "page_colors", PAGE_COLOR_NAMES)
+        self._combo(tr("Lingua della voce"), "speech_lang", ((tr("Automatica"), "auto"), (tr("Italiano"), "it"),
+                                                             (tr("Inglese"), "en"),
+                                                         (tr("Francese"), "fr"), (tr("Tedesco"), "de"),
+                                                         (tr("Spagnolo"), "es")))
         author = QLineEdit(settings.get("author"))
-        author.setPlaceholderText("Vuoto: i commenti restano anonimi")
+        author.setPlaceholderText(tr("Vuoto: i commenti restano anonimi"))
         author.editingFinished.connect(lambda: settings.set("author", author.text().strip()))
-        self.row("Nome nei commenti", author)
-        for text, key in (("Riapri i documenti alla pagina dove li ho lasciati", "restore_position"),
-                          ("All'avvio riapri i documenti dell'ultima volta", "reopen_session"),
-                          ("Righello di lettura: scurisce tutto tranne la riga sotto il puntatore", "ruler"),
-                          ("Verifica le firme anche in rete: Trusted List, revoche (OCSP e CRL)", "verify_online")):
+        self.row(tr("Nome nei commenti"), author)
+        for text, key in ((tr("Riapri i documenti alla pagina dove li ho lasciati"), "restore_position"),
+                          (tr("All'avvio riapri i documenti dell'ultima volta"), "reopen_session"),
+                          (tr("Righello di lettura: scurisce tutto tranne la riga sotto il puntatore"), "ruler"),
+                          (tr("Verifica le firme anche in rete: Trusted List, revoche (OCSP e CRL)"), "verify_online")):
             box = QCheckBox(text)
             box.setChecked(settings.get(key))
             box.toggled.connect(lambda v, k=key: settings.set(k, v))
             self.form.addRow(box)
         self.certs = label("", "small", True)
         row = QHBoxLayout()
-        row.addWidget(button("Aggiungi CA attendibile…", icon="shield-check", slot=self._add_cert,
-                             tip="Certificato di un'autorità di cui ti fidi, per riconoscere chi firma"))
-        row.addWidget(button("Svuota elenco", slot=self._clear_certs))
-        self.form.addRow(label("Verifica firme"), row)
+        row.addWidget(button(tr("Aggiungi CA attendibile…"), icon="shield-check", slot=self._add_cert,
+                             tip=tr("Certificato di un'autorità di cui ti fidi, per riconoscere chi firma")))
+        row.addWidget(button(tr("Svuota elenco"), slot=self._clear_certs))
+        self.form.addRow(label(tr("Verifica firme")), row)
         self.form.addRow(self.certs)
-        self.form.addRow(button("Cancella cronologia dei file recenti", icon="history", slot=settings.clear_recents))
+        self.form.addRow(button(tr("Cancella cronologia dei file recenti"), icon="history",
+                                slot=settings.clear_recents))
         self._show_certs()
 
-    def _combo(self, title: str, key: str, options) -> None:
+    def _combo(self, title: str, key: str, options, note: str = "") -> None:
         w = QComboBox()
         for name, value in options:
             w.addItem(name, value)
         w.setCurrentIndex(max(0, w.findData(self.settings.get(key))))
         w.currentIndexChanged.connect(lambda _i: self.settings.set(key, w.currentData()))
-        self.row(title, w)
+        self.row(title, w, note)
 
     def _show_certs(self) -> None:
         names = [os.path.basename(p) for p in self.settings.trusted_certs()]
-        self.certs.setText("Attendibili: " + ", ".join(names) if names else
-                           "Le CA qualificate italiane sono già riconosciute con la Trusted List AgID.")
+        self.certs.setText(tr("Attendibili: ") + ", ".join(names) if names else
+                           tr("Le CA qualificate italiane sono già riconosciute con la Trusted List AgID."))
 
     def _add_cert(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(self, "Certificati di CA", str(Path.home()),
-                                                "Certificati (*.pem *.crt *.cer *.der);;Tutti i file (*)")
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("Certificati di CA"), str(Path.home()),
+                                                tr("Certificati (*.pem *.crt *.cer *.der);;Tutti i file (*)"))
         self.settings.set_trusted_certs(sorted({*self.settings.trusted_certs(), *paths}))
         self._show_certs()
 
@@ -1048,8 +1139,8 @@ class SettingsDialog(FormDialog):
         self._show_certs()
 
 
-PAGE_COLOR_NAMES = (("Originali", "original"), ("Notte", "night"), ("Seppia", "sepia"),
-                    ("Giallo su nero", "contrast"))
+PAGE_COLOR_NAMES = ((tr("Originali"), "original"), (tr("Notte"), "night"), (tr("Seppia"), "sepia"),
+                    (tr("Giallo su nero"), "contrast"))
 
 
 class SignedFileDialog(QDialog):
@@ -1059,14 +1150,14 @@ class SignedFileDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle(os.path.basename(path))
         self.resize(theme.px(560), theme.px(620))
-        self.panel = SignaturesPanel(f"Firme di «{os.path.basename(path)}»", can_sign=False)
+        self.panel = SignaturesPanel(tr("Firme di «{0}»").format(os.path.basename(path)), can_sign=False)
         box = QVBoxLayout(self)
         box.addWidget(self.panel, 1)
         row = QHBoxLayout()
         row.addStretch(1)
-        row.addWidget(button("Chiudi", slot=self.reject))
+        row.addWidget(button(tr("Chiudi"), slot=self.reject))
         if content:
-            row.addWidget(button("Estrai il documento…", "primary", slot=self.accept))
+            row.addWidget(button(tr("Estrai il documento…"), "primary", slot=self.accept))
         box.addLayout(row)
 
 
@@ -1074,22 +1165,23 @@ class AboutDialog(FormDialog):
     ICON = ("info", "read")
 
     def __init__(self, parent) -> None:
-        super().__init__(parent, f"{APP_NAME} {__version__}", "Lettore ed editor PDF. Niente pubblicità, "
+        super().__init__(parent, f"{APP_NAME} {__version__}", tr("Lettore ed editor PDF. Niente pubblicità, "
                          "niente account, i tuoi documenti restano sul computer. In rete va solo la verifica "
-                         "delle firme (liste di fiducia e revoche), e si può spegnere nelle preferenze.", "Chiudi", 520)
+                         "delle firme (liste di fiducia e revoche), e si può spegnere nelle preferenze."),
+                         tr("Chiudi"), 520)
         self.cancel.hide()
         for version, date, items in CHANGELOG:
-            self.form.addRow(label(f"{version}, {date}\n" + "\n".join(f"• {i}" for i in items), "", True))
-        self.note("Software libero con licenza AGPL 3.0 o successiva. Usa MuPDF e PyMuPDF (AGPL), Qt e PySide6 "
-                  "(LGPL), pyHanko (MIT), icone Lucide (ISC), caratteri Inter e Atkinson Hyperlegible (OFL).")
-        self.note(f"File di log: {log_file()}")
+            self.form.addRow(label(f"{version}, {date}\n" + "\n".join(f"• {tr(i)}" for i in items), "", True))
+        self.note(tr("Software libero con licenza AGPL 3.0 o successiva. Usa MuPDF e PyMuPDF (AGPL), Qt e PySide6 "
+                  "(LGPL), pyHanko (MIT), icone Lucide (ISC), caratteri Inter e Atkinson Hyperlegible (OFL)."))
+        self.note(tr("File di log: {0}").format(log_file()))
 
 
 class ShortcutsDialog(FormDialog):
     ICON = ("keyboard", "read")
 
     def __init__(self, parent, actions) -> None:
-        super().__init__(parent, "Scorciatoie da tastiera", ok="Chiudi", width=520)
+        super().__init__(parent, tr("Scorciatoie da tastiera"), ok=tr("Chiudi"), width=520)
         self.cancel.hide()
         inner = QWidget()
         form = QFormLayout(inner)
@@ -1097,10 +1189,11 @@ class ShortcutsDialog(FormDialog):
             keys = ", ".join(s.toString(QKeySequence.SequenceFormat.NativeText) for s in a.shortcuts())
             if keys:
                 form.addRow(label(keys, "muted"), label(a.text()))
-        for keys, what in (("Frecce sinistra e destra", "Pagina precedente e successiva"),
-                           ("Pag su, Pag giù, Spazio", "Scorri"), ("Ctrl+rotella", "Ingrandisci e riduci"),
-                           ("Frecce su un elemento scelto", "Sposta di un punto, con Maiusc di dieci"),
-                           ("Canc", "Elimina l'elemento scelto"), ("Esc", "Torna alla selezione")):
+        for keys, what in ((tr("Frecce sinistra e destra"), tr("Pagina precedente e successiva")),
+                           (tr("Pag su, Pag giù, Spazio"), tr("Scorri")), (tr("Ctrl+rotella"),
+                                                                           tr("Ingrandisci e riduci")),
+                           (tr("Frecce su un elemento scelto"), tr("Sposta di un punto, con Maiusc di dieci")),
+                           (tr("Canc"), tr("Elimina l'elemento scelto")), (tr("Esc"), tr("Torna alla selezione"))):
             form.addRow(label(keys, "muted"), label(what))
         area = QScrollArea()
         area.setWidget(inner)
@@ -1114,16 +1207,16 @@ class CommandPalette(QDialog):
 
     def __init__(self, parent, actions) -> None:
         super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
-        self.setAccessibleName("Cerca un comando")
+        self.setAccessibleName(tr("Cerca un comando"))
         self.setFixedWidth(theme.px(560))
         self.actions_list = [a for a in actions if a.isEnabled()]
         self.chosen = None
         box = QVBoxLayout(self)
         box.setContentsMargins(12, 12, 12, 12)
-        self.field = QLineEdit(placeholderText="Cosa vuoi fare? Esempio: ruota, firma, tema scuro")
-        self.field.setAccessibleName("Nome del comando")
+        self.field = QLineEdit(placeholderText=tr("Cosa vuoi fare? Esempio: ruota, firma, tema scuro"))
+        self.field.setAccessibleName(tr("Nome del comando"))
         self.list = QListWidget()
-        self.list.setAccessibleName("Comandi trovati")
+        self.list.setAccessibleName(tr("Comandi trovati"))
         self.list.setMinimumHeight(theme.px(360))
         self.list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         box.addWidget(self.field)
@@ -1154,7 +1247,7 @@ class CommandPalette(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, a)
             self.list.addItem(item)
         if not found:
-            item = QListWidgetItem("Nessun comando con questo nome")
+            item = QListWidgetItem(tr("Nessun comando con questo nome"))
             item.setFlags(Qt.ItemFlag.NoItemFlags)
             self.list.addItem(item)
         self.list.setCurrentRow(0)

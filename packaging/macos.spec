@@ -20,7 +20,7 @@ a = Analysis(
     excludes=["pymupdf.layout", "pymupdf4llm", "pymupdf_layout", "onnxruntime", "networkx", "tkinter",
               "PySide6.QtQml", "PySide6.QtQuick"],
 )
-a.datas = [d for d in a.datas if not re.search(r"translations[/\\](?!qt\w*_it\.qm)[^/\\]+\.qm$", d[0])]
+a.datas = [d for d in a.datas if not re.search(r"translations[/\\](?!qt\w*_(?:it|en|fr|de|es|pt\w*)\.qm)[^/\\]+\.qm$", d[0])]
 windows_icon = Path(DISTPATH) / "pergamena.ico"
 exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pergamena", console=False, upx=False,
           icon=str(windows_icon) if sys.platform == "win32" and windows_icon.exists() else None)

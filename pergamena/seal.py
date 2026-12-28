@@ -9,11 +9,12 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QLineEdit, QStackedWidget, Q
 
 from .dialogs import IMAGE_FILTER, FilePick, FormDialog
 from .engine import PdfError
+from .i18n import tr
 from .theme import theme
 from .widgets import button
 
-INKS = (("Blu", "#1b3a8f"), ("Nero", "#14161a"))
-FACES = (("Corsivo elegante", "Great Vibes"), ("Corsivo semplice", "Caveat"))
+INKS = ((tr("Blu"), "#1b3a8f"), (tr("Nero"), "#14161a"))
+FACES = ((tr("Corsivo elegante"), "Great Vibes"), (tr("Corsivo semplice"), "Caveat"))
 
 
 def _ops(path: QPainterPath, height: float) -> str:
@@ -77,7 +78,7 @@ def from_image(file: str, clean: bool) -> dict:
     """Foto o scansione della firma. `clean`: la carta diventa trasparente e i bordi vuoti spariscono."""
     image = QImage(file)
     if image.isNull():
-        raise PdfError("Non riesco a leggere questa immagine.")
+        raise PdfError(tr("Non riesco a leggere questa immagine."))
     if max(image.width(), image.height()) > 1400:
         image = image.scaled(1400, 1400, Qt.AspectRatioMode.KeepAspectRatio,
                              Qt.TransformationMode.SmoothTransformation)
@@ -111,7 +112,7 @@ def _lift(image: QImage) -> QImage:
                    QImage.Format.Format_Alpha8).copy()
     rows = [y for y in range(h) if max(light[y * step:y * step + w].translate(fade)) > 60]
     if not rows:
-        raise PdfError("In questa immagine non vedo una firma: prova con più luce o più contrasto.")
+        raise PdfError(tr("In questa immagine non vedo una firma: prova con più luce o più contrasto."))
     cols = [x for x in range(w) if any(fade[light[y * step + x]] > 60 for y in range(rows[0], rows[-1] + 1, 2))]
     image.setAlphaChannel(alpha)
     x0, x1 = (cols[0], cols[-1]) if cols else (0, w - 1)
@@ -147,7 +148,7 @@ class Pad(QWidget):
         self.color = INKS[0][1]
         self.setMinimumHeight(theme.px(170))
         self.setCursor(Qt.CursorShape.CrossCursor)
-        self.setAccessibleName("Foglio su cui firmare col mouse, il dito o la penna")
+        self.setAccessibleName(tr("Foglio su cui firmare col mouse, il dito o la penna"))
 
     def sizeHint(self) -> QSize:
         return QSize(theme.px(420), theme.px(170))
@@ -201,30 +202,31 @@ class Sample(QWidget):
         font.setPixelSize(theme.px(44))
         p.setFont(font)
         p.setPen(QColor(self.color))
-        p.drawText(self.rect().adjusted(14, 0, -14, 0), Qt.AlignmentFlag.AlignCenter, self.text or "La tua firma")
+        p.drawText(self.rect().adjusted(14, 0, -14, 0), Qt.AlignmentFlag.AlignCenter, self.text or tr("La tua firma"))
 
 
 class SealDialog(FormDialog):
     ICON = ("pen-line", "sign")
-    WAYS = ("Scrivila", "Disegnala", "Da una foto")
+    WAYS = (tr("Scrivila"), tr("Disegnala"), tr("Da una foto"))
 
     def __init__(self, parent, what: str) -> None:
-        super().__init__(parent, f"{what} a mano", "Un segno grafico, come una firma fatta a penna. Non è una firma "
-                         "digitale: per quella usa Firma digitale.", "Usa questa", width=520)
+        super().__init__(parent, tr("Firma a mano") if what == "Firma" else tr("Sigla a mano"), tr(
+                "Un segno grafico, come una firma fatta a penna. Non è una firma "
+                         "digitale: per quella usa Firma digitale."), tr("Usa questa"), width=520)
         self.way = QComboBox()
         self.way.addItems(self.WAYS)
-        self.row("Come", self.way)
+        self.row(tr("Come"), self.way)
         self.color = QComboBox()
         for name, value in INKS:
             self.color.addItem(name, value)
-        self.row("Inchiostro", self.color)
+        self.row(tr("Inchiostro"), self.color)
         self.pages = QStackedWidget()
         text, box = self._page()
         self.text = QLineEdit()
-        self.text.setPlaceholderText("Nome e cognome" if what == "Firma" else "Iniziali")
-        self.text.setAccessibleName("Testo della firma")
+        self.text.setPlaceholderText(tr("Nome e cognome") if what == "Firma" else tr("Iniziali"))
+        self.text.setAccessibleName(tr("Testo della firma"))
         self.face = QComboBox()
-        self.face.setAccessibleName("Scrittura")
+        self.face.setAccessibleName(tr("Scrittura"))
         for name, value in FACES:
             self.face.addItem(name, value)
         self.sample = Sample()
@@ -234,17 +236,17 @@ class SealDialog(FormDialog):
         draw, box = self._page()
         self.pad = Pad()
         box.addWidget(self.pad)
-        box.addWidget(button("Ricomincia", icon="eraser", slot=self.pad.clear))
+        box.addWidget(button(tr("Ricomincia"), icon="eraser", slot=self.pad.clear))
         self.pages.addWidget(draw)
         photo, box = self._page()
-        self.file = FilePick("Foto della firma", IMAGE_FILTER)
-        self.clean = QCheckBox("Togli lo sfondo della carta")
+        self.file = FilePick(tr("Foto della firma"), IMAGE_FILTER)
+        self.clean = QCheckBox(tr("Togli lo sfondo della carta"))
         self.clean.setChecked(True)
         box.addWidget(self.file)
         box.addWidget(self.clean)
         self.pages.addWidget(photo)
         self.form.addRow(self.pages)
-        self.keep = QCheckBox("Ricordala su questo computer, per la prossima volta")
+        self.keep = QCheckBox(tr("Ricordala su questo computer, per la prossima volta"))
         self.form.addRow(self.keep)
         self.way.currentIndexChanged.connect(self.pages.setCurrentIndex)
         self.way.currentIndexChanged.connect(lambda i: self.color.setEnabled(i < 2))
@@ -270,13 +272,13 @@ class SealDialog(FormDialog):
         way, color = self.way.currentIndex(), self.color.currentData()
         if way == 0:
             if not self.text.text().strip():
-                raise PdfError("Scrivi il testo della firma.")
+                raise PdfError(tr("Scrivi il testo della firma."))
             self.seal = from_text(self.text.text(), self.face.currentData(), color)
         elif way == 1:
             if not self.pad.strokes:
-                raise PdfError("Il foglio è ancora vuoto: firma col mouse, il dito o la penna.")
+                raise PdfError(tr("Il foglio è ancora vuoto: firma col mouse, il dito o la penna."))
             self.seal = from_strokes(self.pad.strokes, color)
         else:
             if not self.file.edit.text().strip():
-                raise PdfError("Scegli la foto della firma.")
+                raise PdfError(tr("Scegli la foto della firma."))
             self.seal = from_image(self.file.edit.text(), self.clean.isChecked())

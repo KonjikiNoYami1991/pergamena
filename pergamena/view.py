@@ -24,6 +24,7 @@ from PySide6.QtWidgets import QAbstractScrollArea, QComboBox, QLineEdit, QPlainT
 from . import edit_ops, reflow
 from .editor import BlockEditor
 from .engine import MOVABLE, RESIZABLE, AnnotInfo, PdfDoc, SearchHit
+from .i18n import tr
 from .theme import theme
 
 GAP = 18
@@ -102,7 +103,7 @@ class PageView(QAbstractScrollArea):
         self._wheel = 0
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.setAccessibleName("Pagine del documento")
+        self.setAccessibleName(tr("Pagine del documento"))
         self.setFrameShape(self.Shape.NoFrame)
         self.setAcceptDrops(True)
         self.viewport().setMouseTracking(True)
@@ -354,9 +355,9 @@ class PageView(QAbstractScrollArea):
         if self.pdf.doc is None or self._page >= self.pdf.count:
             return
         text = " ".join(t for t, _ in self.pdf.reading_text(self._page))
-        self.setAccessibleName(f"Pagina {self._page + 1} di {self.pdf.count}")
-        self.setAccessibleDescription(text[:4000] or "Pagina senza testo riconosciuto. "
-                                      "Puoi usare Riconosci testo, OCR.")
+        self.setAccessibleName(tr("Pagina {0} di {1}").format(self._page + 1, self.pdf.count))
+        self.setAccessibleDescription(text[:4000] or tr("Pagina senza testo riconosciuto. "
+                                      "Puoi usare Riconosci testo, OCR."))
         QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.NameChanged))
 
     # ------------------------------------------------------------ disegno pagine
@@ -772,8 +773,8 @@ class PageView(QAbstractScrollArea):
                 self._hover = None
                 self.blocks.open_block(target, pos.toPoint())
             else:
-                self.message.emit("Qui non c'è testo modificabile. Se la pagina è una scansione, "
-                                  "usa prima Riconosci testo.", "info")
+                self.message.emit(tr("Qui non c'è testo modificabile. Se la pagina è una scansione, "
+                                  "usa prima Riconosci testo."), "info")
             return
         if self.tool == "image":
             self.selected = self._target_at(i, pt)
@@ -897,7 +898,8 @@ class PageView(QAbstractScrollArea):
             self.viewport().setCursor(Qt.CursorShape.PointingHandCursor if over else base)
             tip = ""
             if link:
-                tip = link.get("uri") or (f"Vai a pagina {link['page'] + 1}" if link.get("page", -1) >= 0 else "")
+                tip = link.get("uri") or (tr("Vai a pagina {0}").format(link["page"] + 1) if link.get('page',
+                                                                                                      -1) >= 0 else "")
             else:
                 a = self.pdf.annot_at(i, pt)
                 if a and a.text and a.kind != "FreeText":
@@ -910,8 +912,8 @@ class PageView(QAbstractScrollArea):
     def _add_point(self, i: int, pt, pos: QPointF) -> None:
         if self._points is None:
             self._points = {"page": i, "points": [], "end": pos}
-            self.message.emit("Tocca gli altri punti. Doppio clic o Invio per finire, Backspace toglie l'ultimo, "
-                              "Esc lascia perdere.", "info")
+            self.message.emit(tr("Tocca gli altri punti. Doppio clic o Invio per finire, Backspace toglie l'ultimo, "
+                              "Esc lascia perdere."), "info")
         page = self._points["page"]
         pt = tuple(self._locate(pos, clamp=page)[1])
         if not self._points["points"] or math.dist(pt, self._points["points"][-1]) > 1:
@@ -980,7 +982,7 @@ class PageView(QAbstractScrollArea):
         """Chi non può trascinare tocca due volte: un angolo, poi quello opposto."""
         if not d.get("armed"):
             self._drag = {**d, "armed": True}
-            self.message.emit("Ora tocca l'altro capo. Esc per lasciar perdere.", "info")
+            self.message.emit(tr("Ora tocca l'altro capo. Esc per lasciar perdere."), "info")
 
     def _commit_drag(self) -> None:
         d, self._drag = self._drag, None
@@ -1222,9 +1224,10 @@ class PageView(QAbstractScrollArea):
         self.show_rect(i, found[k].bbox)
         if self.tool == "image":
             self.selected = found[k]
-            text = f"Immagine {k + 1} di {len(found)}, pagina {i + 1}. Frecce per spostarla, Canc per eliminarla."
+            text = tr("Immagine {0} di {1}, pagina {2}. Frecce per spostarla, Canc "
+                      "per eliminarla.").format(k + 1, len(found), i + 1)
         else:
-            text = f"Premi Invio per modificare: {found[k].text[:300]}"
+            text = tr("Premi Invio per modificare: {0}").format(found[k].text[:300])
         self.setAccessibleDescription(text)
         QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.DescriptionChanged))
         self.viewport().update()
@@ -1257,18 +1260,18 @@ class PageView(QAbstractScrollArea):
     def open_field(self, i: int, w, by_key: bool = False) -> None:
         self.close_editor()
         if w.field_flags & pymupdf.PDF_FIELD_IS_READ_ONLY:
-            self.message.emit("Questo campo è di sola lettura.", "info")
+            self.message.emit(tr("Questo campo è di sola lettura."), "info")
             return
         kind = w.field_type
-        label = w.field_label or w.field_name or "Campo"
+        label = w.field_label or w.field_name or tr("Campo")
         if kind in (pymupdf.PDF_WIDGET_TYPE_CHECKBOX, pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON) and not by_key:
             self._toggle(i, w)
             return
         if kind == pymupdf.PDF_WIDGET_TYPE_SIGNATURE:
-            self.message.emit("Campo firma: usa Proteggi e firma, poi Firma digitale.", "info")
+            self.message.emit(tr("Campo firma: usa Proteggi e firma, poi Firma digitale."), "info")
             return
         if kind == pymupdf.PDF_WIDGET_TYPE_BUTTON:
-            self.message.emit("I pulsanti con script non sono supportati.", "info")
+            self.message.emit(tr("I pulsanti con script non sono supportati."), "info")
             return
         if kind in (pymupdf.PDF_WIDGET_TYPE_CHECKBOX, pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON):
             ed = _CheckEditor(self, lambda: self._toggle(i, w))
@@ -1372,7 +1375,7 @@ class PageView(QAbstractScrollArea):
         text = self.selected_text()
         if not text:
             return False
-        self.pdf.require(pymupdf.PDF_PERM_COPY, "copiare il testo")
+        self.pdf.require(pymupdf.PDF_PERM_COPY, tr("copiare il testo"))
         QGuiApplication.clipboard().setText(text)
         return True
 
@@ -1446,7 +1449,7 @@ class _CheckEditor(_FieldKeys, QLineEdit):
         super().__init__(view.viewport())
         self.view, self.toggle = view, toggle
         self.setReadOnly(True)
-        self.setAccessibleDescription("Premi Spazio per cambiare")
+        self.setAccessibleDescription(tr("Premi Spazio per cambiare"))
 
     def event(self, e) -> bool:
         if e.type() == QEvent.Type.KeyPress and e.key() in (Qt.Key.Key_Space, Qt.Key.Key_Return):

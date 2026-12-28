@@ -31,7 +31,8 @@ rm -rf "$lib/pymupdf/layout" "$lib/pymupdf/mupdf-devel" "$lib/PySide6/Qt/qml"
 rm -f "$lib"/PySide6/Qt/lib/libQt6{Quick,Qml,VirtualKeyboard}*.so.6
 rm -f "$lib"/PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboard*.so
 rm -f "$lib"/PySide6/Qt/plugins/platformthemes/libqgtk3.so
-find "$lib/PySide6/Qt/translations" -name '*.qm' ! -name 'qt*_it.qm' -delete
+find "$lib/PySide6/Qt/translations" -name '*.qm' ! -name 'qt*_it.qm' ! -name 'qt*_en.qm' ! -name 'qt*_fr.qm' \
+  ! -name 'qt*_de.qm' ! -name 'qt*_es.qm' ! -name 'qt*_pt*.qm' -delete
 # librerie di base: quelle del sistema sono sempre almeno altrettanto recenti
 rm -f "$lib"/libstdc++.so.6 "$lib"/libgcc_s.so.1
 

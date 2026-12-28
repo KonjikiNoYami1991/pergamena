@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from . import create, worker
 from .dialogs import FormDialog, ProtectDialog
 from .engine import PdfError, atomic_write
+from .i18n import tr
 from .signing import free_name
 from .tools import OFFICE
 from .widgets import button, flow, label
@@ -41,7 +42,7 @@ class _Runner(FormDialog):
         super().__init__(*args, **kw)
         self.proc: QProcess | None = None
         self.bar = QProgressBar()
-        self.bar.setAccessibleName("Avanzamento")
+        self.bar.setAccessibleName(tr("Avanzamento"))
         self.bar.hide()
         self.state = label("", "muted", True)
         self.state.hide()
@@ -95,69 +96,78 @@ class BatchDialog(_Runner):
     """La stessa operazione su molti file: scelte una volta sola, un esito per ogni file."""
     ICON = ("files", "convert")
     DOCUMENTS = ("docx", "xlsx", "pptx", "odt", "ods", "epub")
-    JOBS = (("Convertire in Word", "docx"), ("Convertire le tabelle in Excel", "xlsx"),
-            ("Convertire in PowerPoint", "pptx"), ("Convertire in LibreOffice Writer (ODT)", "odt"),
-            ("Convertire le tabelle in LibreOffice Calc (ODS)", "ods"), ("Convertire in ebook EPUB", "epub"),
-            ("Estrarre il testo", "txt"),
-            ("Trasformare in immagini PNG", "png"), ("Creare PDF da Office, LibreOffice, foto o testo", "to_pdf"),
-            ("Riconoscere il testo delle scansioni", "ocr"), ("Ridurre il peso, anche file per file", "compress"),
-            ("Togliere i colori", "gray"), ("Convertire in PDF/A", "pdfa"), ("Proteggere con password", "lock"),
-            ("Aggiungere una filigrana", "mark"), ("Aggiungere numeri di pagina o un'intestazione", "numbers"),
-            ("Dividere ogni file", "split"), ("Unire tutti in un solo PDF", "merge"),
-            ("Controllare le firme", "verify"), ("Firmare con firma digitale", "sign"), ("Stampare", "print"))
+    JOBS = ((tr("Convertire in Word"), "docx"), (tr("Convertire le tabelle in Excel"), "xlsx"),
+            (tr("Convertire in PowerPoint"), "pptx"), (tr("Convertire in LibreOffice Writer (ODT)"), "odt"),
+            (tr("Convertire le tabelle in LibreOffice Calc (ODS)"), "ods"), (tr("Convertire in ebook EPUB"), "epub"),
+            (tr("Estrarre il testo"), "txt"),
+            (tr("Trasformare in immagini PNG"), "png"), (tr("Creare PDF da Office, LibreOffice, foto o "
+                                                            "testo"), "to_pdf"),
+            (tr("Riconoscere il testo delle scansioni"), "ocr"), (tr("Ridurre il peso, anche file per file"),
+                                                                  "compress"),
+            (tr("Togliere i colori"), "gray"), (tr("Convertire in PDF/A"), "pdfa"), (tr("Proteggere con password"),
+                                                                                     "lock"),
+            (tr("Aggiungere una filigrana"), "mark"), (tr("Aggiungere numeri di pagina o un'intestazione"), "numbers"),
+            (tr("Dividere ogni file"), "split"), (tr("Unire tutti in un solo PDF"), "merge"),
+            (tr("Controllare le firme"), "verify"), (tr("Firmare con firma digitale"), "sign"), (tr("Stampare"),
+                                                                                                 "print"))
     SUFFIX = {"ocr": "_ocr", "gray": "_grigio", "pdfa": "_pdfa", "lock": "_protetto",
               "mark": "_filigrana", "numbers": "_numerato"}
     NO_OUTPUT = ("verify", "print", "sign", "compress")
-    LEVELS = {"ok": "firme valide", "warn": "firme da controllare", "bad": "firme NON valide", "none": "nessuna firma"}
+    LEVELS = {"ok": tr("firme valide"), "warn": tr("firme da controllare"), "bad": tr("firme NON valide"),
+              "none": tr("nessuna firma")}
 
     def __init__(self, parent, langs: str, settings=None) -> None:
-        super().__init__(parent, "Lavora su molti file", "La stessa operazione su tutti, con le scelte fatte una volta "
-                         "sola. Gli originali non cambiano e nessun file viene sovrascritto.", "Inizia", width=620)
+        super().__init__(parent, tr("Lavora su molti file"), tr("La stessa operazione su tutti, con le scelte fatte "
+                                                                "una volta "
+                         "sola. Gli originali non cambiano e nessun file viene sovrascritto."), tr("Inizia"), width=620)
         self.langs, self.settings = langs, settings
         self.folder: Path | None = None
         self.stage, self.sign_files, self.compress_files, self.rows = "ask", [], [], []
         self.job = QComboBox()
         for text, key in self.JOBS:
             self.job.addItem(text, key)
-        self.row("Cosa fare", self.job)
-        self.password = self.row("Password", ProtectDialog._pw())
-        self.scans = QCheckBox("Leggi anche il testo delle scansioni (più lento)")
+        self.row(tr("Cosa fare"), self.job)
+        self.password = self.row(tr("Password"), ProtectDialog._pw())
+        self.scans = QCheckBox(tr("Leggi anche il testo delle scansioni (più lento)"))
         self.form.addRow(self.scans)
-        self.text = self.row("Testo", QLineEdit())
+        self.text = self.row(tr("Testo"), QLineEdit())
         self.corner = QComboBox()
-        for name, key in (("In basso al centro", "bc"), ("In basso a sinistra", "bl"), ("In basso a destra", "br"),
-                          ("In alto al centro", "tc"), ("In alto a sinistra", "tl"), ("In alto a destra", "tr")):
+        for name, key in ((tr("In basso al centro"), "bc"), (tr("In basso a sinistra"), "bl"),
+                          (tr("In basso a destra"), "br"),
+                          (tr("In alto al centro"), "tc"), (tr("In alto a sinistra"), "tl"), (tr("In alto a destra"),
+                                                                                              "tr")):
             self.corner.addItem(name, key)
-        self.row("Posizione", self.corner)
+        self.row(tr("Posizione"), self.corner)
         self.every = QSpinBox()
         self.every.setRange(1, 9999)
-        self.every.setSuffix(" pagine per file")
-        self.row("Dividi ogni", self.every)
-        self.name = self.row("Nome del file unito", QLineEdit("Unito"))
+        self.every.setSuffix(tr(" pagine per file"))
+        self.row(tr("Dividi ogni"), self.every)
+        self.name = self.row(tr("Nome del file unito"), QLineEdit(tr("Unito")))
         self.place = QComboBox()
-        self.place.addItem("In una cartella che scelgo", "folder")
-        self.place.addItem("Accanto a ogni originale", "same")
-        self.row("Dove metto i risultati", self.place)
-        self.suffix = self.row("Aggiungi al nome", QLineEdit(), "Per esempio _compresso: relazione.pdf diventa "
-                               "relazione_compresso.pdf. Se il nome esiste già aggiungo un numero.")
+        self.place.addItem(tr("In una cartella che scelgo"), "folder")
+        self.place.addItem(tr("Accanto a ogni originale"), "same")
+        self.row(tr("Dove metto i risultati"), self.place)
+        self.suffix = self.row(tr("Aggiungi al nome"), QLineEdit(), tr("Per esempio _compresso: relazione.pdf diventa "
+                               "relazione_compresso.pdf. Se il nome esiste già aggiungo un numero."))
         self.list = QListWidget()
         self.list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        self.list.setAccessibleName("File su cui lavorare, con l'esito di ognuno")
+        self.list.setAccessibleName(tr("File su cui lavorare, con l'esito di ognuno"))
         self.list.setWordWrap(True)
         self.list.setMinimumHeight(150)
         self.outer.insertWidget(self.outer.count() - 1, self.list)
-        self.deep = QCheckBox("Comprese le sottocartelle")
+        self.deep = QCheckBox(tr("Comprese le sottocartelle"))
         self.deep.setChecked(True)
-        self.tools = flow(button("Aggiungi file…", icon="plus", slot=self._add),
-                          button("Aggiungi una cartella…", icon="folder-open", slot=self._add_folder), self.deep,
-                          button("Togli", icon="trash-2", slot=self._remove),
-                          button("Su", icon="arrow-up", slot=lambda: self._move(-1), tip="Conta quando unisci"),
-                          button("Giù", icon="arrow-down", slot=lambda: self._move(1), tip="Conta quando unisci"))
+        self.tools = flow(button(tr("Aggiungi file…"), icon="plus", slot=self._add),
+                          button(tr("Aggiungi una cartella…"), icon="folder-open", slot=self._add_folder), self.deep,
+                          button(tr("Togli"), icon="trash-2", slot=self._remove),
+                          button("Su", icon="arrow-up", slot=lambda: self._move(-1), tip=tr("Conta quando unisci")),
+                          button(tr("Giù"), icon="arrow-down", slot=lambda: self._move(1),
+                                 tip=tr("Conta quando unisci")))
         self.outer.insertWidget(self.outer.count() - 1, self.tools)
         self.outer.insertWidget(self.outer.count() - 1, self.bar)
         self.outer.insertWidget(self.outer.count() - 1, self.state)
-        self.extras = flow(button("Apri la cartella dei risultati", icon="folder-open", slot=self._show_folder),
-                           button("Salva il riepilogo…", icon="download", slot=self._save_summary))
+        self.extras = flow(button(tr("Apri la cartella dei risultati"), icon="folder-open", slot=self._show_folder),
+                           button(tr("Salva il riepilogo…"), icon="download", slot=self._save_summary))
         self.extras.hide()
         self.outer.insertWidget(self.outer.count() - 1, self.extras)
         self.job.currentIndexChanged.connect(self._sync)
@@ -175,7 +185,7 @@ class BatchDialog(_Runner):
         if self.sender() is self.job or not self.text.text():
             self.text.setText({"mark": "BOZZA", "numbers": "{n} di {tot}"}.get(key, ""))
             self.suffix.setText(self.SUFFIX.get(key, ""))
-        self.text.setToolTip("{n} diventa il numero della pagina, {tot} il totale" if key == "numbers" else "")
+        self.text.setToolTip(tr("{n} diventa il numero della pagina, {tot} il totale") if key == "numbers" else "")
         wanted = self._kinds()
         for k in range(self.list.count() - 1, -1, -1):
             if wanted and not self.list.item(k).data(ROLE).lower().endswith(wanted):
@@ -185,10 +195,10 @@ class BatchDialog(_Runner):
     def _count(self) -> None:
         if self.stage == "ask":
             n = self.list.count()
-            verbs = {"sign": "Vai alla firma", "compress": "Scegli come ridurre", "print": "Stampa",
-                     "verify": "Controlla"}
-            verb = verbs.get(self.job.currentData(), "Inizia")
-            self.ok.setText(f"{verb}: {n} file" if n > 1 else verb)
+            verbs = {"sign": tr("Vai alla firma"), "compress": tr("Scegli come ridurre"), "print": tr("Stampa"),
+                     "verify": tr("Controlla")}
+            verb = verbs.get(self.job.currentData(), tr("Inizia"))
+            self.ok.setText(tr("{0}: {1} file").format(verb, n) if n > 1 else verb)
 
     def _kinds(self) -> tuple:
         key = self.job.currentData()
@@ -213,10 +223,11 @@ class BatchDialog(_Runner):
 
     def _add(self) -> None:
         kinds = " ".join(f"*{k}" for k in self._kinds()) or "*"
-        self.add(QFileDialog.getOpenFileNames(self, "Aggiungi file", str(Path.home()), f"Documenti ({kinds})")[0])
+        self.add(QFileDialog.getOpenFileNames(self, tr("Aggiungi file"), str(Path.home()),
+                                              tr("Documenti ({0})").format(kinds))[0])
 
     def _add_folder(self) -> None:
-        folder = QFileDialog.getExistingDirectory(self, "Aggiungi una cartella", str(Path.home()))
+        folder = QFileDialog.getExistingDirectory(self, tr("Aggiungi una cartella"), str(Path.home()))
         if folder:
             self.add(self.inside(folder, self.deep.isChecked()))
 
@@ -245,15 +256,15 @@ class BatchDialog(_Runner):
     def check(self) -> None:
         key = self.job.currentData()
         if not self.list.count():
-            raise PdfError("Aggiungi almeno un file.")
+            raise PdfError(tr("Aggiungi almeno un file."))
         if key == "lock" and not self.password.text():
-            raise PdfError("Scrivi la password.")
+            raise PdfError(tr("Scrivi la password."))
         if key in ("mark", "numbers") and not self.text.text().strip():
-            raise PdfError("Scrivi il testo da aggiungere.")
+            raise PdfError(tr("Scrivi il testo da aggiungere."))
         if key == "merge" and self.list.count() < 2:
-            raise PdfError("Per unire servono almeno due file.")
+            raise PdfError(tr("Per unire servono almeno due file."))
         if re.search(r'[<>:"/\\|?*]', self.suffix.text() + self.name.text()):
-            raise PdfError('Nel nome non possono esserci questi segni: < > : " / \\ | ? *')
+            raise PdfError(tr('Nel nome non possono esserci questi segni: < > : " / \\ | ? *'))
 
     def _submit(self) -> None:
         if self.stage == "done":
@@ -285,7 +296,8 @@ class BatchDialog(_Runner):
         if key == "verify" or self.place.currentData() == "same":
             self.folder = None
             return True
-        folder = QFileDialog.getExistingDirectory(self, "Dove mettere i risultati", str(Path(self.paths()[0]).parent))
+        folder = QFileDialog.getExistingDirectory(self, tr("Dove mettere i risultati"),
+                                                  str(Path(self.paths()[0]).parent))
         self.folder = Path(folder) if folder else None
         return bool(folder)
 
@@ -299,7 +311,7 @@ class BatchDialog(_Runner):
             if w:
                 w.setEnabled(False)
         self.extras.hide()
-        self.cancel.setText("Interrompi")
+        self.cancel.setText(tr("Interrompi"))
         self.cancel.show()
         self.bar.setRange(0, self.total * 100)
         self.bar.setValue(0)
@@ -347,13 +359,13 @@ class BatchDialog(_Runner):
         item = self.list.item(self.queue[self.at])
         source = item.data(ROLE)
         self.list.setCurrentItem(item)
-        self.tell(f"File {self.at + 1} di {self.total}: {os.path.basename(source)}")
+        self.tell(tr("File {0} di {1}: {2}").format(self.at + 1, self.total, os.path.basename(source)))
         if self.key == "print":
             try:
                 print_file(self.printer, source)
-                self._result(item, "", "inviato alla stampante")
+                self._result(item, "", tr("inviato alla stampante"))
             except (PdfError, OSError, RuntimeError, ValueError) as exc:
-                self._result(item, str(exc) or "non riesco a stamparlo")
+                self._result(item, str(exc) or tr("non riesco a stamparlo"))
             return
         self.tmp = tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True)
         tmp = Path(self.tmp.name)
@@ -374,7 +386,7 @@ class BatchDialog(_Runner):
 
         def end(code: int, err: str) -> None:
             if code:
-                self._result(item, err.splitlines()[-1][-200:] if err else "operazione interrotta")
+                self._result(item, err.splitlines()[-1][-200:] if err else tr("operazione interrotta"))
                 return
             try:
                 if self.key == "verify":
@@ -391,7 +403,7 @@ class BatchDialog(_Runner):
                     path = free_name(self.target(source), stem, p.suffix[1:])
                     atomic_write(path, p.read_bytes())
                     names.append(path.name)
-                self._result(item, "", names[0] if len(names) == 1 else f"{len(names)} file")
+                self._result(item, "", names[0] if len(names) == 1 else tr("{0} file").format(len(names)))
             except (OSError, PdfError, ValueError) as exc:
                 self._result(item, str(exc))
         self.launch([job, str(copy), *rest], ["", self.password.text() if self.key == "lock" else ""], line, end)
@@ -401,24 +413,25 @@ class BatchDialog(_Runner):
         paths = self.paths()
         listing = Path(self.tmp.name) / "elenco.json"
         listing.write_text(json.dumps(paths), encoding="utf-8")
-        out = free_name(self.target(paths[0]), self.name.text().strip() or "Unito", "pdf")
-        self.tell(f"Unisco {len(paths)} file…")
+        out = free_name(self.target(paths[0]), self.name.text().strip() or tr("Unito"), "pdf")
+        self.tell(tr("Unisco {0} file…").format(len(paths)))
         self.bar.setRange(0, 0)
 
         def end(code: int, err: str) -> None:
             self.tmp.cleanup()
             self.bar.setRange(0, 1)
-            error = (err.splitlines()[-1][-300:] if err else "operazione interrotta") if code else ""
+            error = (err.splitlines()[-1][-300:] if err else tr("operazione interrotta")) if code else ""
             for k in range(self.list.count()):
                 item = self.list.item(k)
                 item.setData(DONE, "bad" if error else "ok")
                 item.setText(f"{'–' if error else '✓'} {os.path.basename(item.data(ROLE))}")
             self.bad = self.total if error else 0
-            self.rows = [(p, "non unito" if error else f"unito in {out.name}") for p in paths]
+            self.rows = [(p, tr("non unito") if error else tr("unito in {0}").format(out.name)) for p in paths]
             if error:
                 self.error.setText(error)
                 self.error.show()
-            self._finish(f"Uniti {len(paths)} file in {out.name}." if not error else "Non ho unito i file.")
+            self._finish(tr("Uniti {0} file in {1}.").format(len(paths),
+                                                             out.name) if not error else tr("Non ho unito i file."))
         self.launch(["merge", str(listing), str(out)], [""], lambda _: None, end)
 
     def _result(self, item, error: str, note: str = "", mark: str = "✓") -> None:
@@ -438,9 +451,9 @@ class BatchDialog(_Runner):
             self.halt()
             for k in self.queue[self.at:]:
                 item = self.list.item(k)
-                item.setText(f"– {os.path.basename(item.data(ROLE))}: non ancora fatto")
+                item.setText(tr("– {0}: non ancora fatto").format(os.path.basename(item.data(ROLE))))
             self.bad += self.total - self.at
-            self._finish("Interrotto.")
+            self._finish(tr("Interrotto."))
             return
         super().reject()
 
@@ -449,11 +462,11 @@ class BatchDialog(_Runner):
         good = self.list.count() - left
         self.stage = "retry" if left else "done"
         self.bar.hide()
-        why = f", {left} no. Il motivo è accanto a ogni nome." if left else "."
-        self.tell(said if self.key == "merge" else f"{said} Finito: {good} riusciti{why}".strip())
-        self.cancel.setText("Chiudi")
+        why = tr(", {0} no. Il motivo è accanto a ogni nome.").format(left) if left else "."
+        self.tell(said if self.key == "merge" else tr("{0} Finito: {1} riusciti{2}").format(said, good, why).strip())
+        self.cancel.setText(tr("Chiudi"))
         self.cancel.setVisible(bool(left))
-        self.ok.setText(f"Riprova {left} file" if left else "Chiudi")
+        self.ok.setText(tr("Riprova {0} file").format(left) if left else tr("Chiudi"))
         self.ok.setEnabled(True)
         self.ok.setFocus()
         self.tools.hide()                       # l'elenco ormai corrisponde agli esiti
@@ -468,11 +481,11 @@ class BatchDialog(_Runner):
         """Riepilogo in CSV: un file per riga con il suo esito."""
         def cell(text: str) -> str:
             return '"' + text.replace('"', '""') + '"'
-        return "\ufeff" + "\r\n".join(["File;Esito", *(f"{cell(p)};{cell(t)}" for p, t in self.rows)]) + "\r\n"
+        return "\ufeff" + "\r\n".join([tr("File;Esito"), *(f"{cell(p)};{cell(t)}" for p, t in self.rows)]) + "\r\n"
 
     def _save_summary(self) -> None:
-        start = str(self.target(self.paths()[0]) / "Riepilogo.csv")
-        path, _ = QFileDialog.getSaveFileName(self, "Salva il riepilogo", start, "Tabella CSV (*.csv)")
+        start = str(self.target(self.paths()[0]) / tr("Riepilogo.csv"))
+        path, _ = QFileDialog.getSaveFileName(self, tr("Salva il riepilogo"), start, tr("Tabella CSV (*.csv)"))
         if path:
             try:
                 atomic_write(path, self.summary().encode("utf-8"))
@@ -487,13 +500,13 @@ def print_file(printer, path: str) -> None:
     doc = pymupdf.open(path)
     try:
         if doc.needs_pass:
-            raise PdfError("protetto da password")
+            raise PdfError(tr("protetto da password"))
         if not doc.permissions & pymupdf.PDF_PERM_PRINT:
-            raise PdfError("chi l'ha creato non permette di stamparlo")
+            raise PdfError(tr("chi l'ha creato non permette di stamparlo"))
         printer.setDocName(os.path.basename(path))
         painter = QPainter()
         if not painter.begin(printer):
-            raise PdfError("la stampante non risponde")
+            raise PdfError(tr("la stampante non risponde"))
         try:
             for n, page in enumerate(doc):
                 if n:
@@ -518,51 +531,52 @@ class FindDialog(_Runner):
     openAt = Signal(str, int, str)
 
     def __init__(self, parent, folder: str) -> None:
-        super().__init__(parent, "Cerca in una cartella", "Guarda dentro tutti i PDF, anche nelle sottocartelle. "
-                         "Le scansioni senza testo riconosciuto non si possono cercare.", "Cerca", width=620)
-        self.needle = self.row("Parole", QLineEdit())
+        super().__init__(parent, tr("Cerca in una cartella"), tr("Guarda dentro tutti i PDF, anche nelle "
+                                                                 "sottocartelle. "
+                         "Le scansioni senza testo riconosciuto non si possono cercare."), tr("Cerca"), width=620)
+        self.needle = self.row(tr("Parole"), QLineEdit())
         box = QHBoxLayout()
         self.folder = QLineEdit(folder)
-        self.folder.setAccessibleName("Cartella")
+        self.folder.setAccessibleName(tr("Cartella"))
         box.addWidget(self.folder, 1)
-        box.addWidget(button("Sfoglia…", slot=self._browse))
-        self.form.addRow(label("Cartella"), box)
+        box.addWidget(button(tr("Sfoglia…"), slot=self._browse))
+        self.form.addRow(label(tr("Cartella")), box)
         self.list = QListWidget()
         self.list.setWordWrap(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setMinimumHeight(220)
-        self.list.setAccessibleName("Risultati: Invio apre il documento alla pagina")
+        self.list.setAccessibleName(tr("Risultati: Invio apre il documento alla pagina"))
         self.list.itemActivated.connect(self._open)
         self.list.itemClicked.connect(self._open)
         for w in (self.bar, self.state, self.list):
             self.outer.insertWidget(self.outer.count() - 1, w)
-        self.cancel.setText("Chiudi")
+        self.cancel.setText(tr("Chiudi"))
 
     def _browse(self) -> None:
-        path = QFileDialog.getExistingDirectory(self, "Cartella", self.folder.text())
+        path = QFileDialog.getExistingDirectory(self, tr("Cartella"), self.folder.text())
         if path:
             self.folder.setText(path)
 
     def _submit(self) -> None:
         if self.proc:
             self.halt()
-            self._end("Ricerca interrotta.")
+            self._end(tr("Ricerca interrotta."))
             return
         root = Path(self.folder.text())
         self.error.hide()
         try:
             if not self.needle.text().strip():
-                raise PdfError("Scrivi cosa cercare.")
+                raise PdfError(tr("Scrivi cosa cercare."))
             if not root.is_dir():
-                raise PdfError("Questa cartella non esiste.")
+                raise PdfError(tr("Questa cartella non esiste."))
             files = []
             for folder, dirs, names in os.walk(root):
                 dirs[:] = sorted(d for d in dirs if not d.startswith("."))
                 files += [os.path.join(folder, n) for n in sorted(names) if n.lower().endswith(".pdf")]
                 if len(files) > 20_000:
-                    raise PdfError("Ci sono più di 20.000 PDF: scegli una cartella più piccola.")
+                    raise PdfError(tr("Ci sono più di 20.000 PDF: scegli una cartella più piccola."))
             if not files:
-                raise PdfError("In questa cartella non ci sono PDF.")
+                raise PdfError(tr("In questa cartella non ci sono PDF."))
         except PdfError as exc:
             self.error.setText(str(exc))
             self.error.show()
@@ -571,8 +585,8 @@ class FindDialog(_Runner):
         self.bar.setRange(0, len(files))
         self.bar.setValue(0)
         self.bar.show()
-        self.ok.setText("Interrompi")
-        self.tell(f"Cerco in {len(files)} PDF…")
+        self.ok.setText(tr("Interrompi"))
+        self.tell(tr("Cerco in {0} PDF…").format(len(files)))
         self.tmp = tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True)
         listing = Path(self.tmp.name) / "elenco.json"
         listing.write_text(json.dumps(files), encoding="utf-8")
@@ -583,7 +597,8 @@ class FindDialog(_Runner):
         if text.startswith("{"):
             hit = json.loads(text)
             if self.list.count() < 3000:
-                item = QListWidgetItem(f"{os.path.relpath(hit['path'], root)}, pagina {hit['page'] + 1}\n{hit['text']}")
+                item = QListWidgetItem(tr("{0}, pagina {1}\n{2}").format(os.path.relpath(hit["path"], root),
+                                                                         hit["page"] + 1, hit["text"]))
                 item.setData(ROLE, hit)
                 self.list.addItem(item)
         elif "/" in text and text.split("/")[0].isdigit():
@@ -591,20 +606,20 @@ class FindDialog(_Runner):
 
     def _done(self, code: int, err: str) -> None:
         if code:
-            self._end(err or "Ricerca non riuscita.")
+            self._end(err or tr("Ricerca non riuscita."))
             return
         info = json.loads((Path(self.tmp.name) / "info.json").read_text())
-        text = f"Pagine trovate: {info['count']}." if info["count"] else "Nessun risultato."
+        text = tr("Pagine trovate: {0}.").format(info['count']) if info["count"] else tr("Nessun risultato.")
         if info["count"] > 3000:
-            text += " Mostro le prime 3000."
+            text += tr(" Mostro le prime 3000.")
         if info["failed"]:
-            text += f" {len(info['failed'])} file non si sono potuti leggere, di solito per la password."
+            text += tr(" {0} file non si sono potuti leggere, di solito per la password.").format(len(info['failed']))
         self._end(text)
 
     def _end(self, text: str) -> None:
         self.tell(text)
         self.bar.hide()
-        self.ok.setText("Cerca")
+        self.ok.setText(tr("Cerca"))
         self.tmp.cleanup()
 
     def _open(self, item) -> None:

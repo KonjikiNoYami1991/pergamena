@@ -9,6 +9,7 @@ from functools import lru_cache
 from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
 from . import paths
+from .i18n import tr
 
 STOPWORDS = {
     "it": {"il", "di", "che", "la", "e", "per", "un", "una", "sono", "con", "del", "della", "non", "è"},
@@ -102,7 +103,7 @@ class Speaker(QObject):
         self._kill()
         self.items, self.index = items, index
         if not backend():
-            self.failed.emit("Per la lettura ad alta voce serve speech-dispatcher.\n\n"
+            self.failed.emit(tr("Per la lettura ad alta voce serve speech-dispatcher.\n\n")
                              + paths.install_hint("spd-say"))
             return
         self._speak()
@@ -138,8 +139,8 @@ class Speaker(QObject):
         self._proc = None
         if code != 0:
             self._set("stopped")
-            self.failed.emit("Il sintetizzatore vocale di sistema ha dato un errore. "
-                             "Controlla le voci nelle impostazioni del sistema.")
+            self.failed.emit(tr("Il sintetizzatore vocale di sistema ha dato un errore. "
+                             "Controlla le voci nelle impostazioni del sistema."))
             return
         self.index += 1
         self._speak()

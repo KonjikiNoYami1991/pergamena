@@ -17,6 +17,7 @@ import pymupdf
 
 from . import paths
 from .engine import PdfError
+from .i18n import tr
 
 MM = 72 / 25.4
 PAPERS = ("a5", "a4", "a3", "a2", "letter", "legal")
@@ -126,7 +127,8 @@ def poster(doc: pymupdf.Document, across: int, paper: str) -> pymupdf.Document:
                     continue
                 target = pymupdf.Rect(margin, margin, margin + clip.width * k, margin + clip.height * k)
                 page.show_pdf_page(target, src, i, clip=clip)
-                page.insert_text((margin, h - 3 * MM), f"Pagina {i + 1}: riga {row + 1}, colonna {col + 1}",
+                page.insert_text((margin, h - 3 * MM), tr("Pagina {0}: riga {1}, colonna {2}").format(i + 1, row + 1,
+                                                                                                      col + 1),
                                  fontsize=6, color=(.4, .4, .4))
     return out
 
@@ -135,7 +137,7 @@ def halves(doc: pymupdf.Document) -> pymupdf.Document:
     """Separa le pagine doppie (più larghe che alte), come nelle scansioni dei libri."""
     src, out = flat(doc), pymupdf.open()
     if not any(p.rect.width > p.rect.height for p in src):
-        raise PdfError("Non ci sono pagine doppie: divido solo quelle più larghe che alte.")
+        raise PdfError(tr("Non ci sono pagine doppie: divido solo quelle più larghe che alte."))
     for i, page in enumerate(src):
         r = page.rect
         wide = r.width > r.height
@@ -156,10 +158,10 @@ def resize(doc: pymupdf.Document, paper: str) -> pymupdf.Document:
 
 
 LAYOUTS = (
-    ("2up", "2 pagine per foglio"), ("4up", "4 pagine per foglio"), ("6up", "6 pagine per foglio"),
-    ("9up", "9 pagine per foglio"), ("booklet", "Opuscolo da piegare a metà"),
-    ("poster2", "Poster su 2 × 2 fogli"), ("poster3", "Poster su 3 × 3 fogli"),
-    ("halves", "Dividi a metà le pagine doppie"), ("resize", "Cambia formato della carta"))
+    ("2up", tr("2 pagine per foglio")), ("4up", tr("4 pagine per foglio")), ("6up", tr("6 pagine per foglio")),
+    ("9up", tr("9 pagine per foglio")), ("booklet", tr("Opuscolo da piegare a metà")),
+    ("poster2", tr("Poster su 2 × 2 fogli")), ("poster3", tr("Poster su 3 × 3 fogli")),
+    ("halves", tr("Dividi a metà le pagine doppie")), ("resize", tr("Cambia formato della carta")))
 
 
 def layout(doc: pymupdf.Document, kind: str, paper: str, border: bool) -> pymupdf.Document:
@@ -228,7 +230,7 @@ def qr_png(text: str) -> bytes:
     try:
         pix = m.fz_new_barcode_pixmap(m.fz_barcode_type_from_string("qrcode"), text, 600, 2, 1, 0)
     except Exception as exc:
-        raise PdfError("Il testo è troppo lungo per un codice QR.") from exc
+        raise PdfError(tr("Il testo è troppo lungo per un codice QR.")) from exc
     return pymupdf.Pixmap("raw", pix).tobytes("png")
 
 
@@ -302,7 +304,7 @@ def find_office() -> str | None:
 
 
 def install_hint(name: str, program: str) -> str:
-    return f"Questa funzione usa {name}, che non è installato.\n\n{paths.install_hint(program)}"
+    return tr("Questa funzione usa {0}, che non è installato.\n\n{1}").format(name, paths.install_hint(program))
 
 
 def office_to_pdf(source: Path, folder: Path) -> Path:
@@ -344,7 +346,7 @@ def office_convert(source: Path, folder: Path, kind: str) -> Path:
     """Converte con LibreOffice, con un profilo a parte: funziona anche se è già aperto."""
     program = find_office()
     if not program:
-        raise PdfError("LibreOffice non è installato.")
+        raise PdfError(tr("LibreOffice non è installato."))
     with tempfile.TemporaryDirectory(prefix="pergamena-lo-", ignore_cleanup_errors=True) as profile:
         res = paths.run([program, f"-env:UserInstallation={Path(profile).as_uri()}", "--headless",
                          *(_table_text(source) if source.suffix.lower() in (".csv", ".tsv") else ()),
@@ -352,11 +354,11 @@ def office_convert(source: Path, folder: Path, kind: str) -> Path:
     out = folder / f"{source.stem}.{kind.partition(':')[0]}"
     if not out.exists():
         detail = res.stderr.decode(errors="replace").strip()[-200:]
-        raise PdfError(f"LibreOffice non è riuscito a convertire il file. {detail}")
+        raise PdfError(tr("LibreOffice non è riuscito a convertire il file. {0}").format(detail))
     return out
 
 
-PDFA_DEF = """%!
+PDFA_DEF = ("""%!
 [/_objdef {{icc}} /type /stream /OBJ pdfmark
 [{{icc}} << /N 3 >> /PUT pdfmark
 [{{icc}} ({icc}) (r) file /PUT pdfmark
@@ -364,7 +366,7 @@ PDFA_DEF = """%!
 [{{intent}} << /Type /OutputIntent /S /GTS_PDFA1 /DestOutputProfile {{icc}}
   /OutputConditionIdentifier (sRGB) >> /PUT pdfmark
 [{{Catalog}} << /OutputIntents [ {{intent}} ] >> /PUT pdfmark
-"""
+""")
 
 
 def to_pdfa(source: Path, out: Path, work: Path) -> None:
@@ -372,7 +374,7 @@ def to_pdfa(source: Path, out: Path, work: Path) -> None:
     from PySide6.QtGui import QColorSpace
     program = paths.find("gs")
     if not program:
-        raise PdfError("Ghostscript non è installato.")
+        raise PdfError(tr("Ghostscript non è installato."))
     icc, setup = work / "srgb.icc", work / "pdfa.ps"
     icc.write_bytes(bytes(QColorSpace(QColorSpace.NamedColorSpace.SRgb).iccProfile()))
     setup.write_text(PDFA_DEF.format(icc=icc.name), encoding="ascii")     # il percorso può avere accenti
@@ -382,7 +384,7 @@ def to_pdfa(source: Path, out: Path, work: Path) -> None:
                      f"-sOutputFile={out}", setup.name, str(source)], timeout=1800, cwd=work)
     if res.returncode or not out.exists():
         detail = (res.stderr or res.stdout).decode(errors="replace").strip()[-250:]
-        raise PdfError(f"Ghostscript non è riuscito a creare il PDF/A. {detail}")
+        raise PdfError(tr("Ghostscript non è riuscito a creare il PDF/A. {0}").format(detail))
 
 
 # ------------------------------------------------------------ confronto
@@ -501,8 +503,11 @@ def compare(old_doc: pymupdf.Document, new_doc: pymupdf.Document, names: tuple[s
     notes: list[str] = []
     for c in changes:
         a, b = (re.sub(r"\s+", " ", " ".join(w.text for w in ws))[:160] for ws in (c.old, c.new))
-        where = f"Pagina {c.new[0].page + 1}" if c.new else f"Pagina {c.old[0].page + 1} (prima)"
-        notes.append(f"{where}: " + (f"«{a}» diventa «{b}»" if a and b else f"tolto «{a}»" if a else f"aggiunto «{b}»"))
+        where = (tr("Pagina {0}").format(c.new[0].page + 1) if c.new
+                 else tr("Pagina {0} (prima)").format(c.old[0].page + 1))
+        what = (tr("«{0}» diventa «{1}»").format(a, b) if a and b
+                else tr("tolto «{0}»").format(a) if a else tr("aggiunto «{0}»").format(b))
+        notes.append(f"{where}: {what}")
         for doc, words, color in ((old, c.old, red), (new, c.new, green)):
             rows: dict[tuple, pymupdf.Rect] = {}
             for w in words:
@@ -517,9 +522,10 @@ def compare(old_doc: pymupdf.Document, new_doc: pymupdf.Document, names: tuple[s
     touched_new = {w.page for c in changes for w in c.new}
     for n, (i, j) in enumerate(pairs):
         if i is None or j is None:
-            notes.append(f"Pagina {j + 1}: aggiunta" if i is None else f"Pagina {i + 1} (prima): tolta")
+            notes.append(tr("Pagina {0}: aggiunta").format(j + 1) if i is None
+                         else tr("Pagina {0} (prima): tolta").format(i + 1))
         elif i not in touched_old and j not in touched_new and (box := _graphic_change(old[i], new[j])):
-            notes.append(f"Pagina {j + 1}: cambia la grafica, il testo è uguale")
+            notes.append(tr("Pagina {0}: cambia la grafica, il testo è uguale").format(j + 1))
             new[j].draw_rect(box + (-3, -3, 3, 3), color=blue, width=1.5)
         progress(n + 1, len(pairs))
 
@@ -529,9 +535,11 @@ def compare(old_doc: pymupdf.Document, new_doc: pymupdf.Document, names: tuple[s
         ra = old[i].rect if i is not None else new[j].rect
         rb = new[j].rect if j is not None else ra
         page = out.new_page(width=ra.width + rb.width + 12, height=max(ra.height, rb.height) + head)
-        for doc, k, r, x, title, color in ((old, i, ra, 0, "Prima", red), (new, j, rb, ra.width + 12, "Dopo", green)):
-            page.insert_text((x + 10, 17), f"{title}, pagina {k + 1}" if k is not None else f"{title}: nessuna pagina",
-                             fontsize=11, fontname="hebo", color=color)
+        for doc, k, r, x, title, color in ((old, i, ra, 0, tr("Prima"), red),
+                                           (new, j, rb, ra.width + 12, tr("Dopo"), green)):
+            caption = (tr("{0}, pagina {1}").format(title, k + 1) if k is not None
+                       else tr("{0}: nessuna pagina").format(title))
+            page.insert_text((x + 10, 17), caption, fontsize=11, fontname="hebo", color=color)
             if k is not None:
                 page.show_pdf_page(pymupdf.Rect(x, head, x + r.width, head + r.height), doc, k)
         page.draw_line((ra.width + 6, 0), (ra.width + 6, page.rect.height), color=(.6, .6, .6), width=1)
@@ -542,13 +550,13 @@ def compare(old_doc: pymupdf.Document, new_doc: pymupdf.Document, names: tuple[s
 def _summary(out: pymupdf.Document, notes: list[str], names: tuple[str, str]) -> None:
     font, bold = pymupdf.Font("helv"), pymupdf.Font("hebo")
     width, height, left = 595, 842, 50
-    rows = [("Confronto tra due versioni", bold, 20), (f"Prima: {names[0]}", font, 10.5),
-            (f"Dopo: {names[1]}", font, 10.5), ("", font, 6),
-            (f"{len(notes)} differenze" if len(notes) != 1 else "1 differenza", bold, 13)]
+    rows = [(tr("Confronto tra due versioni"), bold, 20), (tr("Prima: {0}").format(names[0]), font, 10.5),
+            (tr("Dopo: {0}").format(names[1]), font, 10.5), ("", font, 6),
+            (tr("{0} differenze").format(len(notes)) if len(notes) != 1 else tr("1 differenza"), bold, 13)]
     if notes:
-        rows.append(("Nelle pagine che seguono: rosso barrato = tolto, verde = aggiunto, "
-                     "riquadro blu = grafica diversa.", font, 9.5))
-    rows += [("", font, 4)] + [(n, font, 10.5) for n in (notes or ["I due documenti sono uguali."])]
+        rows.append((tr("Nelle pagine che seguono: rosso barrato = tolto, verde = aggiunto, "
+                     "riquadro blu = grafica diversa."), font, 9.5))
+    rows += [("", font, 4)] + [(n, font, 10.5) for n in (notes or [tr("I due documenti sono uguali.")])]
     y, writer, pages = height, None, []
     for text, f, size in rows:
         line, wrapped = "", []

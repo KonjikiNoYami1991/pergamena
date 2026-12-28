@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# le prove leggono i testi in italiano; le altre lingue le prova test_i18n
+os.environ["PERGAMENA_LANG"] = os.environ.get("PERGAMENA_PROVE_LINGUA", "it")
 
 import pymupdf
 import pytest

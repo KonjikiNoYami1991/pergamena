@@ -1,261 +1,440 @@
+<div align="center">
+
+<img src="pergamena/assets/pergamena.svg" width="104" alt="">
+
 # Pergamena
 
-Lettore ed editor PDF per Linux, macOS e Windows: accessibile, senza pubblicità e senza account.
-I documenti restano sul tuo computer.
+**A PDF reader and editor that respects you: accessible, ad-free, account-free.**<br>
+**Un lettore ed editor PDF che ti rispetta: accessibile, senza pubblicità, senza account.**
 
-![Schermata iniziale con tutti gli strumenti](docs/inizio.png)
+[English](#english) · [Italiano](#italiano)
 
-## Installazione
+![Linux, macOS, Windows, Android](https://img.shields.io/badge/Linux%20·%20macOS%20·%20Windows%20·%20Android-64--bit-b4391f)
+![Six languages](https://img.shields.io/badge/languages-it%20·%20en%20·%20fr%20·%20de%20·%20es%20·%20pt-1c5fd1)
+![No ads, no account](https://img.shields.io/badge/ads%20%26%20accounts-none-1d7040)
+![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-6b4fa0)
 
-Su Windows e macOS Pergamena si installa dai sorgenti: lo script scarica [uv](https://docs.astral.sh/uv/), una copia
-privata di Python e le librerie (circa 250 MB), poi controlla che tutto funzioni. Python non va installato a mano.
+</div>
 
-### Windows 11 e 10 (64 bit)
+---
 
-Serve [Git](https://git-scm.com): `winget install -e --id Git.Git`, poi riapri PowerShell. Non servono diritti di
-amministratore.
+<a name="english"></a>
 
-```powershell
-git clone https://github.com/KonjikiNoYami1991/pergamena "$HOME\pergamena"
-powershell -ExecutionPolicy Bypass -File "$HOME\pergamena\install.ps1"
-```
+## English
 
-Pergamena compare nel menu Start e in «Apri con». Per usarla sempre con i PDF: Impostazioni > App > App predefinite.
-Per aggiornare: `git -C "$HOME\pergamena" pull` e di nuovo il secondo comando. Per toglierla: Impostazioni > App.
+Pergamena opens, annotates, edits, converts, signs and protects PDF files on Linux, macOS and Windows, with a
+companion app for Android. Your documents never leave your computer.
 
-### macOS 14 o successivo
+![Start screen with every tool one click away](docs/en/home.png)
 
-Servono gli strumenti a riga di comando di Apple, che comprendono Git: `xcode-select --install`.
+### Why you might like it
 
-```bash
-git clone https://github.com/KonjikiNoYami1991/pergamena ~/pergamena
-~/pergamena/install.sh
-```
+| | |
+|---|---|
+| 📖 **Read comfortably** | Tabs, thumbnails, typo-tolerant search (also across a whole folder), two views of the same document, reading ruler, read-aloud. |
+| ✍️ **Annotate and fill in** | Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials. |
+| 🛠️ **Really edit** | Rewrite paragraphs with automatic line breaks, find and replace, move and swap images, create and fix links. |
+| 🔄 **Convert both ways** | PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract built in. |
+| 🪶 **Shrink files properly** | Ready-made presets you can change, settings file by file, true resulting size, never a file heavier than the original. |
+| 🔏 **Sign and verify** | Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks. |
+| 📚 **Many files at once** | Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders. |
+| ♿ **Accessible by design** | Four themes with tested WCAG AA contrast, interface up to 200%, full keyboard use, names exposed to screen readers. |
 
-Lo script crea `Pergamena.app` sul tuo Mac e la mette in Applicazioni. L'app non è firmata con un certificato Apple:
-funziona sul Mac che l'ha creata, copiata su un altro verrebbe bloccata da Gatekeeper.
-Per aggiornare: `git -C ~/pergamena pull` e di nuovo il secondo comando. Per toglierla: `~/pergamena/install.sh --uninstall`.
+### It adapts to your system
 
-### Repository privato o pubblico
+- **Language**: Italian, English, French, German, Spanish and Portuguese (Brazilian). Pergamena follows the language
+  of your computer and falls back to English when yours is not among them. You can pick another one in
+  *Settings > Language*; it applies the next time you open the program.
+- **Light, dark and high contrast** follow the system, and switch live when the system does.
+- **Text size** follows the one set on your computer (read at startup), or choose a fixed size from 90% to 200%.
+- **Page ranges are never a quiz**: wherever a tool asks which pages, doing nothing means *all pages*. Two number
+  boxes, *from* and *to*, start on the first and last page; a list such as `1-3, 5, 8-` is there for scattered pages.
 
-Se il repository è privato, Git chiede l'accesso a GitHub: su Windows apre il browser, su macOS conviene
-`brew install gh`, `gh auth login` e poi `gh repo clone KonjikiNoYami1991/pergamena ~/pergamena`.
-Se è pubblico basta un comando, senza Git:
+French, German, Spanish and Portuguese were translated by the author of the code and have not been reviewed by
+native speakers yet: corrections are welcome. The details of signature verification are available in Italian and
+English; other languages show them in English.
+
+### Install
+
+Pergamena has no published release yet, so on every system it is installed from source. The script downloads
+[uv](https://docs.astral.sh/uv/), a private copy of Python and the libraries (about 250 MB), then checks that
+everything works. You do not need to install Python yourself.
+
+**Windows 11 and 10 (64-bit)**, no administrator rights needed:
 
 ```powershell
 irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
 ```
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
-```
+Pergamena appears in the Start menu and under "Open with". To update, run the command again. To remove it:
+Settings > Apps.
 
-### Linux
-
-I pacchetti si scaricano dalle versioni pubblicate su GitHub. Finché non ce n'è una, si creano dai sorgenti con
-`packaging/build-all.sh` (vedi Sviluppo).
-
-Un solo comando, uguale per tutti: riconosce la distribuzione, scarica l'ultima versione, la controlla e la installa.
+**macOS 14 or later (Apple silicon)**:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 ```
 
-Oppure scarica e installa a mano:
+The script builds `Pergamena.app` on your Mac and puts it in Applications. The app is not signed with an Apple
+certificate: it runs on the Mac that built it, while a copy moved to another Mac would be stopped by Gatekeeper.
+
+**Linux (Debian, Fedora and Arch families, x86_64 and aarch64)**: until a release is published, build the packages
+from source with Docker, then install the one for your distribution.
 
 ```bash
-# Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.11.0/pergamena_0.11.0_amd64.deb
-sudo apt install ./pergamena_0.11.0_amd64.deb
-
-# Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.11.0/pergamena-0.11.0-1.x86_64.rpm
-sudo dnf install ./pergamena-0.11.0-1.x86_64.rpm
-
-# Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.11.0/pergamena-0.11.0-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.11.0-1-x86_64.pkg.tar.zst
+git clone https://github.com/KonjikiNoYami1991/pergamena && cd pergamena
+packaging/build-all.sh
+sudo apt install ./dist/pergamena_*.deb          # Debian 13, Ubuntu 24.04, Mint 22 and later
+sudo dnf install ./dist/pergamena-*.rpm          # Fedora 43 and later
+sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
 ```
 
-Serve un sistema a 64 bit con glibc 2.39 o successiva. Per i processori ARM a 64 bit (aarch64: Raspberry Pi 5,
-portatili Snapdragon, Asahi) i file si chiamano `_arm64.deb`, `.aarch64.rpm` e `-aarch64.pkg.tar.zst`, e il comando
-unico sceglie da solo. Per aggiornare ripeti il comando.
-Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
+Once a release exists, the same one-line `install.sh` command used on macOS recognises the distribution, downloads
+the latest package, checks it and installs it. A 64-bit system with glibc 2.39 or later is required.
 
-Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.11.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+**Android (phones and tablets, Android 8 and later)**: see [android/](android/README.md). Same six languages, same
+look, reading, annotation, editing, scanning with OCR, signing and verification. It has only ever been tried on a
+simulated Android, never on a real device.
 
-### Quali processori, e i pacchetti già pronti
+<details>
+<summary><b>Processors, ready-made packages and optional programs</b></summary>
 
-Tutto è a 64 bit; non esistono versioni a 32 bit.
+Everything is 64-bit; there are no 32-bit builds.
 
-| Sistema | Intel e AMD (x86_64) | ARM a 64 bit |
+| System | Intel and AMD (x86_64) | 64-bit ARM |
 |---|---|---|
-| Linux | pacchetti deb, rpm e Arch | pacchetti deb, rpm e Arch (aarch64) |
-| Windows | `install.ps1`, oppure la cartella portatile | la stessa versione x64, che Windows 11 per ARM fa girare in emulazione: JPEG di qualità e Tesseract non esistono ancora compilati per ARM su Windows |
-| macOS | non previsto: PyMuPDF e cryptography, nelle versioni usate, non si pubblicano più compilate per i Mac Intel | Apple silicon (M1 e successivi), con `install.sh` oppure l'app già pronta |
+| Linux | deb, rpm and Arch packages | deb, rpm and Arch packages (aarch64) |
+| Windows | `install.ps1`, or the portable folder | the same x64 build, emulated by Windows 11 on ARM |
+| macOS | not available: the libraries used are no longer published for Intel Macs | Apple silicon (M1 and later) |
 
-Quando una versione viene pubblicata, tra i suoi file ci sono anche `Pergamena-…-windows-x64.zip` (si scompatta dove
-vuoi e si apre `pergamena.exe`: niente menu Start né «Apri con», per quelli usa `install.ps1`) e
-`Pergamena-…-macos-arm64.zip` (si scompatta e si trascina in Applicazioni). Nessuno dei due è firmato: Windows
-SmartScreen e Gatekeeper avvisano alla prima apertura. Sul Mac, se l'app viene bloccata: Impostazioni di Sistema >
-Privacy e sicurezza > «Apri comunque». I pacchetti li costruisce GitHub con il pulsante «Run workflow»: restano in una bozza privata finché non si spunta
-«Pubblica la versione»; quelli per
-ARM, Windows e macOS non sono ancora mai stati costruiti né provati.
+When a release is published it also contains `Pergamena-…-windows-x64.zip` (unzip anywhere and open
+`pergamena.exe`) and `Pergamena-…-macos-arm64.zip`. Neither is signed: Windows SmartScreen and Gatekeeper warn the
+first time. The Fedora package is not signed either.
 
-### Android (telefoni e tablet, da Android 8)
+Some features use programs already on your system; when one is missing, Pergamena tells you how to get it.
 
-Nella cartella [android/](android/README.md): lettura, annotazioni, modifica di testo e immagini col dito, compilazione
-e firma, scansione con la fotocamera, OCR con Tesseract (italiano e inglese, processori ARM a 64 bit), strumenti per le
-pagine, verifica e firma digitale. L'unico permesso è la rete, usata solo per controllare la revoca delle firme quando
-lo si chiede. Provata solo con Android simulato, mai su un dispositivo vero.
-
-### Programmi facoltativi
-
-Alcune funzioni usano programmi del sistema. Se mancano, Pergamena dice come installarli.
-
-| Per | Windows | macOS (con [Homebrew](https://brew.sh)) |
+| For | Windows | macOS (with [Homebrew](https://brew.sh)) |
 |---|---|---|
 | Word, Excel, PowerPoint: LibreOffice | `winget install -e --id TheDocumentFoundation.LibreOffice` | `brew install --cask libreoffice` |
 | PDF/A: Ghostscript | `winget install -e --id ArtifexSoftware.GhostScript` | `brew install ghostscript` |
 
-Il riconoscimento del testo (Tesseract) è già dentro Pergamena, con italiano e inglese. Le altre lingue si scaricano
-dalla finestra dell'OCR. Solo su macOS 14 serve il Tesseract di Homebrew: ci pensa `install.sh`.
+Text recognition (Tesseract) is inside Pergamena with Italian and English; other languages are downloaded from the
+OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher espeak-ng ghostscript`.
 
-Prima di leggere, Pergamena prepara la pagina: la raddrizza, la gira dal verso giusto se è capovolta o coricata,
-toglie ombre, carta colorata e i puntini dei fax. Su un banco di 43 pagine con testo noto (italiano e inglese, 39
-costruite e rovinate apposta, 4 scansioni vere del progetto Tesseract) i caratteri sbagliati scendono dal 14,9% allo
-0,9%; quasi tutto il guadagno viene da pagine storte, capovolte, in ombra e fotografate. Resta debole la pagina
-fotografata curva, come quella di un libro aperto (dal 3 al 9% di errori), e il verso si corregge solo con il
-Tesseract incluso, non con quello di Homebrew. I modelli più grandi di Tesseract («best») sul banco non hanno dato
-vantaggi misurabili e sono due volte e mezzo più lenti: restano quelli veloci.
-Su Arch voce e PDF/A si aggiungono con:
-`sudo pacman -S speech-dispatcher espeak-ng ghostscript`
+</details>
 
-## Cosa fa
+### What it does, in detail
 
-- **Leggi**: schede, miniature, ricerca anche con errori di battitura e in un'intera cartella, una o due pagine, due
-  viste dello stesso documento, avanti e indietro fra i punti visitati, scorrimento automatico, stampa.
-- **Segnalibri**: si rinominano, si riordinano, si annidano o si creano da soli dai titoli.
-- **Annota**: evidenzia testo o aree, note, richiami, timbri, penna, forme, nuvole di revisione, misure in scala.
-  I commenti hanno risposte, stato, filtro e un riepilogo in HTML, CSV o testo.
-- **Compila e firma**: campi con Tab e Spazio, spunte, croci e data dove i campi non ci sono, firma e sigla a mano,
-  firma digitale. Crea campi, anche riconoscendo da sola righe e caselle.
-- **Firma digitale**: con un certificato in un file .p12 o .pfx. PDF firmato (PAdES) o busta .p7m (CAdES), marca
-  temporale e validità a lungo termine. Anche su molti file insieme: la password una volta sola, esito per ogni
-  file, si riprovano solo quelli non riusciti. Ogni firma viene controllata prima di essere salvata.
-- **Modifica**: riscrive i paragrafi andando a capo da sola, con stile, colore, allineamento ed elenchi; trova e
-  sostituisce; sposta, ridimensiona, allinea e cambia le immagini; crea e corregge i collegamenti.
-- **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, unisce, ritaglia, filigrana, numeri, intestazioni,
-  carta intestata, più pagine per foglio, opuscolo, poster, pagine doppie. Divide per pagine, intervalli, segnalibri,
-  pagine vuote o peso.
-- **Converti**: da PDF a Word, ODT, RTF, Excel, HTML, Markdown, testo e immagini rispettando lo stile; da Word, Excel,
-  PowerPoint, immagini, testo e Markdown a PDF; OCR, raddrizzamento, scala di grigi, PDF/A-2b, riduzione del peso.
-  Per Word e LibreOffice scegli l'impaginazione: *scorrevole*
-  (testo continuo, comodo da riscrivere), *fedele* (ogni riquadro al suo posto in caselle di testo, per manuali,
-  cataloghi e volantini) oppure *automatica*, che guarda le pagine e decide.
-- **Riduci il peso**: una finestra sola per uno o molti PDF. Preset pronti (Schermo, E-mail, Stampa, Massima qualità,
-  Solo pulizia) che puoi cambiare, salvare con un nome, rinominare, eliminare e ripristinare; sotto, i parametri:
-  risoluzione per immagini a colori, in grigio e in bianco e nero, qualità delle foto, scala di grigi, caratteri,
-  dati del documento, miniature, oggetti inutili, struttura. Ogni file segue le impostazioni comuni oppure ha le
-  sue: scegli uno o più file e il pannello regola solo quelli, l'elenco dice a parole chi è diverso e come, e le
-  impostazioni si copiano da un file all'altro. Il peso nuovo è quello vero, ricalcolato a ogni scelta, con il
-  risparmio per file e totale. C'è il peso massimo (per esempio il limite della posta), un consiglio per ogni
-  documento e il confronto prima e dopo. Le foto usano jpegli e MozJPEG, con riduzione Lanczos in luce lineare;
-  disegni, schermate e bianco e nero restano senza perdita; un JPEG già leggero non viene ricompresso; testo e
-  disegni non diventano mai immagini; non esce mai un file più pesante dell'originale. Se vuoi, una **cartella
-  sorvegliata**: ogni PDF che ci metti viene alleggerito da solo e la copia va nella sottocartella «Alleggeriti».
-  È spenta finché non la accendi, mentre è accesa si vede nella barra in basso, e gli originali restano intatti.
-- **Campi che si calcolano da soli**: in «Crea un modulo» scegli il campo del risultato, l'operazione e i campi da cui
-  prendere i numeri. Il calcolo resta nel PDF e funziona anche in Acrobat. I numeri si scrivono con la virgola.
-- **Da pagina web a PDF**: scrivi l'indirizzo e Pergamena fa aprire la pagina, senza finestra, al browser che hai già
-  (Chrome, Edge, Chromium, Brave o Vivaldi), poi la stampa in PDF con testo vero e collegamenti. Niente browser
-  incorporato, quindi niente centinaia di megabyte in più.
-- **Stampa in Pergamena, senza driver**: su macOS, in qualsiasi finestra di stampa, il menu PDF in basso ha la voce
-  «Apri in Pergamena» (la mette `install.sh`). Su Windows scegli la stampante «Microsoft Print to PDF», su Linux
-  «Stampa su file», e apri il risultato: Pergamena non installa stampanti finte né driver.
-- **Molti file insieme**: conversioni nei due sensi, OCR, riduzione del peso, PDF/A, password, filigrana, numeri di
-  pagina, dividere, unire, controllo delle firme, firma e stampa. Aggiungi file o cartelle intere con le
-  sottocartelle, scegli una volta le opzioni, la cartella dei risultati e come chiamarli. Un file che non va non
-  ferma gli altri: ognuno ha il suo esito, c'è un riepilogo da salvare e si riprovano solo quelli non riusciti.
-  Nessun file viene mai sovrascritto.
-- **Fatture elettroniche**: apre XML e `.p7m` della FatturaPA in forma leggibile, con gli allegati.
-- **Proteggi**: oscuramento reale, pulizia dei dati nascosti, AES-256.
-- **Verifica le firme** di PDF, `.p7m`, `.p7s` e XML con il motore di
-  [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader): integrità, catena di fiducia, Trusted List AgID, revoche,
-  marche temporali, requisiti eIDAS, rapporto da salvare.
-- **Confronta**: due versioni affiancate con l'elenco delle differenze di testo e grafica.
+- **Read**: tabs, thumbnails, search that forgives typos and can cover a whole folder, one or two pages, two views
+  of the same document, back and forward between visited places, automatic scrolling, printing.
+- **Bookmarks**: rename, reorder, nest, or create them automatically from headings.
+- **Annotate**: highlight text or areas, notes, callouts, stamps, pen, shapes, revision clouds, measurements to scale.
+  Comments have replies, status, filters and a summary in HTML, CSV or text.
+- **Fill in and sign**: fields with Tab and Space; ticks, crosses and dates where there are no fields; handwritten
+  signature and initials. Create fields too, finding lines and boxes automatically, including fields that calculate
+  themselves (sum, product, average, minimum, maximum) and keep working in Acrobat.
+- **Digital signature** with a certificate in a .p12 or .pfx file: signed PDF (PAdES) or .p7m envelope (CAdES),
+  timestamp and long-term validity. Also on many files: one password request, an outcome for each file, only the
+  failed ones are retried. Every signature is checked before it is saved.
+- **Edit**: rewrites paragraphs with style, colour, alignment and lists; find and replace; move, resize, align and
+  swap images; create and fix links.
+- **Pages**: reorder, rotate, delete, duplicate, insert, extract, merge, crop, watermark, numbers, headers,
+  letterhead, several pages per sheet, booklet, poster. Split by pages, ranges, bookmarks, blank pages or size.
+- **Convert**: PDF to Word, ODT, RTF, Excel, PowerPoint, EPUB, HTML, Markdown, text and images, keeping the style;
+  Word, Excel, PowerPoint, images, text, Markdown and web pages to PDF; OCR, deskewing, greyscale, PDF/A-2b. For
+  Word and LibreOffice choose the layout: *flowing* (easy to rewrite), *faithful* (every box in its place, for
+  manuals and flyers) or *automatic*.
+- **OCR that prepares the page first**: it straightens it, turns it the right way up, removes shadows, coloured
+  paper and fax specks. On a bench of 43 pages with known text, wrong characters drop from 14.9% to 0.9%. Curved
+  photos of an open book remain weak (3 to 9% errors).
+- **Reduce file size**: one window for one or many PDFs, presets you can edit and add, every parameter in view,
+  settings file by file, a maximum size target, and a before/after comparison. Photos use jpegli and MozJPEG;
+  drawings and black-and-white stay lossless; text never becomes an image. An optional **watched folder** lightens
+  every PDF dropped into it.
+- **Web page to PDF** using the Chrome-family browser you already have, with real text and links.
+- **E-invoices**: opens Italian FatturaPA XML and `.p7m` files in readable form, with attachments.
+- **Protect**: true redaction, removal of hidden data, AES-256 passwords.
+- **Verify signatures** in PDF, `.p7m`, `.p7s` and XML with the
+  [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader) engine: integrity, chain of trust, AgID Trusted List,
+  revocation, timestamps, eIDAS requirements, a report to save.
+- **Compare** two versions side by side, with the list of differences in text and graphics.
 
-![Confronto tra due versioni](docs/confronto.png)
+![Two versions compared side by side](docs/en/compare.png)
 
-`Ctrl+K` trova ogni comando scrivendone il nome. `F1` elenca le scorciatoie.
+`Ctrl+K` finds any command by name. `F1` lists the shortcuts.
 
-## Accessibilità
+![Dark theme while annotating](docs/en/dark.png)
 
-Quattro temi con contrasto WCAG AA verificato dai test, interfaccia fino al 200%, colori della pagina a scelta,
-righello di lettura, pannello **Lettura facile** (F7) con testo ingrandibile, lettura ad alta voce (F8) e nomi
-dei controlli esposti agli screen reader. Ciò che si trascina si può fare anche con due tocchi, e gli strumenti di
-disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
+### Accessibility
 
-## Limiti noti
+Four themes whose WCAG AA contrast is verified by the tests, an interface that scales to 200%, page colours of your
+choice, a reading ruler, the **Easy reading** panel (F7) with resizable text, read-aloud (F8), and control names
+exposed to screen readers in every language. Anything that is dragged can also be done with two taps, and the
+drawing tools work from the keyboard. Automated tests open every window in each language and fail if a label is
+cut off or a control has no name.
 
-- La modifica del testo lavora su testo orizzontale. Se servono lettere che il carattere incorporato non contiene,
-  usa il più simile installato e lo segnala. Bordi di tabella e immagini non si spostano con il testo.
-- Firma digitale: solo con un certificato in un file. Smart card, chiavette e firma remota dei provider non ci
-  sono: per quelle serve il programma del provider, e Pergamena poi verifica il risultato. La firma a mano è solo un
-  segno grafico.
-- La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
-  Un commento aggiunto dopo la firma lascia intatti i byte firmati ma viene segnalato come modifica.
-- macOS e Windows sono nuovi: vedi «Stato delle prove».
-- Moduli: i calcoli già presenti in un PDF vengono eseguiti, e puoi crearne di semplici (somma, prodotto, media,
-  minimo, massimo). Formule scritte a mano non si creano da qui. I moduli XFA di Adobe, quelli «dinamici» di certi
-  enti, non sono supportati: Pergamena ti avvisa quando ne apri uno. I pulsanti che inviano dati o aprono finestre
-  non fanno nulla.
-- Da pagina web a PDF richiede un browser della famiglia di Chrome: con solo Firefox o Safari non funziona. Le pagine
-  dietro un accesso escono come le vede chi non è entrato. La voce nel menu PDF del Mac non è stata provata su un
-  Mac vero.
-- I campi e i segnalibri creati da soli sono dedotti dall'aspetto della pagina: vanno controllati.
-- La copia leggibile di una fattura è una comodità: fa fede l'XML.
-- Un ritaglio nasconde soltanto: per eliminare dati usa l'oscuramento.
-- Riduci il peso: il bianco e nero usa CCITT G4 e non JBIG2, che non ha un codificatore libero pronto per tutti e tre
-  i sistemi. Le immagini in CMYK, JPEG 2000 o con colori speciali restano come sono. Una copia compressa di un PDF
-  firmato non conserva la validità della firma, e la finestra lo ricorda.
-  La cartella sorvegliata lavora solo mentre Pergamena è aperta.
-- La conversione ricostruisce testo, stili, colonne, tabelle e immagini. I caratteri non installati vengono sostituiti,
-  i grafici diventano immagini, nelle scansioni grassetto e corsivo possono perdersi. ODT e RTF richiedono LibreOffice.
-- Il raddrizzamento e l'impaginazione creano un documento nuovo, senza collegamenti.
-- L'interfaccia è solo in italiano.
+### Known limits
 
-## Rete
+- Dates are written day/month/year in every language, and amounts in e-invoices keep the Italian format.
+- The language changes at the next start, not live. The text size is read from the system at startup.
+- Text editing works on horizontal text; table borders and images do not move with the text.
+- Digital signature only with a certificate file. Smart cards, tokens and providers' remote signing are not
+  supported: use the provider's program, then verify the result here. The handwritten signature is only a drawing.
+- Signature verification is technical: Pergamena is not a qualified validation service (art. 33 eIDAS).
+- Forms: existing calculations run and simple ones can be created; Adobe XFA forms are not supported.
+- Web page to PDF needs a Chrome-family browser; Firefox or Safari alone are not enough.
+- Fields and bookmarks created automatically are inferred from the look of the page: check them.
+- Black-and-white compression uses CCITT G4, not JBIG2; CMYK and JPEG 2000 images are left as they are. A
+  compressed copy of a signed PDF no longer carries a valid signature, and the window says so.
+- Conversion rebuilds text, styles, columns, tables and images; missing fonts are replaced and charts become images.
 
-La rete serve solo a queste cose, e il documento non parte mai:
+### Network
 
-- la verifica delle firme scarica la Trusted List da AgID e dalla Commissione europea e chiede ai server delle CA se un
-  certificato è revocato (OCSP, CRL) o chi lo ha emesso;
-- la marca temporale, se indichi un servizio, riceve l'impronta della firma;
-- «Da pagina web a PDF» fa scaricare la pagina al tuo browser, come se la aprissi tu, ma con un profilo vuoto e
-  temporaneo: niente cronologia, niente accessi salvati;
-- le lingue dell'OCR si scaricano da GitHub quando le chiedi.
+The network is used only for the things below, and your document is never sent anywhere:
 
-La verifica in rete si spegne in Impostazioni; allora vale l'ultima lista scaricata o quella inclusa.
+- signature verification downloads the Trusted List from AgID and the European Commission and asks the
+  certification authorities whether a certificate is revoked (this can be turned off in Settings);
+- a timestamp service, if you name one, receives the digest of the signature;
+- "Web page to PDF" lets your own browser download the page, with an empty temporary profile;
+- OCR languages are downloaded from GitHub when you ask for them.
 
-## Stato delle prove
+### How far it has been tested
 
-| Sistema | Provato |
+| System | Tested |
 |---|---|
-| Linux | tutti i test, OCR, conversioni, PDF/A |
-| Windows | test con Python e Qt per Windows dentro Wine, senza schermo; `install.ps1` solo in una simulazione |
-| macOS | librerie disponibili per Apple silicon; `install.sh` solo in una simulazione, l'app non è mai stata avviata su un Mac |
+| Linux x86_64 | the whole test suite, OCR, conversions, PDF/A, packages for the Debian family |
+| Linux aarch64, Windows x64, macOS arm64 | packages built on GitHub, with the test suite and the built-in self-check run on those machines |
+| In people's hands | installed and used on a Windows PC; never opened by a person on a real Mac; screen readers, printers and audio not tried |
 
-## Sviluppo
+### Development and translations
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e . pytest ruff
 python -m pergamena
 python -m pytest
-packaging/build-all.sh      # pacchetti Linux, serve docker
+python packaging/lingue.py      # checks that every language has every text
+packaging/build-all.sh          # Linux packages, needs Docker
 ```
+
+The texts in the code are Italian and act as keys: `tr("Apri…")`. Each language is one file in
+`pergamena/assets/lang/`. To fix a translation, edit the value in that file. To add a language, copy `en.json`,
+translate the values and add the code to `LANGUAGES` in `pergamena/i18n.py`; `PERGAMENA_LANG=de python -m pergamena`
+tries a language without touching the settings.
+
+`pergamena/motore_firme.py` is generated from P7MReader: fixes go there, then
+`python packaging/importa_motore.py ../p7mreader`.
+
+Licence AGPL-3.0-or-later. Third-party components are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+---
+
+<a name="italiano"></a>
+
+## Italiano
+
+Pergamena apre, annota, modifica, converte, firma e protegge i PDF su Linux, macOS e Windows, con un'app sorella
+per Android. I documenti non lasciano mai il tuo computer.
+
+![Schermata iniziale con ogni strumento a portata di clic](docs/it/home.png)
+
+### Perché potrebbe piacerti
+
+| | |
+|---|---|
+| 📖 **Leggi con comodo** | Schede, miniature, ricerca che perdona gli errori di battitura (anche in un'intera cartella), due viste dello stesso documento, righello, lettura ad alta voce. |
+| ✍️ **Annota e compila** | Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano. |
+| 🛠️ **Modifica davvero** | Riscrive i paragrafi andando a capo da sola, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti. |
+| 🔄 **Converti nei due sensi** | Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract già dentro. |
+| 🪶 **Alleggerisci come si deve** | Preset pronti che puoi cambiare, impostazioni file per file, peso vero del risultato, mai un file più pesante dell'originale. |
+| 🔏 **Firma e verifica** | Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS. |
+| 📚 **Molti file insieme** | Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle. |
+| ♿ **Accessibile per progetto** | Quattro temi con contrasto WCAG AA verificato, interfaccia fino al 200%, tutto da tastiera, nomi esposti agli screen reader. |
+
+### Si adatta al tuo sistema
+
+- **Lingua**: italiano, inglese, francese, tedesco, spagnolo e portoghese (del Brasile). Pergamena segue la lingua
+  del computer e, se non è fra queste, usa l'inglese. Puoi sceglierne un'altra in *Impostazioni > Lingua*: vale
+  dalla prossima apertura del programma.
+- **Chiaro, scuro e alto contrasto** seguono il sistema, e cambiano subito quando cambia lui.
+- **La grandezza dei testi** segue quella scelta nel computer (letta all'avvio), oppure ne fissi una dal 90% al 200%.
+- **Gli intervalli di pagine non sono un quiz**: ovunque uno strumento chieda quali pagine, non toccare nulla
+  significa *tutte*. Due caselle numeriche, *da* e *a*, partono dalla prima e dall'ultima pagina; per le pagine
+  sparse c'è l'elenco, per esempio `1-3, 5, 8-`.
+
+Francese, tedesco, spagnolo e portoghese sono stati tradotti da chi ha scritto il codice e non sono ancora stati
+riletti da madrelingua: le correzioni sono benvenute. I dettagli della verifica delle firme sono in italiano e in
+inglese; nelle altre lingue compaiono in inglese.
+
+### Installazione
+
+Pergamena non ha ancora una versione pubblicata, quindi su ogni sistema si installa dai sorgenti. Lo script scarica
+[uv](https://docs.astral.sh/uv/), una copia privata di Python e le librerie (circa 250 MB), poi controlla che tutto
+funzioni. Python non va installato a mano.
+
+**Windows 11 e 10 (64 bit)**, senza diritti di amministratore:
+
+```powershell
+irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
+```
+
+Pergamena compare nel menu Start e in «Apri con». Per aggiornare ripeti il comando. Per toglierla: Impostazioni > App.
+
+**macOS 14 o successivo (Apple silicon)**:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
+```
+
+Lo script crea `Pergamena.app` sul tuo Mac e la mette in Applicazioni. L'app non è firmata con un certificato Apple:
+funziona sul Mac che l'ha creata, mentre una copia portata su un altro Mac verrebbe bloccata da Gatekeeper.
+
+**Linux (famiglie Debian, Fedora e Arch, x86_64 e aarch64)**: finché non c'è una versione pubblicata, i pacchetti si
+creano dai sorgenti con Docker, poi si installa quello della propria distribuzione.
+
+```bash
+git clone https://github.com/KonjikiNoYami1991/pergamena && cd pergamena
+packaging/build-all.sh
+sudo apt install ./dist/pergamena_*.deb          # Debian 13, Ubuntu 24.04, Mint 22 e successivi
+sudo dnf install ./dist/pergamena-*.rpm          # Fedora 43 e successive
+sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
+```
+
+Quando esisterà una versione, lo stesso comando `install.sh` usato su macOS riconoscerà la distribuzione, scaricherà
+l'ultimo pacchetto, lo controllerà e lo installerà. Serve un sistema a 64 bit con glibc 2.39 o successiva.
+
+**Android (telefoni e tablet, da Android 8)**: vedi [android/](android/README.md). Stesse sei lingue, stesso
+aspetto, lettura, annotazioni, modifica, scansione con OCR, firma e verifica. È stata provata solo con Android
+simulato, mai su un dispositivo vero.
+
+<details>
+<summary><b>Processori, pacchetti già pronti e programmi facoltativi</b></summary>
+
+Tutto è a 64 bit; non esistono versioni a 32 bit.
+
+| Sistema | Intel e AMD (x86_64) | ARM a 64 bit |
+|---|---|---|
+| Linux | pacchetti deb, rpm e Arch | pacchetti deb, rpm e Arch (aarch64) |
+| Windows | `install.ps1`, oppure la cartella portatile | la stessa versione x64, che Windows 11 per ARM fa girare in emulazione |
+| macOS | non previsto: le librerie usate non si pubblicano più per i Mac Intel | Apple silicon (M1 e successivi) |
+
+Quando una versione viene pubblicata contiene anche `Pergamena-…-windows-x64.zip` (si scompatta dove vuoi e si apre
+`pergamena.exe`) e `Pergamena-…-macos-arm64.zip`. Nessuno dei due è firmato: Windows SmartScreen e Gatekeeper
+avvisano alla prima apertura. Nemmeno il pacchetto Fedora è firmato.
+
+Alcune funzioni usano programmi già presenti nel sistema; se ne manca uno, Pergamena dice come averlo.
+
+| Per | Windows | macOS (con [Homebrew](https://brew.sh)) |
+|---|---|---|
+| Word, Excel, PowerPoint: LibreOffice | `winget install -e --id TheDocumentFoundation.LibreOffice` | `brew install --cask libreoffice` |
+| PDF/A: Ghostscript | `winget install -e --id ArtifexSoftware.GhostScript` | `brew install ghostscript` |
+
+Il riconoscimento del testo (Tesseract) è già dentro Pergamena con italiano e inglese; le altre lingue si scaricano
+dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speech-dispatcher espeak-ng ghostscript`.
+
+</details>
+
+### Cosa fa, nel dettaglio
+
+- **Leggi**: schede, miniature, ricerca che perdona gli errori e può coprire un'intera cartella, una o due pagine,
+  due viste dello stesso documento, avanti e indietro fra i punti visitati, scorrimento automatico, stampa.
+- **Segnalibri**: si rinominano, si riordinano, si annidano o si creano da soli dai titoli.
+- **Annota**: evidenzia testo o aree, note, richiami, timbri, penna, forme, nuvole di revisione, misure in scala.
+  I commenti hanno risposte, stato, filtro e un riepilogo in HTML, CSV o testo.
+- **Compila e firma**: campi con Tab e Spazio; spunte, croci e data dove i campi non ci sono; firma e sigla a mano.
+  Crea anche i campi, riconoscendo da sola righe e caselle, compresi quelli che si calcolano da soli (somma,
+  prodotto, media, minimo, massimo) e continuano a funzionare in Acrobat.
+- **Firma digitale** con un certificato in un file .p12 o .pfx: PDF firmato (PAdES) o busta .p7m (CAdES), marca
+  temporale e validità a lungo termine. Anche su molti file: la password una volta sola, un esito per ogni file, si
+  riprovano solo quelli non riusciti. Ogni firma viene controllata prima di essere salvata.
+- **Modifica**: riscrive i paragrafi con stile, colore, allineamento ed elenchi; trova e sostituisce; sposta,
+  ridimensiona, allinea e cambia le immagini; crea e corregge i collegamenti.
+- **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, unisce, ritaglia, filigrana, numeri,
+  intestazioni, carta intestata, più pagine per foglio, opuscolo, poster. Divide per pagine, intervalli, segnalibri,
+  pagine vuote o peso.
+- **Converti**: da PDF a Word, ODT, RTF, Excel, PowerPoint, EPUB, HTML, Markdown, testo e immagini rispettando lo
+  stile; da Word, Excel, PowerPoint, immagini, testo, Markdown e pagine web a PDF; OCR, raddrizzamento, scala di
+  grigi, PDF/A-2b. Per Word e LibreOffice scegli l'impaginazione: *scorrevole* (comoda da riscrivere), *fedele*
+  (ogni riquadro al suo posto, per manuali e volantini) oppure *automatica*.
+- **Un OCR che prima prepara la pagina**: la raddrizza, la gira dal verso giusto, toglie ombre, carta colorata e i
+  puntini dei fax. Su un banco di 43 pagine con testo noto i caratteri sbagliati scendono dal 14,9% allo 0,9%.
+  Restano deboli le foto curve di un libro aperto (dal 3 al 9% di errori).
+- **Riduci il peso**: una finestra sola per uno o molti PDF, preset che puoi modificare e aggiungere, ogni parametro
+  in vista, impostazioni file per file, un peso massimo da rispettare e il confronto prima e dopo. Le foto usano
+  jpegli e MozJPEG; disegni e bianco e nero restano senza perdita; il testo non diventa mai immagine. Se vuoi, una
+  **cartella sorvegliata** alleggerisce da sola ogni PDF che ci metti.
+- **Da pagina web a PDF** con il browser della famiglia di Chrome che hai già, con testo vero e collegamenti.
+- **Fatture elettroniche**: apre XML e `.p7m` della FatturaPA in forma leggibile, con gli allegati.
+- **Proteggi**: oscuramento reale, pulizia dei dati nascosti, password AES-256.
+- **Verifica le firme** di PDF, `.p7m`, `.p7s` e XML con il motore di
+  [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader): integrità, catena di fiducia, Trusted List AgID,
+  revoche, marche temporali, requisiti eIDAS, rapporto da salvare.
+- **Confronta** due versioni affiancate, con l'elenco delle differenze di testo e grafica.
+
+![Due versioni a confronto, affiancate](docs/it/compare.png)
+
+`Ctrl+K` trova ogni comando scrivendone il nome. `F1` elenca le scorciatoie.
+
+![Tema scuro mentre si annota](docs/it/dark.png)
+
+### Accessibilità
+
+Quattro temi con contrasto WCAG AA verificato dai test, interfaccia fino al 200%, colori della pagina a scelta,
+righello di lettura, pannello **Lettura facile** (F7) con testo ingrandibile, lettura ad alta voce (F8) e nomi dei
+controlli esposti agli screen reader in ogni lingua. Ciò che si trascina si può fare anche con due tocchi, e gli
+strumenti di disegno funzionano da tastiera. Prove automatiche aprono ogni finestra in ciascuna lingua e falliscono
+se un'etichetta è tagliata o un controllo non ha nome.
+
+### Limiti noti
+
+- Le date si scrivono giorno/mese/anno in tutte le lingue, e gli importi delle fatture restano nel formato italiano.
+- La lingua cambia alla prossima apertura, non subito. La grandezza dei testi del sistema si legge all'avvio.
+- La modifica del testo lavora su testo orizzontale; bordi di tabella e immagini non si spostano con il testo.
+- Firma digitale solo con un certificato in un file. Smart card, chiavette e firma remota dei provider non ci sono:
+  usa il programma del provider, poi verifica qui il risultato. La firma a mano è solo un disegno.
+- La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
+- Moduli: i calcoli già presenti vengono eseguiti e se ne creano di semplici; i moduli XFA di Adobe non sono
+  supportati.
+- Da pagina web a PDF richiede un browser della famiglia di Chrome: Firefox o Safari da soli non bastano.
+- Campi e segnalibri creati da soli sono dedotti dall'aspetto della pagina: vanno controllati.
+- Il bianco e nero si comprime con CCITT G4 e non JBIG2; le immagini CMYK e JPEG 2000 restano come sono. La copia
+  compressa di un PDF firmato non conserva la validità della firma, e la finestra lo ricorda.
+- La conversione ricostruisce testo, stili, colonne, tabelle e immagini; i caratteri mancanti vengono sostituiti e i
+  grafici diventano immagini.
+
+### Rete
+
+La rete serve solo a queste cose, e il documento non parte mai:
+
+- la verifica delle firme scarica la Trusted List da AgID e dalla Commissione europea e chiede alle autorità di
+  certificazione se un certificato è revocato (si spegne in Impostazioni);
+- il servizio di marca temporale, se ne indichi uno, riceve l'impronta della firma;
+- «Da pagina web a PDF» fa scaricare la pagina al tuo browser, con un profilo vuoto e temporaneo;
+- le lingue dell'OCR si scaricano da GitHub quando le chiedi.
+
+### Fin dove è stata provata
+
+| Sistema | Provato |
+|---|---|
+| Linux x86_64 | tutte le prove automatiche, OCR, conversioni, PDF/A, pacchetti per la famiglia Debian |
+| Linux aarch64, Windows x64, macOS arm64 | pacchetti costruiti su GitHub, con le prove automatiche e il controllo interno eseguiti su quelle macchine |
+| In mano alle persone | installata e usata su un PC Windows; mai aperta da una persona su un Mac vero; screen reader, stampanti e audio non provati |
+
+### Sviluppo e traduzioni
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e . pytest ruff
+python -m pergamena
+python -m pytest
+python packaging/lingue.py      # controlla che ogni lingua abbia tutti i testi
+packaging/build-all.sh          # pacchetti Linux, serve Docker
+```
+
+I testi nel codice sono in italiano e fanno da chiave: `tr("Apri…")`. Ogni lingua è un file in
+`pergamena/assets/lang/`. Per correggere una traduzione si cambia il valore in quel file. Per aggiungere una lingua
+si copia `en.json`, si traducono i valori e si aggiunge il codice a `LANGUAGES` in `pergamena/i18n.py`;
+`PERGAMENA_LANG=de python -m pergamena` prova una lingua senza toccare le impostazioni.
 
 `pergamena/motore_firme.py` si genera da P7MReader: le correzioni si fanno lì, poi
 `python packaging/importa_motore.py ../p7mreader`.

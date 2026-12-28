@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from . import marks, verifica
 from .engine import PdfDoc
+from .i18n import tr
 from .speech import Speaker, guess_language, sentences
 from .theme import theme
 from .widgets import button, flow, icon_button, label
@@ -58,38 +59,39 @@ class TocPanel(QWidget):
         super().__init__()
         self.pdf = pdf
         self.page = lambda: 0           # la pagina che si sta guardando, la dà la scheda
-        box = _column(self, "Segnalibri")
+        box = _column(self, tr("Segnalibri"))
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
-        self.tree.setAccessibleName("Segnalibri")
+        self.tree.setAccessibleName(tr("Segnalibri"))
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.empty = label("Nessun segnalibro. Aggiungine uno per ritrovare subito la pagina che stai leggendo, "
-                           "oppure falli creare dai titoli del documento.", "muted", True)
+        self.empty = label(tr("Nessun segnalibro. Aggiungine uno per ritrovare subito la pagina che stai leggendo, "
+                           "oppure falli creare dai titoli del documento."), "muted", True)
         box.addWidget(self.empty)
-        self.auto = button("Crea dai titoli", icon="wand-sparkles", slot=self.fromTitles.emit,
-                           tip="Riconosce titoli e sottotitoli e ne fa un indice")
+        self.auto = button(tr("Crea dai titoli"), icon="wand-sparkles", slot=self.fromTitles.emit,
+                           tip=tr("Riconosce titoli e sottotitoli e ne fa un indice"))
         box.addWidget(self.auto)
         self.filler = _filler()
         box.addWidget(self.filler)
         box.addWidget(self.tree, 1)
-        self.remove = button("Elimina", icon="trash-2", slot=self._delete, tip="Elimina il segnalibro scelto (Canc)")
-        self.more = button("Cambia", icon="pencil", tip="Rinomina, sposta, metti dentro o fuori")
+        self.remove = button(tr("Elimina"), icon="trash-2", slot=self._delete, tip=tr(
+                "Elimina il segnalibro scelto (Canc)"))
+        self.more = button(tr("Cambia"), icon="pencil", tip=tr("Rinomina, sposta, metti dentro o fuori"))
         menu = QMenu(self)
         actions = (
-            ("Rinomina…", "pencil", self._rename),
-            ("Punta alla pagina che vedo", "bookmark", lambda: self._change(
+            (tr("Rinomina…"), "pencil", self._rename),
+            (tr("Punta alla pagina che vedo"), "bookmark", lambda: self._change(
                 lambda k: self.pdf.edit_bookmark(k, page=self.page()))),
-            ("Sposta su", "arrow-up", lambda: self._change(lambda k: self.pdf.move_bookmark(k, -1))),
-            ("Sposta giù", "arrow-down", lambda: self._change(lambda k: self.pdf.move_bookmark(k, 1))),
-            ("Metti dentro il precedente", "chevrons-right", lambda: self._change(
+            (tr("Sposta su"), "arrow-up", lambda: self._change(lambda k: self.pdf.move_bookmark(k, -1))),
+            (tr("Sposta giù"), "arrow-down", lambda: self._change(lambda k: self.pdf.move_bookmark(k, 1))),
+            (tr("Metti dentro il precedente"), "chevrons-right", lambda: self._change(
                 lambda k: self.pdf.nest_bookmark(k, 1))),
-            ("Porta fuori di un livello", "chevrons-left", lambda: self._change(
+            (tr("Porta fuori di un livello"), "chevrons-left", lambda: self._change(
                 lambda k: self.pdf.nest_bookmark(k, -1))))
         self.changes = [menu.addAction(text, slot) for text, _, slot in actions]
         for a, (_, icon, _) in zip(self.changes, actions, strict=True):
             theme.set_icon(a, icon)
         menu.addSeparator()
-        theme.set_icon(menu.addAction("Crea dai titoli", self.fromTitles.emit), "wand-sparkles")
+        theme.set_icon(menu.addAction(tr("Crea dai titoli"), self.fromTitles.emit), "wand-sparkles")
         self.more.setMenu(menu)
         for keys, action in (("F2", 0), ("Ctrl+Up", 2), ("Ctrl+Down", 3), ("Ctrl+Right", 4), ("Ctrl+Left", 5)):
             self.changes[action].setShortcut(QKeySequence(keys))
@@ -97,8 +99,8 @@ class TocPanel(QWidget):
             self.tree.addAction(self.changes[action])
         self.tree.customContextMenuRequested.connect(
             lambda pos: self.tree.currentItem() and menu.exec(self.tree.viewport().mapToGlobal(pos)))
-        box.addWidget(flow(button("Aggiungi", icon="plus", slot=self.addRequested.emit,
-                                  tip="Aggiunge un segnalibro alla pagina corrente"), self.more, self.remove))
+        box.addWidget(flow(button(tr("Aggiungi"), icon="plus", slot=self.addRequested.emit,
+                                  tip=tr("Aggiunge un segnalibro alla pagina corrente")), self.more, self.remove))
         self.tree.itemClicked.connect(lambda it: self.goTo.emit(it.data(0, ROLE)))
         self.tree.itemActivated.connect(lambda it: self.goTo.emit(it.data(0, ROLE)))
         self.tree.currentItemChanged.connect(lambda it, _old: self._enable(it is not None))
@@ -132,7 +134,7 @@ class TocPanel(QWidget):
             item = QTreeWidgetItem(stack[-1][1], [title])
             item.setData(0, ROLE, page)
             item.setData(0, ROLE + 1, index)
-            item.setToolTip(0, f"{title}, pagina {page + 1}")
+            item.setToolTip(0, tr("{0}, pagina {1}").format(title, page + 1))
             stack.append((level, item))
             if index == keep:
                 self.tree.setCurrentItem(item)
@@ -184,53 +186,55 @@ class SearchPanel(QWidget):
         self._start = 0
         self._needle = ""
         self._after = -1
-        box = _column(self, "Cerca")
-        self.field = QLineEdit(placeholderText="Parola o frase, poi Invio")
-        self.field.setAccessibleName("Testo da cercare")
+        box = _column(self, tr("Cerca"))
+        self.field = QLineEdit(placeholderText=tr("Parola o frase, poi Invio"))
+        self.field.setAccessibleName(tr("Testo da cercare"))
         self.field.setClearButtonEnabled(True)
         box.addWidget(self.field)
-        self.case = QCheckBox("Maiuscole e minuscole")
-        self.whole = QCheckBox("Solo parole intere")
-        self.fuzzy = QCheckBox("Tollera errori di battitura")
-        self.fuzzy.setToolTip("Trova anche parole quasi uguali: utile sui documenti passati dall'OCR")
+        self.case = QCheckBox(tr("Maiuscole e minuscole"))
+        self.whole = QCheckBox(tr("Solo parole intere"))
+        self.fuzzy = QCheckBox(tr("Tollera errori di battitura"))
+        self.fuzzy.setToolTip(tr("Trova anche parole quasi uguali: utile sui documenti passati dall'OCR"))
         box.addWidget(self.case)
         box.addWidget(self.whole)
         box.addWidget(self.fuzzy)
         row = QHBoxLayout()
         self.status = label("", "muted")
         row.addWidget(self.status, 1)
-        for name, tip, by in (("chevron-up", "Risultato precedente (Maiusc+F3)", -1),
-                              ("chevron-down", "Risultato successivo (F3)", 1)):
+        for name, tip, by in (("chevron-up", tr("Risultato precedente (Maiusc+F3)"), -1),
+                              ("chevron-down", tr("Risultato successivo (F3)"), 1)):
             b = icon_button(name, tip, lambda d=by: self.step(d))
             row.addWidget(b)
         box.addLayout(row)
         self.swap = QWidget()
         grid = QVBoxLayout(self.swap)
         grid.setContentsMargins(0, 0, 0, 4)
-        self.new = QLineEdit(placeholderText="Sostituisci con")
-        self.new.setAccessibleName("Testo nuovo")
+        self.new = QLineEdit(placeholderText=tr("Sostituisci con"))
+        self.new.setAccessibleName(tr("Testo nuovo"))
         self.new.returnPressed.connect(self._replace)
         grid.addWidget(self.new)
         line = QHBoxLayout()
-        self.one = button("Sostituisci", slot=self._replace, tip="Cambia il risultato scelto e passa al successivo")
-        self.all = button("Tutti", slot=self._replace_all, tip="Cambia tutti i risultati in un colpo solo. "
-                                                               "Un solo Annulla riporta tutto com'era")
+        self.one = button(tr("Sostituisci"), slot=self._replace, tip=tr(
+                "Cambia il risultato scelto e passa al successivo"))
+        self.all = button(tr("Tutti"), slot=self._replace_all, tip=tr("Cambia tutti i risultati in un colpo solo. "
+                                                               "Un solo Annulla riporta tutto com'era"))
         line.addWidget(self.one, 1)
         line.addWidget(self.all, 1)
         grid.addLayout(line)
         self.swap.hide()
-        self.opener = button("Sostituisci…", icon="replace", slot=lambda: self.show_replace(True),
-                             tip="Scrivi al posto del testo trovato (Ctrl+H)")
+        self.opener = button(tr("Sostituisci…"), icon="replace", slot=lambda: self.show_replace(True),
+                             tip=tr("Scrivi al posto del testo trovato (Ctrl+H)"))
         box.addWidget(self.opener)
         box.addWidget(self.swap)
         self.list = QListWidget()
         self.list.setWordWrap(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setAccessibleName("Risultati")
+        self.list.setAccessibleName(tr("Risultati"))
         box.addWidget(self.list, 1)
-        self.mark = button("Segna tutti da oscurare", icon="square-check",
+        self.mark = button(tr("Segna tutti da oscurare"), icon="square-check",
                            slot=lambda: self.markAll.emit(self.hits),
-                           tip="Copre ogni risultato con un riquadro da oscurare. Nulla è rimosso finché non applichi.")
+                           tip=tr("Copre ogni risultato con un riquadro da oscurare. Nulla è rimosso finché non "
+                                  "applichi."))
         self.mark.hide()
         box.addWidget(self.mark)
         self.timer = QTimer(self, singleShot=True, interval=0)
@@ -289,7 +293,7 @@ class SearchPanel(QWidget):
         self.mark.hide()
         self.hitsChanged.emit([], -1)
         self._sync()
-        self.status.setText("Cerco…" if self._needle else "")
+        self.status.setText(tr("Cerco…") if self._needle else "")
         if self._needle:
             self.timer.start()
 
@@ -305,7 +309,7 @@ class SearchPanel(QWidget):
             for hit in found:
                 self.hits.append(hit)
                 if len(self.hits) <= 2000:
-                    item = QListWidgetItem(f"Pagina {hit.page + 1}\n{' '.join(hit.text.split())}")
+                    item = QListWidgetItem(tr("Pagina {0}\n{1}").format(hit.page + 1, ' '.join(hit.text.split())))
                     self.list.addItem(item)
             self._page += 1
         n = len(self.hits)
@@ -316,7 +320,7 @@ class SearchPanel(QWidget):
             if first is not None or self._page >= self.pdf.count:
                 self._show(first or 0)
         if self._page < self.pdf.count:
-            self.status.setText(f"{n} risultati, pagina {self._page} di {self.pdf.count}…")
+            self.status.setText(tr("{0} risultati, pagina {1} di {2}…").format(n, self._page, self.pdf.count))
             self.timer.start()
         else:
             self._sync()
@@ -327,10 +331,10 @@ class SearchPanel(QWidget):
     def _summary(self) -> None:
         n = len(self.hits)
         if n:
-            self.status.setText(f"{self.current + 1} di {n}")
+            self.status.setText(tr("{0} di {1}").format(self.current + 1, n))
         else:
             no_text = not any(self.pdf.has_text(i) for i in range(min(3, self.pdf.count)))
-            self.status.setText("Nessun risultato: serve l'OCR" if no_text else "Nessun risultato")
+            self.status.setText(tr("Nessun risultato: serve l'OCR") if no_text else tr("Nessun risultato"))
 
     def _show(self, k: int) -> None:
         self.current = k
@@ -356,18 +360,18 @@ class CommentsPanel(QWidget):
     replyRequested = Signal(object)
     stateRequested = Signal(object, str)
     exportRequested = Signal()
-    SHOW = (("Tutti", "all"), ("Da chiudere", "open"), ("Chiusi", "closed"), ("Solo con testo", "text"))
+    SHOW = ((tr("Tutti"), "all"), (tr("Da chiudere"), "open"), (tr("Chiusi"), "closed"), (tr("Solo con testo"), "text"))
 
     def __init__(self, pdf: PdfDoc) -> None:
         super().__init__()
         self.pdf = pdf
-        box = _column(self, "Commenti")
+        box = _column(self, tr("Commenti"))
         self.empty = label("", "muted", True)
-        self.find = QLineEdit(placeholderText="Cerca nei commenti")
-        self.find.setAccessibleName("Cerca nei commenti")
+        self.find = QLineEdit(placeholderText=tr("Cerca nei commenti"))
+        self.find.setAccessibleName(tr("Cerca nei commenti"))
         self.find.setClearButtonEnabled(True)
         self.show_ = QComboBox()
-        self.show_.setAccessibleName("Quali commenti mostrare")
+        self.show_.setAccessibleName(tr("Quali commenti mostrare"))
         for text, key in self.SHOW:
             self.show_.addItem(text, key)
         box.addWidget(self.find)
@@ -378,17 +382,17 @@ class CommentsPanel(QWidget):
         self.list = QListWidget()
         self.list.setWordWrap(True)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setAccessibleName("Commenti e annotazioni")
+        self.list.setAccessibleName(tr("Commenti e annotazioni"))
         box.addWidget(self.list, 1)
-        self.reply = button("Rispondi", icon="reply", slot=lambda: self._emit(self.replyRequested))
-        self.state = button("Segna chiuso", icon="circle-check", slot=self._toggle,
-                            tip="Chiude il commento, o lo riapre. Lo vede anche Acrobat")
-        self.edit = button("Modifica", icon="pencil", slot=lambda: self._emit(self.editRequested))
-        self.remove = button("Elimina", icon="trash-2", slot=lambda: self._emit(self.deleteRequested))
+        self.reply = button(tr("Rispondi"), icon="reply", slot=lambda: self._emit(self.replyRequested))
+        self.state = button(tr("Segna chiuso"), icon="circle-check", slot=self._toggle,
+                            tip=tr("Chiude il commento, o lo riapre. Lo vede anche Acrobat"))
+        self.edit = button(tr("Modifica"), icon="pencil", slot=lambda: self._emit(self.editRequested))
+        self.remove = button(tr("Elimina"), icon="trash-2", slot=lambda: self._emit(self.deleteRequested))
         self.actions_ = flow(self.reply, self.state, self.edit, self.remove)
         box.addWidget(self.actions_)
-        self.export = button("Riepilogo…", icon="clipboard-list", slot=self.exportRequested.emit,
-                             tip="Tutti i commenti in un file da leggere, stampare o aprire con Excel")
+        self.export = button(tr("Riepilogo…"), icon="clipboard-list", slot=self.exportRequested.emit,
+                             tip=tr("Tutti i commenti in un file da leggere, stampare o aprire con Excel"))
         box.addWidget(self.export)
         self.list.itemClicked.connect(lambda _i: self._emit(self.picked))
         self.list.itemActivated.connect(lambda _i: self._emit(self.picked))
@@ -400,7 +404,7 @@ class CommentsPanel(QWidget):
         for b in (self.edit, self.remove, self.reply, self.state):
             b.setEnabled(row >= 0)
         a = self.list.item(row).data(ROLE) if row >= 0 else None
-        self.state.setText("Riapri" if a and a.state else "Segna chiuso")
+        self.state.setText(tr("Riapri") if a and a.state else tr("Segna chiuso"))
 
     def _emit(self, signal) -> None:
         item = self.list.currentItem()
@@ -429,9 +433,9 @@ class CommentsPanel(QWidget):
                 if not self._wanted(a):
                     continue
                 text = " ".join(a.text.split())
-                parts = [f"{a.name}, pagina {i + 1}" + (f", {a.author}" if a.author else "")]
+                parts = [tr("{0}, pagina {1}").format(a.name, i + 1) + (f", {a.author}" if a.author else "")]
                 if a.state:
-                    parts[0] = f"✓ {marks.STATES.get(a.state, 'Chiuso')}: {parts[0]}"
+                    parts[0] = f"✓ {marks.STATES.get(a.state, tr('Chiuso'))}: {parts[0]}"
                 parts += [text] * bool(text)
                 parts += [f"↳ {r.author + ': ' if r.author else ''}{' '.join(r.text.split())}" for r in a.replies]
                 item = QListWidgetItem("\n".join(parts))
@@ -440,8 +444,8 @@ class CommentsPanel(QWidget):
                 if a.xref == old:
                     self.list.setCurrentItem(item)
         has = self.list.count() > 0
-        self.empty.setText("Nessun commento corrisponde a questa scelta." if total else
-                           "Ancora nessun commento. Apri Annota per evidenziare, scrivere note o disegnare.")
+        self.empty.setText(tr("Nessun commento corrisponde a questa scelta.") if total else
+                           tr("Ancora nessun commento. Apri Annota per evidenziare, scrivere note o disegnare."))
         self.empty.setVisible(not has)
         self.filler.setVisible(not has)
         self.list.setVisible(has)
@@ -455,7 +459,7 @@ class SignaturesPanel(QWidget):
     signRequested = Signal()
     saveRequested = Signal(object)
 
-    def __init__(self, title: str = "Firme", can_sign: bool = True) -> None:
+    def __init__(self, title: str = tr("Firme"), can_sign: bool = True) -> None:
         super().__init__()
         self.report = None
         self.box = _column(self, title)
@@ -470,13 +474,13 @@ class SignaturesPanel(QWidget):
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         area.setWidget(inner)
         self.box.addWidget(area, 1)
-        self.save = button("Salva rapporto…", icon="download", slot=lambda: self.saveRequested.emit(self.report),
-                           tip="Esito e controlli in una pagina HTML o in un file di testo")
-        self.check = button("Controlla di nuovo", icon="rotate-cw", slot=self.verifyRequested.emit)
+        self.save = button(tr("Salva rapporto…"), icon="download", slot=lambda: self.saveRequested.emit(self.report),
+                           tip=tr("Esito e controlli in una pagina HTML o in un file di testo"))
+        self.check = button(tr("Controlla di nuovo"), icon="rotate-cw", slot=self.verifyRequested.emit)
         self.box.addWidget(self.save)
         self.box.addWidget(self.check)
         if can_sign:
-            self.box.addWidget(button("Firma il documento", icon="signature", slot=self.signRequested.emit))
+            self.box.addWidget(button(tr("Firma il documento"), icon="signature", slot=self.signRequested.emit))
         self.show_report(None)
 
     def _clear(self) -> None:
@@ -507,7 +511,7 @@ class SignaturesPanel(QWidget):
 
     def show_report(self, report) -> None:
         if report is None:
-            self.show_text("Questo documento non è firmato.")
+            self.show_text(tr("Questo documento non è firmato."))
             return
         self._clear()
         self.report = report
@@ -516,8 +520,8 @@ class SignaturesPanel(QWidget):
         if report.error:
             self.body.addWidget(label(report.error, "bad", True))
         elif not report.signatures:
-            self.body.addWidget(label("Nessuna firma digitale presente.", "muted", True))
-        heads = {"ok": "Verificata", "warn": "Attenzione", "bad": "Non valida"}
+            self.body.addWidget(label(tr("Nessuna firma digitale presente."), "muted", True))
+        heads = {"ok": tr("Verificata"), "warn": tr("Attenzione"), "bad": tr("Non valida")}
         for sig in report.signatures:
             level = verifica.level(sig)
             what = "" if sig.tipo == "Firma" else f"{sig.tipo}: "
@@ -531,13 +535,13 @@ class SignaturesPanel(QWidget):
             for note in sig.note:
                 self.body.addWidget(label(note, "small", True))
             if sig.controlli:
-                self._more(f"{len(sig.controlli)} controlli", sig.controlli)
+                self._more(tr("{0} controlli").format(len(sig.controlli)), sig.controlli)
             if sig.requisiti:
-                self._more(f"Requisiti eIDAS, art. {sig.articolo}", sig.requisiti)
+                self._more(tr("Requisiti eIDAS, art. {0}").format(sig.articolo), sig.requisiti)
         for note in report.doc.note:
             self.body.addWidget(label(note, "small", True))
-        self.body.addWidget(label(f"{report.trust}. Verifica tecnica: Pergamena non è un servizio di convalida "
-                                  "qualificato (art. 33 eIDAS).", "small", True))
+        self.body.addWidget(label(tr("{0}. Verifica tecnica: Pergamena non è un servizio di convalida qualificato "
+                                     "(art. 33 eIDAS).").format(report.trust), "small", True))
         for w in self.body.parentWidget().findChildren(QLabel):
             policy = w.sizePolicy()                 # una parola lunga non deve allargare il pannello
             policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
@@ -552,18 +556,19 @@ class AttachmentsPanel(QWidget):
     def __init__(self, pdf: PdfDoc) -> None:
         super().__init__()
         self.pdf = pdf
-        box = _column(self, "Allegati")
-        self.empty = label("Nessun file allegato a questo PDF.", "muted", True)
+        box = _column(self, tr("Allegati"))
+        self.empty = label(tr("Nessun file allegato a questo PDF."), "muted", True)
         self.list = QListWidget()
-        self.list.setAccessibleName("Allegati")
+        self.list.setAccessibleName(tr("Allegati"))
         box.addWidget(self.empty)
         box.addWidget(self.list, 1)
-        self.save = button("Salva con nome…", icon="download",
+        self.save = button(tr("Salva con nome…"), icon="download",
                            slot=lambda: self.saveRequested.emit(self.list.currentRow()))
-        self.remove = button("Elimina", icon="trash-2", slot=lambda: self.deleteRequested.emit(self.list.currentRow()))
+        self.remove = button(tr("Elimina"), icon="trash-2",
+                             slot=lambda: self.deleteRequested.emit(self.list.currentRow()))
         box.addWidget(self.save)
         box.addWidget(self.remove)
-        box.addWidget(button("Aggiungi file", icon="paperclip", slot=self.addRequested.emit))
+        box.addWidget(button(tr("Aggiungi file"), icon="paperclip", slot=self.addRequested.emit))
         self.list.currentRowChanged.connect(self._enable)
 
     def _enable(self, row: int) -> None:
@@ -598,50 +603,51 @@ class ReaderPanel(QWidget):
         box = QVBoxLayout(self)
         box.setContentsMargins(12, 12, 12, 12)
         head = QHBoxLayout()
-        self.title = label("Lettura facile", "h2")
+        self.title = label(tr("Lettura facile"), "h2")
         head.addWidget(self.title, 1)
-        head.addWidget(icon_button("x", "Chiudi la lettura facile", self.closed.emit))
+        head.addWidget(icon_button("x", tr("Chiudi la lettura facile"), self.closed.emit))
         box.addLayout(head)
         row = QHBoxLayout()
         self.font_box = QComboBox()
-        self.font_box.setAccessibleName("Carattere")
-        for name, value in (("Alta leggibilità", "Atkinson Hyperlegible Next"), ("Lineare", "Inter"),
-                            ("Con grazie", "serif")):
+        self.font_box.setAccessibleName(tr("Carattere"))
+        for name, value in ((tr("Alta leggibilità"), "Atkinson Hyperlegible Next"), (tr("Lineare"), "Inter"),
+                            (tr("Con grazie"), "serif")):
             self.font_box.addItem(name, value)
         self.font_box.setCurrentIndex(max(0, self.font_box.findData(settings.get("reader_font"))))
         self.font_box.currentIndexChanged.connect(
             lambda _i: (settings.set("reader_font", self.font_box.currentData()), self.restyle()))
         row.addWidget(self.font_box, 1)
         box.addLayout(row)
-        for title, key, lo, hi in (("Grandezza", "reader_size", 12, 48), ("Interlinea", "reader_spacing", 100, 260)):
+        for title, key, lo, hi in ((tr("Grandezza"), "reader_size", 12, 48), (tr("Interlinea"), "reader_spacing", 100,
+                                                                              260)):
             line = QHBoxLayout()
             line.addWidget(label(title, "small"))
             s = QSlider(Qt.Orientation.Horizontal)
             s.setRange(lo, hi)
             s.setValue(settings.get(key))
-            s.setAccessibleName(f"{title} del testo")
+            s.setAccessibleName(tr("{0} del testo").format(title))
             s.valueChanged.connect(lambda v, k=key: (settings.set(k, v), self.restyle()))
             line.addWidget(s, 1)
             box.addLayout(line)
         self.text = QTextEdit(readOnly=True)
-        self.text.setAccessibleName("Testo della pagina")
+        self.text.setAccessibleName(tr("Testo della pagina"))
         self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                           | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         box.addWidget(self.text, 1)
         play = QHBoxLayout()
-        self.play = button("Ascolta", "primary", "play", self.toggle, "Legge ad alta voce da qui (F8)")
+        self.play = button(tr("Ascolta"), "primary", "play", self.toggle, tr("Legge ad alta voce da qui (F8)"))
         play.addWidget(self.play, 1)
-        for icon, tip, by in (("skip-back", "Frase precedente", -1), ("skip-forward", "Frase successiva", 1)):
+        for icon, tip, by in (("skip-back", tr("Frase precedente"), -1), ("skip-forward", tr("Frase successiva"), 1)):
             b = icon_button(icon, tip, lambda d=by: self.speaker.skip(d))
             play.addWidget(b)
-        play.addWidget(icon_button("square-stop", "Ferma la lettura", self.stop))
+        play.addWidget(icon_button("square-stop", tr("Ferma la lettura"), self.stop))
         box.addLayout(play)
         speed = QHBoxLayout()
-        speed.addWidget(label("Velocità", "small"))
+        speed.addWidget(label(tr("Velocità"), "small"))
         self.rate = QSlider(Qt.Orientation.Horizontal)
         self.rate.setRange(-60, 80)
         self.rate.setValue(settings.get("speech_rate"))
-        self.rate.setAccessibleName("Velocità della voce")
+        self.rate.setAccessibleName(tr("Velocità della voce"))
         self.rate.valueChanged.connect(self._rate)
         speed.addWidget(self.rate, 1)
         box.addLayout(speed)
@@ -671,9 +677,9 @@ class ReaderPanel(QWidget):
                 self.items.append((s, rects, len(full), len(full) + len(s)))
                 full += s + " "
             full = full.rstrip(" ")
-        self.text.setPlainText(full or "Questa pagina non contiene testo: probabilmente è una scansione. "
-                               "Usa Riconosci testo (OCR) per poterla leggere.")
-        self.title.setText(f"Lettura facile, pagina {page + 1}")
+        self.text.setPlainText(full or tr("Questa pagina non contiene testo: probabilmente è una scansione. "
+                               "Usa Riconosci testo (OCR) per poterla leggere."))
+        self.title.setText(tr("Lettura facile, pagina {0}").format(page + 1))
         self.play.setEnabled(bool(self.items))
         self.restyle()
 
@@ -732,7 +738,8 @@ class ReaderPanel(QWidget):
         self.highlight.emit(self.page, rects)
 
     def _state(self, state: str) -> None:
-        names = {"playing": ("Pausa", "pause"), "paused": ("Riprendi", "play"), "stopped": ("Ascolta", "play")}
+        names = {"playing": (tr("Pausa"), "pause"), "paused": (tr("Riprendi"), "play"), "stopped": (tr("Ascolta"),
+                                                                                                    "play")}
         text, icon = names[state]
         self.play.setText(f" {text}")
         self.play.setAccessibleName(text)

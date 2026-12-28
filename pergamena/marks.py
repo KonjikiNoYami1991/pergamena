@@ -13,10 +13,12 @@ from datetime import datetime
 import pymupdf
 
 from .engine import AnnotInfo, PdfDoc, PdfError
+from .i18n import tr
 
 ANNOTATE = pymupdf.PDF_PERM_ANNOTATE
 UNITS = {"mm": 72 / 25.4, "cm": 72 / 2.54, "m": 7200 / 2.54, "km": 7_200_000 / 2.54, "in": 72.0, "ft": 864.0}
-STATES = {"Accepted": "Accettato", "Rejected": "Rifiutato", "Completed": "Completato", "Cancelled": "Annullato"}
+STATES = {"Accepted": tr("Accettato"), "Rejected": tr("Rifiutato"), "Completed": tr("Completato"),
+          "Cancelled": tr("Annullato")}
 _num = "{:.3f}".format
 
 
@@ -51,14 +53,14 @@ def _answer(pdf: PdfDoc, a: AnnotInfo, text: str, author: str):
 
 
 def reply(pdf: PdfDoc, a: AnnotInfo, text: str, author: str = "") -> int:
-    with pdf.edit("Rispondi al commento", {a.page}, need=ANNOTATE):
+    with pdf.edit(tr("Rispondi al commento"), {a.page}, need=ANNOTATE):
         return _answer(pdf, a, text, author).xref
 
 
 def set_state(pdf: PdfDoc, a: AnnotInfo, state: str, author: str = "") -> None:
     """Stato secondo il modello «Review» di Acrobat; `None` riapre il commento."""
-    with pdf.edit("Cambia stato del commento", {a.page}, need=ANNOTATE):
-        xref = _answer(pdf, a, STATES.get(state, "Riaperto"), author).xref
+    with pdf.edit(tr("Cambia stato del commento"), {a.page}, need=ANNOTATE):
+        xref = _answer(pdf, a, STATES.get(state, tr("Riaperto")), author).xref
         pdf.doc.xref_set_key(xref, "StateModel", "(Review)")
         pdf.doc.xref_set_key(xref, "State", f"({state or 'None'})")
         pdf.doc.xref_set_key(xref, "F", "30")
@@ -98,37 +100,38 @@ def summary(pdf: PdfDoc, path: str) -> int:
             rows.append((i + 1, a.name, a.author, when(a.date), STATES.get(a.state, ""), marked_text(pdf, a),
                          a.text, [(r.author, when(r.date), r.text) for r in a.replies]))
     if not rows:
-        raise PdfError("Non ci sono ancora commenti da raccogliere.")
+        raise PdfError(tr("Non ci sono ancora commenti da raccogliere."))
     kind = path.rsplit(".", 1)[-1].lower()
     if kind == "csv":
         out = io.StringIO()
         w = csv.writer(out, delimiter=";")
-        w.writerow(("Pagina", "Tipo", "Autore", "Data", "Stato", "Testo segnato", "Commento", "Risposte"))
+        w.writerow((tr("Pagina"), tr("Tipo"), tr("Autore"), tr("Data"), tr("Stato"), tr("Testo segnato"),
+                    tr("Commento"), tr("Risposte")))
         for *cells, answers in rows:
-            line = [*cells, "\n".join(f"{who or 'Senza nome'}: {text}" for who, _, text in answers)]
+            line = [*cells, "\n".join(f"{who or tr('Senza nome')}: {text}" for who, _, text in answers)]
             # una cella che inizia così verrebbe eseguita come formula dal foglio di calcolo
             w.writerow([f"'{c}" if isinstance(c, str) and c[:1] in ("=", "+", "-", "@") else c for c in line])
         data = "\ufeff" + out.getvalue()
     elif kind in ("html", "htm"):
-        esc, parts = html.escape, []
+        esc, parts, reply = html.escape, [], tr("Risposta")
         for page, name, who, date, state, mark, text, answers in rows:
-            head = ", ".join(v for v in (f"Pagina {page}", name, who, date, state) if v)
+            head = ", ".join(v for v in (tr("Pagina {0}").format(page), name, who, date, state) if v)
             parts.append(f"<article><h2>{esc(head)}</h2>" + (f"<blockquote>{esc(mark)}</blockquote>" if mark else "")
                          + (f"<p>{esc(text)}</p>" if text else "") + "".join(
-                             f"<p class=r><b>{esc(', '.join(v for v in (w, d) if v) or 'Risposta')}:</b> {esc(t)}</p>"
+                             f"<p class=r><b>{esc(', '.join(v for v in (w, d) if v) or reply)}:</b> {esc(t)}</p>"
                              for w, d, t in answers) + "</article>")
-        title = esc(f"Commenti di {pdf.title}")
+        title = esc(tr("Commenti di {0}").format(pdf.title))
         data = (f"<!doctype html><html lang=it><meta charset=utf-8><title>{title}</title><style>"
                 "body{font:16px/1.5 sans-serif;max-width:46em;margin:2em auto;padding:0 1em;color:#222;background:#fff}"
                 "h2{font-size:1em;margin:0}article{border-top:1px solid #888;padding:.8em 0}p{white-space:pre-wrap}"
                 "blockquote{margin:.5em 0;padding-left:.8em;border-left:4px solid #b57b00}.r{margin-left:1.5em}"
                 f"</style><h1>{title}</h1>{''.join(parts)}</html>")
     else:
-        parts = [f"Commenti di {pdf.title}"]
+        parts = [tr("Commenti di {0}").format(pdf.title)]
         for page, name, who, date, state, mark, text, answers in rows:
-            parts.append(", ".join(v for v in (f"Pagina {page}", name, who, date, state) if v))
+            parts.append(", ".join(v for v in (tr("Pagina {0}").format(page), name, who, date, state) if v))
             parts += [f"  «{mark}»"] * bool(mark) + [f"  {text}"] * bool(text)
-            parts += [f"    {w or 'Risposta'}: {t}" for w, _, t in answers]
+            parts += [f"    {w or tr('Risposta')}: {t}" for w, _, t in answers]
         data = "\n".join(parts) + "\n"
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(data)
@@ -138,9 +141,9 @@ def summary(pdf: PdfDoc, path: str) -> int:
 # ---------------------------------------------------------------- forme
 def add_points(pdf: PdfDoc, i: int, kind: str, points: list, color: tuple, width: float = 2, author: str = "") -> int:
     """Linea spezzata, poligono o nuvoletta di revisione."""
-    names = {"polyline": "Linea spezzata", "polygon": "Poligono", "cloud": "Nuvola di revisione"}
+    names = {"polyline": tr("Linea spezzata"), "polygon": tr("Poligono"), "cloud": tr("Nuvola di revisione")}
     if len(points) < (2 if kind == "polyline" else 3):
-        raise PdfError("Servono almeno due punti." if kind == "polyline" else "Servono almeno tre punti.")
+        raise PdfError(tr("Servono almeno due punti.") if kind == "polyline" else tr("Servono almeno tre punti."))
     with pdf.edit(names[kind], {i}, need=ANNOTATE):
         page = pdf.doc[i]
         annot = (page.add_polyline_annot if kind == "polyline" else page.add_polygon_annot)(points)
@@ -151,7 +154,7 @@ def add_points(pdf: PdfDoc, i: int, kind: str, points: list, color: tuple, width
 
 def add_area(pdf: PdfDoc, i: int, rect, color: tuple, author: str = "") -> int:
     """Evidenziatore su un'area, utile dove non c'è testo da scegliere: foto, grafici, scansioni."""
-    with pdf.edit("Evidenzia area", {i}, need=ANNOTATE):
+    with pdf.edit(tr("Evidenzia area"), {i}, need=ANNOTATE):
         page = pdf.doc[i]
         annot = page.add_rect_annot(pymupdf.Rect(rect))
         annot.set_colors(stroke=color, fill=color)
@@ -162,7 +165,7 @@ def add_area(pdf: PdfDoc, i: int, rect, color: tuple, author: str = "") -> int:
 
 def add_callout(pdf: PdfDoc, i: int, tip: tuple, rect, text: str, color: tuple, author: str = "") -> int:
     """Un riquadro di testo con la freccia che parte da `tip`."""
-    with pdf.edit("Aggiungi richiamo", {i}, need=ANNOTATE):
+    with pdf.edit(tr("Aggiungi richiamo"), {i}, need=ANNOTATE):
         page = pdf.doc[i]
         r, p = pymupdf.Rect(rect), pymupdf.Point(tip)
         middle = (r.y0 + r.y1) / 2
@@ -181,7 +184,7 @@ TICKS = {"check": (((0, .55), (.36, .95), (1, .08)),), "cross": (((.08, .08), (.
 
 def add_tick(pdf: PdfDoc, i: int, kind: str, at, color: tuple, size: float = 12, author: str = "") -> int:
     """Spunta, croce o punto pieno centrati dove si tocca, anche sui moduli senza campi."""
-    names = {"check": "Metti una spunta", "cross": "Metti una croce", "dot": "Metti un punto"}
+    names = {"check": tr("Metti una spunta"), "cross": tr("Metti una croce"), "dot": tr("Metti un punto")}
     with pdf.edit(names[kind], {i}, need=ANNOTATE):
         page = pdf.doc[i]
         shown = pymupdf.Point(at) * page.rotation_matrix
@@ -198,7 +201,7 @@ def add_seal(pdf: PdfDoc, i: int, rect, seal: dict, author: str = "") -> int:
     """Firma o sigla: tracciato (nitido a ogni ingrandimento) oppure immagine con trasparenza.
 
     `seal`: larghezza `w` e altezza `h`, poi `path` (comandi PDF) oppure `png` (byte)."""
-    with pdf.edit("Aggiungi firma a mano", {i}, need=ANNOTATE):
+    with pdf.edit(tr("Aggiungi firma a mano"), {i}, need=ANNOTATE):
         doc, page = pdf.doc, pdf.doc[i]
         w, h = seal["w"], seal["h"]
         if seal.get("png"):
@@ -264,7 +267,8 @@ def measured(kind: str, points: list, factor: float, unit: str) -> str:
     """Il valore scritto accanto al disegno. `factor`: unità reali per ogni punto PDF."""
     if kind == "area":
         around = _length([*points, points[0]]) * factor
-        return f"{_write_number(_surface(points) * factor ** 2)} {unit}² (perimetro {_write_number(around)} {unit})"
+        return tr("{0} {1}² (perimetro {2} {3})").format(_write_number(_surface(points) * factor ** 2), unit,
+                                                         _write_number(around), unit)
     return f"{_write_number(_length(points) * factor)} {unit}"
 
 
@@ -272,9 +276,9 @@ def add_measure(pdf: PdfDoc, i: int, kind: str, points: list, color: tuple, *, f
                 author: str = "", width: float = 1.2) -> str:
     """`kind`: distance, path o area. La scala resta nel file, come la scrivono i programmi per disegni tecnici."""
     if len(points) < (3 if kind == "area" else 2):
-        raise PdfError("Servono almeno tre punti." if kind == "area" else "Servono almeno due punti.")
+        raise PdfError(tr("Servono almeno tre punti.") if kind == "area" else tr("Servono almeno due punti."))
     label = measured(kind, points, factor, unit)
-    with pdf.edit("Misura", {i}, need=ANNOTATE):
+    with pdf.edit(tr("Misura"), {i}, need=ANNOTATE):
         page, doc = pdf.doc[i], pdf.doc
         annot = {"distance": lambda: page.add_line_annot(*points[:2]), "path": lambda: page.add_polyline_annot(points),
                  "area": lambda: page.add_polygon_annot(points)}[kind]()
@@ -369,7 +373,7 @@ def _link(target: dict, rect) -> dict:
         elif not re.match(r"[a-zA-Z][\w+.-]*:", uri):
             uri = f"https://{uri}"
         if uri.split(":")[0].lower() not in ("http", "https", "mailto"):
-            raise PdfError("Sono ammessi indirizzi web (http, https) e di posta.")
+            raise PdfError(tr("Sono ammessi indirizzi web (http, https) e di posta."))
         return {"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(rect), "uri": uri}
     return {"kind": pymupdf.LINK_GOTO, "from": pymupdf.Rect(rect), "page": target["page"], "to": pymupdf.Point(0, 0)}
 
@@ -377,11 +381,11 @@ def _link(target: dict, rect) -> dict:
 def set_link(pdf: PdfDoc, i: int, rect, target: dict, old: dict | None = None) -> None:
     """Crea un collegamento, o cambia la destinazione di `old`. `rect` è nello spazio della pagina non ruotata."""
     if "page" in target and not 0 <= target["page"] < pdf.count:
-        raise PdfError(f"Questo documento ha {pdf.count} pagine.")
+        raise PdfError(tr("Questo documento ha {0} pagine.").format(pdf.count))
     if old:
         rect = pymupdf.Rect(old["from"]) * pdf.doc[i].derotation_matrix
     new = _link(target, rect)
-    with pdf.edit("Modifica collegamento" if old else "Aggiungi collegamento", {i}):
+    with pdf.edit(tr("Modifica collegamento") if old else tr("Aggiungi collegamento"), {i}):
         page = pdf.doc[i]
         if old:
             _drop_link(page, old)
@@ -391,12 +395,12 @@ def set_link(pdf: PdfDoc, i: int, rect, target: dict, old: dict | None = None) -
 def _drop_link(page, old: dict) -> None:
     found = next((ln for ln in page.get_links() if ln.get("xref") == old.get("xref")), None)
     if found is None:
-        raise PdfError("Questo collegamento non c'è più.")
+        raise PdfError(tr("Questo collegamento non c'è più."))
     page.delete_link(found)
 
 
 def delete_link(pdf: PdfDoc, i: int, old: dict) -> None:
-    with pdf.edit("Elimina collegamento", {i}):
+    with pdf.edit(tr("Elimina collegamento"), {i}):
         _drop_link(pdf.doc[i], old)
 
 

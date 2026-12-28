@@ -31,7 +31,6 @@ from .layout import (
     font_name,
 )
 
-
 INDEX = re.compile(r"(?:\. ?|…|_){5,}\s*\S{1,8}$")       # voce di indice con i puntini
 
 
