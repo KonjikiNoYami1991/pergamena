@@ -37,7 +37,8 @@ Sui telefoni i lavori stanno in basso, sugli schermi larghi almeno 720 dp in una
 - **Office e LibreOffice si leggono, non si modificano**: l'impaginazione è quella di un libro, non quella del programma d'origine. Grafici, formule,
   forme disegnate e i vecchi `.doc`, `.xls` e `.ppt` non passano. Per modificarli si salva come PDF.
 - **Le tabelle in Word** si riconoscono dall'allineamento del testo, non dalle linee: celle unite e tabelle senza colonne nette possono sfuggire.
-- **Smart card, chiavette e firma a distanza**: in valutazione. Android non ha i driver delle tessere che ha un computer.
+- **Smart card, chiavette, CIE e firma a distanza**: non ci sono. Ogni fornitore ha regole e programmi suoi, e Android non ha i driver delle
+  tessere. Si firma con un certificato `.p12`.
 - **PDF/A, Excel, creazione di campi dei moduli, carta intestata, QR**: lasciati fuori di proposito. Pergamena non vuole essere una cassetta di
   tutti gli attrezzi: questi stanno meglio nella versione per computer o in programmi nati per quello.
 - **Riconoscimento del testo su processori diversi da ARM a 64 bit**.
