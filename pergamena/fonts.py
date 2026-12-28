@@ -81,6 +81,7 @@ def substitutes(doc: pymupdf.Document, name) -> dict[tuple[str, bool, bool], tup
     real: dict = defaultdict(float)
     text: dict = defaultdict(lambda: defaultdict(int))
     serif: dict = defaultdict(int)
+    pace: dict = defaultdict(list)              # larghezza media delle lettere, pezzo per pezzo
     missing: dict[str, bool] = {}
     for n, page in enumerate(doc):
         if n >= 40 and len(missing) == 0:
@@ -95,7 +96,10 @@ def substitutes(doc: pymupdf.Document, name) -> dict[tuple[str, bool, bool], tup
                         serif[family] += size if flags & 4 else -size
                         look = family, bool(flags & 16), bool(flags & 2)
                         if line["dir"][0] > .999 and s["size"] > 1:
-                            real[look] += (s["bbox"][2] - s["bbox"][0]) / s["size"]
+                            wide = (s["bbox"][2] - s["bbox"][0]) / s["size"]
+                            real[look] += wide
+                            if size > 2:
+                                pace[family].append(wide / size)
                             for c in s["text"]:
                                 text[look][c] += 1
                         else:
@@ -105,6 +109,9 @@ def substitutes(doc: pymupdf.Document, name) -> dict[tuple[str, bool, bool], tup
         family, bold, italic = look
         best = 0
         new = _model(family, serif[family] > 0)
+        steps = sorted(pace[family])
+        if len(steps) > 9 and steps[-1 - len(steps) // 10] - steps[len(steps) // 10] < .03 * steps[len(steps) // 2]:
+            new = "Courier New"                 # lettere tutte larghe uguali
         font = pymupdf.Font(BASE[new][bold + 2 * italic])
         width = sum(font.glyph_advance(ord(c)) * k for c, k in text[look].items())
         if width:
@@ -113,3 +120,11 @@ def substitutes(doc: pymupdf.Document, name) -> dict[tuple[str, bool, bool], tup
     if out:
         log.info("caratteri sostituiti: %s", out)
     return out
+
+
+def width(text: str, family: str, bold: bool, italic: bool) -> float:
+    """Larghezza di un testo a corpo 1 nei caratteri con misure note, 0 se non si sa."""
+    if family not in BASE:
+        return 0
+    font = pymupdf.Font(BASE[family][bold + 2 * italic])
+    return sum(font.glyph_advance(ord(c)) for c in text)

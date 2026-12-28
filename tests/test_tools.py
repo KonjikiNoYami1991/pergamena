@@ -373,3 +373,57 @@ def test_slides_and_book(tmp_path):
         assert z.namelist()[0] == "mimetype" and z.infolist()[0].compress_type == zipfile.ZIP_STORED
     book = pymupdf.open(path)
     assert "Titolo grande" in "".join(p.get_text() for p in book) and book.metadata["title"] == "A & B"
+
+
+def manual_page(doc):
+    """Una pagina da manuale: linguetta girata sul bordo, riquadro grigio, due colonne, disegno con didascalia."""
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((590, 300), "Capitolo primo", fontsize=11, rotate=270)
+    page.draw_rect(pymupdf.Rect(60, 60, 300, 90), color=None, fill=(.85, .85, .85))
+    page.insert_text((70, 80), "Titolo nel riquadro", fontsize=13)
+    for k in range(6):
+        page.insert_text((60, 130 + 14 * k), f"prima colonna riga {k} con del testo normale", fontsize=10)
+        page.insert_text((330, 130 + 14 * k), f"seconda colonna riga {k} con altro testo", fontsize=10)
+    page.draw_bezier((100, 400), (160, 330), (240, 470), (300, 400), color=(0, 0, 0))
+    page.draw_circle((200, 420), 30, color=(0, 0, 0))
+    page.insert_text((320, 405), "Leva dello zoom", fontsize=8)
+    return page
+
+
+def test_fixed_layout_keeps_every_piece_in_place():
+    doc = pymupdf.open()
+    manual_page(doc)
+    manual_page(doc)
+    model = layout.analyse(layout.copy(doc), style="auto")
+    assert model.fixed and all(p.fixed for p in model.pages)            # la linguetta girata lo fa scegliere da solo
+    boxes = [s for s in model.pages[0].shapes if s.paras]
+    left = next(s for s in boxes if "prima colonna riga 0" in s.paras[0].text)
+    right = next(s for s in boxes if "seconda colonna riga 0" in s.paras[0].text)
+    assert abs(left.rect.x0 - 60) < 1 and abs(right.rect.x0 - 330) < 1 and abs(left.rect.y0 - right.rect.y0) < 1
+    assert sum(len(p.lines) for p in left.paras) == 6                   # le righe della colonna stanno insieme
+    assert any(s.image and s.rect.width > 150 for s in model.pages[0].shapes)   # il disegno è una figura sola
+    assert any(s.turn and s.text for s in model.pages[0].shapes)
+    export.require_text(model)                  # il testo sta nelle caselle: non è un documento vuoto
+    data = word.to_docx(model, "Manuale")
+    xml = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode()
+    assert 'w:w="12240" w:h="15840"' in xml and xml.count('w:type="page"') == 1     # Letter, due pagine
+    assert 'vert="vert' in xml and "Leva dello zoom" in xml and 'w:lineRule="exact"' in xml
+    assert f"<wp:posOffset>{330 * 12700:.0f}</wp:posOffset>" in xml
+    # a richiesta resta un documento che scorre, e un documento normale non diventa mai a caselle da solo
+    assert not layout.analyse(layout.copy(doc), style="flow").fixed
+
+
+def test_plain_documents_keep_flowing(report):
+    assert not layout.analyse(layout.copy(report), style="auto").fixed
+    assert layout.analyse(layout.copy(report), style="fixed").fixed
+
+
+def test_hidden_and_clipped_drawings():
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.draw_rect(pymupdf.Rect(100, 100, 300, 130), color=None, fill=(.8, .8, .8))
+    page.draw_rect(pymupdf.Rect(50, 50, 400, 400), color=None, fill=(1, 1, 1))     # copre il grigio: non si vede più
+    page.draw_rect(pymupdf.Rect(100, 500, 300, 530), color=None, fill=(.5, .5, .5))
+    page.insert_text((110, 520), "visibile", fontsize=11)
+    raw = layout.Raw(layout.copy(doc)[0])
+    assert [round(f.rect.y0) for f in raw.fills if f.color not in (-1, 0xFFFFFF)] == [500]

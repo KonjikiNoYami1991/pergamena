@@ -62,6 +62,7 @@ class Writer:
         self.lists: dict = {}
         self.links: dict[str, str] = {}
         self.anchors: list = []             # oggetti a posizione fissa in attesa di un paragrafo
+        self.exact = False                  # interlinea in punti: serve nelle caselle a posizione fissa
         self.kind = "body"
         self.heads: dict[int, Look] = {}
         self._styles(lang)
@@ -202,7 +203,8 @@ class Writer:
         if p.tabs:
             ppr.append(el("tabs", *(el("tab", val=k, leader="dot" if dots else None, pos=tw(x))
                                     for x, k, dots in sorted(p.tabs))))
-        ppr.append(self._spacing(p.before, p.step, look))
+        ppr.append(el("spacing", before=tw(p.before), after=0, line=max(20, tw(p.step)), lineRule="exact")
+                   if self.exact else self._spacing(p.before, p.step, look))
         ind = {}
         if p.listing:
             line = p.lines[0]
@@ -254,6 +256,9 @@ class Writer:
                         run.append(code_node)
                     where.append(run)
                 continue
+            if look.image:
+                where.append(self._sign(look))
+                continue
             run = el("r", self._look(look, base))
             for k, part in enumerate(re.split(r"([\t\n])", text)):
                 if part == "\t":
@@ -302,6 +307,17 @@ class Writer:
                 f'<a:xfrm><a:off x="0" y="0"/><a:ext cx="{w:.0f}" cy="{h:.0f}"/></a:xfrm><a:prstGeom prst="rect">'
                 f'<a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>')
 
+    def _sign(self, look: Look):
+        """Una figurina nella riga, al posto di un simbolo che nessun carattere comune possiede."""
+        pix = pymupdf.Pixmap(look.image)
+        w, h = pix.width * 72 / 300 * EMU, pix.height * 72 / 300 * EMU
+        n = self._next()
+        xml = (f'<w:drawing xmlns:w="{W}"><wp:inline xmlns:wp="{WP}" distT="0" distB="0" distL="0" distR="0">'
+               f'<wp:extent cx="{w:.0f}" cy="{h:.0f}"/><wp:docPr id="{n}" name="Simbolo {n}" descr="simbolo"/>'
+               f'{self._graphic(self._image(look.image), w, h)}</wp:inline></w:drawing>')
+        return el("r", el("rPr", el("position", val=-round(2 * look.drop))) if abs(look.drop) > .2 else None,
+                  etree.fromstring(xml))
+
     def picture(self, p: Picture):
         w, h = max(1, p.rect.width) * EMU, max(1, p.rect.height) * EMU
         n = self._next()
@@ -319,21 +335,24 @@ class Writer:
         """Gli oggetti a posizione fissa della pagina si agganciano al suo primo paragrafo."""
         if self.anchors:
             at = 1 if len(node) and node[0].tag == f"{{{W}}}pPr" else 0
-            for n, shape in enumerate(self.anchors):    # in ordine: chi viene dopo sta sopra
+            shapes, self.anchors = self.anchors, []     # prima svuotata: anche le caselle contengono paragrafi
+            for n, shape in enumerate(shapes):          # in ordine: chi viene dopo sta sopra
                 node.insert(at + n, el("r", etree.fromstring(self._anchor(shape))))
-            self.anchors = []
 
     def _anchor(self, s: Shape) -> str:
         r = s.rect
         thin = s.fill < 0 and s.edge is not None and min(r.width, r.height) < 1.5
         w, h = max(.1, r.width), max(.1, r.height)
-        x, y = r.x0, r.y0
+        x, y, quarter = r.x0, r.y0, ""
         if s.turn and s.text:                   # testo ruotato: la casella è dritta e poi si gira
             import math
             a = math.radians(s.turn)
             size = s.text.lines[0].size
             long = max(r.width, r.height) if abs(math.sin(2 * a)) < .1 else math.hypot(r.width, r.height)
             w, h = long + 8, 1.5 * size
+            quarter = {90: "vert", 270: "vert270"}.get(round(s.turn) % 360, "")
+            if quarter:                         # testo in verticale: LibreOffice non gira il testo con la casella
+                w, h = h, w
             x, y = (r.x0 + r.x1 - w) / 2, (r.y0 + r.y1 - h) / 2
         n = self._next()
         if s.image:
@@ -344,18 +363,29 @@ class Writer:
             if s.edge:
                 line = (f'<a:ln w="{s.edge.width * EMU:.0f}"><a:solidFill><a:srgbClr val="{rgb(s.edge.color)}"/>'
                         "</a:solidFill></a:ln>")
-            text = ""
-            if s.text:
+            text, anchor, style = "", "ctr", "line" if thin else "rect"
+            geometry = "<a:avLst/>"
+            if s.round > 1:
+                style = "roundRect"
+                geometry = (f'<a:avLst><a:gd name="adj" fmla="val {min(50000, 1e5 * s.round / min(w, h)):.0f}"/>'
+                            "</a:avLst>")
+            if s.paras:
+                anchor, self.exact = "t", True
+                inner = "".join(etree.tostring(self.para(p), encoding="unicode") for p in s.paras)
+                self.exact = False
+                text = f'<wps:txbx><w:txbxContent xmlns:w="{W}">{inner}</w:txbxContent></wps:txbx>'
+            elif s.text:
                 inner = el("p", el("pPr", el("spacing", before=0, after=0), el("jc", val="center")))
                 self.runs(inner, s.text.runs, self.layout.body)
                 text = (f'<wps:txbx><w:txbxContent xmlns:w="{W}">{etree.tostring(inner, encoding="unicode")}'
                         "</w:txbxContent></wps:txbx>")
-            turn = f' rot="{round(s.turn * 60000) % 21600000}"' if s.turn else ""
+            turn = f' rot="{round(s.turn * 60000) % 21600000}"' if s.turn and not quarter else ""
+            way = f' vert="{quarter}"' if quarter else ""
             graphic = (f'<a:graphic xmlns:a="{A}"><a:graphicData uri="{WPS}"><wps:wsp xmlns:wps="{WPS}">'
                        f'<wps:cNvSpPr/><wps:spPr><a:xfrm{turn}><a:off x="0" y="0"/><a:ext cx="{w * EMU:.0f}" '
-                       f'cy="{h * EMU:.0f}"/></a:xfrm><a:prstGeom prst="{"line" if thin else "rect"}"><a:avLst/>'
-                       f'</a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr wrap="square" lIns="0" tIns="0" '
-                       'rIns="0" bIns="0" anchor="ctr"/></wps:wsp></a:graphicData></a:graphic>')
+                       f'cy="{h * EMU:.0f}"/></a:xfrm><a:prstGeom prst="{style}">{geometry}'
+                       f'</a:prstGeom>{fill}{line}</wps:spPr>{text}<wps:bodyPr{way} wrap="square" lIns="0" tIns="0" '
+                       f'rIns="0" bIns="0" anchor="{anchor}"/></wps:wsp></a:graphicData></a:graphic>')
         wrap = "<wp:wrapNone/>"
         if not s.behind and s.image:
             wrap = '<wp:wrapSquare wrapText="bothSides"/>'

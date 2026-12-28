@@ -42,6 +42,8 @@ def recognise(doc: pymupdf.Document, langs: str, progress: Progress = quiet) -> 
 
 
 def require_text(layout: Layout) -> None:
+    if layout.fixed and any(s.paras or s.image for page in layout.pages for s in page.shapes):
+        return
     if not any(p.text.strip() for page in layout.pages for p in walk(page.blocks)) and not any(
             isinstance(b, Picture) for page in layout.pages for b in page.blocks):
         raise PdfError("Il documento non contiene testo: usa prima Riconosci testo.")

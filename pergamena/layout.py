@@ -37,6 +37,8 @@ class Look:
     shade: int = -1                 # evidenziatore, -1 nessuno
     link: str = ""
     stretch: int = 100              # larghezza delle lettere in percentuale, per i caratteri sostituiti
+    image: bytes = b""              # un simbolo che non si può scrivere, come figurina nella riga
+    drop: float = 0                 # quanto la figurina scende sotto la riga
 
 
 @dataclass
@@ -176,6 +178,8 @@ class Shape:
     text: Para | None = None
     turn: float = 0
     gap: float = 6                  # bianco fra l'immagine e il testo che le gira attorno
+    paras: list[Para] = field(default_factory=list)     # casella di testo, vedi fixed.py
+    round: float = 0                # raggio degli angoli
 
 
 @dataclass
@@ -186,6 +190,7 @@ class Page:
     shapes: list[Shape] = field(default_factory=list)
     scan: bool = False
     empty_scan: bool = False
+    fixed: bool = False             # tutto a posizione fissa, vedi fixed.py
 
 
 @dataclass
@@ -201,6 +206,7 @@ class Layout:
     footer_bottom: float = 36
     body: Look = field(default_factory=Look)
     body_step: float = 0
+    fixed: bool = False             # pagine a posizione fissa, vedi fixed.py
 
 
 # ---------------------------------------------------------------- caratteri
@@ -237,6 +243,7 @@ def font_name(name: str) -> str:
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", base).strip() or "Arial"
 
 
+SIGN = "\x00simbolo"                # finto carattere dei simboli che diventano figurine
 SYMBOLS = {0xF0B7: "•", 0xF0A7: "▪", 0xF0D8: "➢", 0xF0FC: "✓", 0xF076: "❖", 0xF0A8: "◻", 0xF02D: "–", 0xF06F: "◻",
            0xF0E0: "→", 0xF0BE: "–", 0xE0B7: "•"}
 BULLETS = "•◦▪‣·●○■□◻➢✓❖➤►–—*→§"
@@ -291,6 +298,8 @@ class Fill:
     color: int
     edge: Edge | None = None
     used: bool = False
+    round: float = 0
+    z: int = -1                     # ordine di disegno: chi viene dopo sta sopra
 
 
 @dataclass
@@ -301,6 +310,7 @@ class Rule:
     y1: float
     edge: Edge
     used: bool = False
+    z: int = -1
 
     @property
     def flat(self) -> bool:
@@ -310,19 +320,23 @@ class Rule:
 class Raw:
     """Tutto quello che c'è in una pagina, ancora senza un ordine."""
 
-    def __init__(self, page: pymupdf.Page, fonts: dict | None = None) -> None:
+    def __init__(self, page: pymupdf.Page, fonts: dict | None = None, signs: frozenset = frozenset()) -> None:
         self.page = page
+        self.signs = signs              # caratteri fatti di simboli: diventano figurine, vedi fixed.py
         self.fonts = fonts or {}        # sostituti dei caratteri che mancano, vedi fonts.py
         self.area = Rect(page.rect)
         self.fills: list[Fill] = []
         self.rules: list[Rule] = []
         self.art: list[Rect] = []
+        self.whites: list[Fill] = []
         self.lines: list[Line] = []
         self.turned: list[tuple[Line, Rect, float]] = []
         self.pictures: list[Picture] = []
         self.backdrop: list[Shape] = []
         self._plain: pymupdf.Page | None = None
         self._drawings()
+        for n, item in enumerate(i for i in self.fills + self.rules + self.whites if i.z < 0):
+            item.z = 10 ** 6 + n
         self._merge()
         hidden = self._text()
         self._dots()
@@ -347,13 +361,30 @@ class Raw:
 
     def _drawings(self) -> None:
         page_area = self.area.get_area()
-        for d in self.page.get_drawings():
-            r = Rect(d["rect"]) & self.area
+        order = 0
+        clips: list[tuple[int, Rect]] = []          # i ritagli in vigore: un fondo può sporgere da ciò che mostra
+        for d in self.page.get_drawings(extended=True):
+            level = d.get("level", 0)
+            while clips and clips[-1][0] >= level:
+                clips.pop()
+            if d["type"] in ("clip", "group"):
+                seen = Rect(d["scissor"]) & self.area if d.get("scissor") else self.area
+                clips.append((level, seen & clips[-1][1] if clips else seen))
+                continue
+            order += 1
+            for group in (self.fills, self.rules, self.whites):
+                for item in reversed(group):
+                    if item.z >= 0:
+                        break
+                    item.z = order
+            view = clips[-1][1] if clips else self.area
+            r = Rect(d["rect"]) & view
             if d["rect"].width < 0 or d["rect"].height < 0 or (r.is_empty and max(r.width, r.height) < 1):
                 continue
             fill = _over_white(_rgb(d.get("fill")), d.get("fill_opacity")) if d.get("fill") is not None else -1
             stroke = _over_white(_rgb(d.get("color")), d.get("stroke_opacity")) if d.get("color") is not None else -1
             width = d.get("width") or 0
+            corner = 0.0
             curves = [it for it in d["items"] if it[0] == "c"]
             straight = all(it[0] in ("re", "qu") or (it[0] == "l" and (
                 abs(it[1].x - it[2].x) < .5 or abs(it[1].y - it[2].y) < .5)) for it in d["items"] if it[0] != "c")
@@ -363,40 +394,99 @@ class Raw:
                     max(p.x for p in c[1:]) - min(p.x for p in c[1:]) <= small
                     and max(p.y for p in c[1:]) - min(p.y for p in c[1:]) <= small for c in curves)
                 if not rounded:
-                    self.art.append(r)
+                    self._sketch(d, r, view)
                     continue
-            elif not straight:
-                self.art.append(r)
+                corner = min(max(max(p.x for p in c[1:]) - min(p.x for p in c[1:]) for c in curves),
+                             .5 * min(r.width, r.height))
+            elif not straight or (fill >= 0 and self._shaped(d, r)):
+                self._sketch(d, r, view)
                 continue
             if fill < 0 and stroke < 0:
                 continue
+            if fill >= 0 and not curves and len(d["items"]) == 1 and d["items"][0][0] in ("re", "qu") \
+                    and (d.get("fill_opacity") or 1) > .98 and min(r.width, r.height) > 4:
+                self._cover(r)                  # ciò che un fondo pieno nasconde non c'è più
             if fill >= 0:
                 thin = min(r.width, r.height)
                 if thin <= 2.5 and max(r.width, r.height) > 3 * thin:
+                    whole = Rect(d["rect"])     # una linea sul bordo del ritaglio resta spessa com'era
+                    if min(whole.width, whole.height) <= 2.5:
+                        thin = min(whole.width, whole.height)
+                        r = Rect(r.x0, whole.y0, r.x1, whole.y1) if whole.width >= whole.height else \
+                            Rect(whole.x0, r.y0, whole.x1, r.y1)
                     self.rules.append(Rule(r.x0, r.x1, r.y0, r.y1, Edge(fill, max(.25, thin))))
                     continue
                 if len(d["items"]) > 4 and not curves and len({it[0] for it in d["items"]} - {"l"}):
                     for it in d["items"]:       # più rettangoli in un solo disegno
                         if it[0] == "re":
-                            self._fill(Rect(it[1]) & self.area, fill, None)
+                            self._fill(Rect(it[1]) & view, fill, None)
                     continue
                 if fill == 0xFFFFFF and stroke < 0 and (r.get_area() > .8 * page_area or not self._under(r)):
+                    if r.get_area() < .05 * page_area and (any(
+                            k.x0 < r.x1 and r.x0 < k.x1 and k.y0 < r.y1 and r.y0 < k.y1 for k in self.rules) or any(
+                            f.edge and not (f.rect & r).is_empty and r not in f.rect for f in self.fills)):
+                        self.whites.append(Fill(r, 0xFFFFFF))   # un cartellino bianco che copre un tratto di linea
                     continue
-                self._fill(r, fill, Edge(stroke, width) if stroke >= 0 else None)
+                self._fill(r, fill, Edge(stroke, width) if stroke >= 0 else None, corner)
                 continue
             edge = Edge(stroke, max(.25, width))
             for it in d["items"]:
                 if it[0] == "l":
                     a, b = it[1], it[2]
-                    self.rules.append(Rule(min(a.x, b.x), max(a.x, b.x), min(a.y, b.y), max(a.y, b.y), edge))
+                    x0, x1 = max(view.x0, min(a.x, b.x)), min(view.x1, max(a.x, b.x))
+                    y0, y1 = max(view.y0, min(a.y, b.y)), min(view.y1, max(a.y, b.y))
+                    if x0 <= x1 and y0 <= y1:
+                        self.rules.append(Rule(x0, x1, y0, y1, edge))
                 elif it[0] in ("re", "qu") or curves:
-                    box = r if curves else Rect(it[1]) if it[0] == "re" else it[1].rect
+                    box = r if curves else (Rect(it[1]) if it[0] == "re" else it[1].rect) & view
+                    if box.is_empty and max(box.width, box.height) < 1:
+                        continue
                     if min(box.width, box.height) < 1.5:
                         self.rules.append(Rule(box.x0, box.x1, box.y0, box.y1, edge))
                     else:
-                        self.fills.append(Fill(Rect(box), -1, edge))
+                        self.fills.append(Fill(Rect(box), -1, edge, round=corner))
                     if curves:
                         break
+
+    @staticmethod
+    def _shaped(d: dict, r: Rect) -> bool:
+        """Vero per una figura a lati dritti che non è un rettangolo: una L, una E, una freccia a gradini."""
+        lines = [it for it in d["items"] if it[0] == "l"]
+        if len(lines) < 5 or len(lines) != len(d["items"]) or r.get_area() < 4:
+            return False
+        twice = sum(a.x * b.y - b.x * a.y for _, a, b in lines)
+        return abs(twice) / 2 < .9 * Rect(d["rect"]).get_area()
+
+    def _sketch(self, d: dict, r: Rect, view: Rect) -> None:
+        """Un disegno a mano libera. Se è fatto di pezzi lontani, come i segni di taglio agli angoli del foglio,
+        ogni pezzo conta per sé: altrimenti l'intera pagina sembrerebbe un disegno solo."""
+        if r.get_area() < .05 * self.area.get_area() or len(d["items"]) < 2:
+            self.art.append(r)
+            return
+        parts: list[Rect] = []
+        for it in d["items"]:
+            if it[0] == "re":
+                box = Rect(it[1])
+            elif it[0] == "qu":
+                box = it[1].rect
+            else:
+                xs, ys = [p.x for p in it[1:] if hasattr(p, "x")], [p.y for p in it[1:] if hasattr(p, "x")]
+                if not xs:
+                    continue
+                box = Rect(min(xs), min(ys), max(xs), max(ys))
+            half = (d.get("width") or 0) / 2 + .2
+            box += (-half, -half, half, half)
+            again = True
+            while again:
+                again = False
+                for other in parts:
+                    if box.x0 <= other.x1 and other.x0 <= box.x1 and box.y0 <= other.y1 and other.y0 <= box.y1:
+                        parts.remove(other)
+                        box |= other
+                        again = True
+                        break
+            parts.append(box)
+        self.art += [p & view for p in parts if not (p & view).is_empty]
 
     def _merge(self) -> None:
         """Riunisce le linee disegnate a pezzi, una per cella, e ricorda dove si toccavano."""
@@ -412,12 +502,18 @@ class Raw:
                 out.append(r)
         self.rules = out
 
+    def _cover(self, r: Rect) -> None:
+        box = r + (-.5, -.5, .5, .5)
+        self.fills = [f for f in self.fills if f.rect not in box]
+        self.rules = [k for k in self.rules if Rect(k.x0, k.y0, k.x1, k.y1) not in box]
+        self.art = [a for a in self.art if a not in box]
+
     def _under(self, r: Rect) -> bool:
         return any(r in f.rect and f.color not in (-1, 0xFFFFFF) for f in self.fills)
 
-    def _fill(self, r: Rect, color: int, edge: Edge | None) -> None:
+    def _fill(self, r: Rect, color: int, edge: Edge | None, corner: float = 0) -> None:
         if r.width > 1 and r.height > 1:
-            self.fills.append(Fill(r, color, edge))
+            self.fills.append(Fill(r, color, edge, round=corner))
 
     def _text(self) -> bool:
         # niente TEXT_COLLECT_STYLES: scambia i bordi delle tabelle per sottolineature e perde lettere
@@ -449,6 +545,9 @@ class Raw:
                     if s["font"].lower().split("+")[-1].startswith(("symbol", "wingdings", "opensymbol")):
                         text = "".join(SYMBOLS.get(ord(c), c) for c in text)
                         look = replace(look, font="Arial", stretch=100)
+                    if s["font"] in self.signs and up:
+                        text = "".join(c["c"] if c["c"].isspace() else "\ufffc" for c in chars)
+                        look = Look(SIGN, look.size, color=look.color)
                     n = len(text.strip())
                     if n and s["size"] * n >= size * weight * .5 and not look.script:
                         if s["size"] > size or not weight:
@@ -469,12 +568,36 @@ class Raw:
                 line = Line(spans, base, size)
                 _trim(line)
                 if up:
+                    if self.signs:
+                        self._signs(line)
                     self.lines.append(line)
                 elif line.text.strip():
                     import math
                     turn = -math.degrees(math.atan2(-ln["dir"][1], ln["dir"][0]))
                     self.turned.append((line, Rect(ln["bbox"]), turn))
         return hidden > 3 * max(1, shown)
+
+    def _signs(self, line: Line) -> None:
+        """I simboli che esistono solo nel loro carattere diventano figurine dentro la riga."""
+        for s in line.spans:
+            if s.look.font != SIGN:
+                continue
+            size = s.look.size
+            r = Rect(s.x0 - .2, line.base - 1.05 * size, s.x1 + .2, line.base + .3 * size) & self.area
+            if r.is_empty:
+                continue
+            pix = self.page.get_pixmap(clip=r, dpi=300, alpha=False)
+            gray = pymupdf.Pixmap(pymupdf.csGRAY, pix)
+            rows = [y for y in range(gray.height)
+                    if min(gray.samples[y * gray.stride:y * gray.stride + gray.width]) < 215]
+            if not rows:
+                s.look = replace(s.look, font="Arial")
+                s.text = " " * len(s.text)
+                continue
+            top, low = max(0, rows[0] - 2), min(gray.height, rows[-1] + 3)
+            r = Rect(r.x0, r.y0 + top * 72 / 300, r.x1, r.y0 + low * 72 / 300)
+            data = self.page.get_pixmap(clip=r, dpi=300, alpha=False).tobytes("png")
+            s.look = replace(s.look, image=data, drop=r.y1 - line.base)
 
     @staticmethod
     def _strokes(flat: list[Rule], box, base: float, size: float) -> list[tuple[Rule, bool]]:
@@ -774,6 +897,7 @@ class Builder:
     """Trasforma il contenuto grezzo di una pagina in blocchi ordinati."""
 
     def __init__(self, raw: Raw) -> None:
+        self.soft = False               # vedi _join
         self.raw = raw
         self.floats: list[Picture] = []
 
@@ -1489,7 +1613,7 @@ class Builder:
             step = statistics.median(b.base - a.base for a, b in zip(lines, lines[1:], strict=False))
         else:
             step = 1.2 * size
-        para = Para(lines, left, right, indent, align, step=step, marker=first.marker, runs=_join(lines))
+        para = Para(lines, left, right, indent, align, step=step, marker=first.marker, runs=_join(lines, self.soft))
         leader = re.search(r"\s*(?:\. ?|…|_){5,}\s*(?=\S{1,8}$)", para.text) if len(lines) == 1 else None
         if leader:                              # voce di indice: puntini fino al numero di pagina
             _leader(para, leader.span(), first.x1 - x0)
@@ -1620,8 +1744,9 @@ def _solid(a: Line, b: Line) -> bool:
     return x is not None and y is not None and x != y
 
 
-def _join(lines: list[Line]) -> list[Span]:
-    """Il testo delle righe di seguito, senza i trattini di fine riga."""
+def _join(lines: list[Line], soft: bool = False) -> list[Span]:
+    """Il testo delle righe di seguito, senza i trattini di fine riga. Con `soft` il trattino resta, ma facoltativo:
+    ricompare solo se la riga si spezza di nuovo lì."""
     runs: list[Span] = []
     for n, line in enumerate(lines):
         for k, s in enumerate(line.spans):
@@ -1629,7 +1754,7 @@ def _join(lines: list[Line]) -> list[Span]:
                 last = runs[-1]
                 broken = len(last.text) > 1 and last.text[-1] in "-\u00ad" and last.text[-2].isalpha()
                 if broken and s.text[:1].islower():
-                    last.text = last.text[:-1]
+                    last.text = last.text[:-1] + ("\u00ad" if soft else "")
                 elif not last.text.endswith((" ", "\t")):
                     if last.look.script or last.look.link:
                         runs.append(Span(" ", s.look, last.x1, last.x1))
@@ -1965,15 +2090,24 @@ def _follow(before: list, after: list) -> None:
         b.continues = True
 
 
-def analyse(doc: pymupdf.Document, progress: Progress = quiet, fonts: dict | None = None) -> Layout:
-    """L'intero documento. `doc` viene modificato: passarne una copia. `fonts`: caratteri da sostituire."""
+def analyse(doc: pymupdf.Document, progress: Progress = quiet, fonts: dict | None = None,
+            style: str = "flow") -> Layout:
+    """L'intero documento. `doc` viene modificato: passarne una copia. `fonts`: caratteri da sostituire.
+
+    `style`: flow, testo che scorre; fixed, ogni pezzo al suo posto; auto, si decide guardando le pagine."""
     doc.bake()                                  # moduli e commenti diventano parte della pagina
+    from . import fixed
     raws = []
+    signs = fixed.symbols(doc) if style == "fixed" else frozenset()
     for n, page in enumerate(doc):
         if page.rotation:
             page.remove_rotation()
-        raws.append(Raw(doc[n], fonts))
+        raws.append(Raw(doc[n], fonts, signs))
         progress(n + 1, 2 * len(doc))
+    if style == "auto":
+        style = "fixed" if fixed.wanted(raws) else "flow"
+        if style == "fixed" and (signs := fixed.symbols(doc)):
+            raws = [Raw(page, fonts, signs) for page in doc]
     tops, ends = _running(raws)
     out = Layout([], {})
     out.start = max(_number(tops, len(raws)), _number(ends, len(raws)))
@@ -1998,6 +2132,12 @@ def analyse(doc: pymupdf.Document, progress: Progress = quiet, fonts: dict | Non
         frames[key] = [min(now[0], old[0]), min(now[1], old[1]), max(now[2], old[2]), max(now[3], old[3])] \
             if old else now
     header_done = footer_done = False
+    if style == "fixed":
+        for n, raw in enumerate(raws):
+            out.pages.append(fixed.page(raw, raw.lines))
+            progress(len(raws) + n + 1, 2 * len(raws))
+        out.start, out.fixed = 1, True
+        return _dress_up(out)
     for n, (raw, lines) in enumerate(zip(raws, bodies, strict=True)):
         key = (round(raw.area.width), round(raw.area.height))
         x0, y0, x1, _ = frames.get(key, [56, 56, raw.area.width - 56, raw.area.height - 56])
@@ -2061,6 +2201,17 @@ def analyse(doc: pymupdf.Document, progress: Progress = quiet, fonts: dict | Non
             if isinstance(b, Columns):
                 for (_, _, left), (_, _, right) in zip(b.boxes, b.boxes[1:], strict=False):
                     _follow(left, right)
+    return out
+
+
+def _dress_up(out: Layout) -> Layout:
+    """Aspetto del testo corrente quando le pagine sono fatte di caselle."""
+    weight: Counter = Counter()
+    for page in out.pages:
+        for p in (p for s in page.shapes for p in s.paras):
+            weight[p.look] += len(p.text)
+    out.body = weight.most_common(1)[0][0] if weight else Look()
+    out.body_step = 1.2 * out.body.size
     return out
 
 

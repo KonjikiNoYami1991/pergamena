@@ -2120,10 +2120,13 @@ class MainWindow(QMainWindow):
         pdf.require(pymupdf.PDF_PERM_COPY, "copiare il testo")
         scans = sum(1 for i in range(pdf.count) if not pdf.has_text(i))
         d = dialogs.ConvertDialog(self, pdf.count, scans, kind or self.settings.get("convert_kind"),
-                                  self.settings.get("ocr_langs"), bool(tools.find_office()))
+                                  self.settings.get("ocr_langs"), bool(tools.find_office()),
+                                  self.settings.get("convert_style"))
         if not d.exec():
             return
-        kind, langs, pages = d.kind.currentData(), d.ocr_langs(), d.chosen()
+        kind, langs, pages, style = d.kind.currentData(), d.ocr_langs(), d.chosen(), d.layout_style()
+        if kind in d.TEXTS:
+            self.settings.set("convert_style", style)
         stem = Path(pdf.title).stem
         out = self._ask_save("Salva il documento convertito", f"{stem}.{kind}",
                              f"{d.kind.currentText()} (*.{kind})", kind)
@@ -2137,6 +2140,9 @@ class MainWindow(QMainWindow):
                 return f"Tabelle esportate: {info['count']}." + (
                     " Erano senza bordi, quindi le colonne sono dedotte: controllale." if info["guessed"] else "")
             text = f"Creato {os.path.basename(out)}."
+            if info.get("fixed"):
+                text += " Pagine a posizione fissa, perché sono molto disegnate: per il testo continuo scegli " \
+                        "Scorrevole." if style == "auto" else " Pagine a posizione fissa."
             if info["read"]:
                 text += f" Testo letto da {info['read']} scansioni: controllalo."
             if info["scans"]:
@@ -2144,7 +2150,8 @@ class MainWindow(QMainWindow):
             return text
         self.message.setText("Leggo le scansioni e ricostruisco le pagine…" if langs else "Ricostruisco le pagine…")
         chosen = "" if len(pages) == pdf.count else ",".join(map(str, pages))
-        self._save_result(["document", f"{{tmp}}/out.{kind}", kind, stem, langs, chosen], out, f"out.{kind}", message)
+        self._save_result(["document", f"{{tmp}}/out.{kind}", kind, stem, langs, chosen, style], out, f"out.{kind}",
+                          message)
 
     def export_tables(self) -> None:
         self.export_document("xlsx")

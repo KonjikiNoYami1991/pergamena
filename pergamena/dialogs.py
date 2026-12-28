@@ -345,7 +345,19 @@ class ConvertDialog(FormDialog):
         ("ppt", "PowerPoint 97-2003 (.ppt)", "Solo se chi lo riceve ha un PowerPoint molto vecchio."),
     )
 
-    def __init__(self, parent, count: int, scans: int, kind: str, langs: str, office: bool) -> None:
+    STYLES = (
+        ("auto", "Scelta automatica", "Pergamena guarda le pagine: testo che scorre per lettere e relazioni, "
+                                      "posizione fissa per manuali, cataloghi e volantini."),
+        ("fixed", "Fedele: ogni riquadro al suo posto", "La pagina resta identica, con il testo in caselle. Si "
+                                                        "corregge e si riscrive tutto, ma il testo non scorre da una "
+                                                        "casella all'altra né da una pagina alla successiva."),
+        ("flow", "Scorrevole: testo continuo", "Il testo scorre come in un documento scritto a mano: comodo per "
+                                               "riscrivere e aggiungere. Le pagine molto disegnate cambiano aspetto."),
+    )
+    TEXTS = ("docx", "odt", "rtf", "doc")       # i formati in cui l'impaginazione si può scegliere
+
+    def __init__(self, parent, count: int, scans: int, kind: str, langs: str, office: bool,
+                 style: str = "auto") -> None:
         super().__init__(parent, "Converti in documento modificabile", "Il PDF resta com'è: si crea un file nuovo.",
                          "Converti", 520)
         self.count, self.office = count, office
@@ -357,6 +369,14 @@ class ConvertDialog(FormDialog):
         self.about = label("", "small", True)
         self.form.addRow("", self.about)
         self.kind.currentIndexChanged.connect(self._explain)
+        self.style = QComboBox()
+        for code, name, _ in self.STYLES:
+            self.style.addItem(name, code)
+        self.style.setCurrentIndex(max(0, self.style.findData(style)))
+        self.row("Impaginazione", self.style)
+        self.how = label("", "small", True)
+        self.form.addRow("", self.how)
+        self.style.currentIndexChanged.connect(self._explain)
         self.pages = pages_field(count, "")
         self.row("Pagine", self.pages)
         self.read = QCheckBox("Leggi il testo delle scansioni (OCR)")
@@ -382,6 +402,10 @@ class ConvertDialog(FormDialog):
         if code in OPEN and not self.office:
             text += " Serve LibreOffice, che qui non è installato."
         self.about.setText(text)
+        free = code in self.TEXTS
+        self.style.setEnabled(free)
+        self.how.setText(self.STYLES[self.style.currentIndex()][2] if free else
+                         "Si sceglie solo per i documenti di testo.")
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
@@ -391,6 +415,9 @@ class ConvertDialog(FormDialog):
 
     def ocr_langs(self) -> str:
         return self.langs.currentData() or "" if self.read.isChecked() else ""
+
+    def layout_style(self) -> str:
+        return self.style.currentData() if self.kind.currentData() in self.TEXTS else "auto"
 
     def chosen(self) -> list[int]:
         return parse_ranges(self.pages.text(), self.count)

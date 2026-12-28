@@ -45,8 +45,9 @@ def _images(doc, folder: str, stem: str, dpi: str, fmt: str, pages: str) -> None
         progress(n + 1, len(chosen))
 
 
-def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str = "") -> dict:
-    """Da PDF a documento modificabile. `langs`: lingue con cui leggere prima le scansioni."""
+def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str = "", style: str = "auto") -> dict:
+    """Da PDF a documento modificabile. `langs`: lingue con cui leggere prima le scansioni. `style`: auto, fixed
+    (ogni pezzo al suo posto) o flow (testo che scorre); conta solo per i documenti di testo."""
     from . import export, fonts, layout, slides, word
     if pages:
         doc.select([int(v) for v in pages.split(",")])
@@ -59,8 +60,8 @@ def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str 
         Path(out).write_bytes(export.through_office(data, source, kind) if kind != source else data)
         return {"read": read, "scans": 0}
     swap = {} if source in ("html", "epub", "md") else fonts.substitutes(doc, layout.font_name)
-    model = layout.analyse(doc, progress, swap)
-    info = {"read": read, "scans": sum(p.empty_scan for p in model.pages)}
+    model = layout.analyse(doc, progress, swap, style if source == "docx" else "flow")
+    info = {"read": read, "scans": sum(p.empty_scan for p in model.pages), "fixed": model.fixed}
     if source == "xlsx":
         found, info["guessed"] = export.tables(doc, model, progress)
         info["count"] = len(found)

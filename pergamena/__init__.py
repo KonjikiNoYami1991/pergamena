@@ -1,9 +1,14 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.4.1"
+__version__ = "0.4.2"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.4.2", "2026-12-28", (
+        "Manuali, cataloghi e volantini in Word e LibreOffice restano identici: ogni riquadro al suo posto",
+        "Scelta dell'impaginazione quando converti: automatica, fedele oppure scorrevole",
+        "Fondi ritagliati o coperti, icone nelle righe e simboli speciali non si spostano e non si perdono più",
+    )),
     ("0.4.1", "2026-12-28", (
         "Da PDF a Word e LibreOffice ogni pagina resta una pagina, anche se manca il carattere originale",
         "Da PDF anche a PowerPoint, OpenDocument (ODT, ODS, ODP), EPUB e ai vecchi DOC, XLS e PPT",

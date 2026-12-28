@@ -579,6 +579,17 @@ def test_export_jobs(win, sample, tmp_path, monkeypatch):
     assert [str(e) for e in win.errors] and "tabelle" in str(win.errors.pop())    # il campione non ne ha
 
 
+def test_convert_dialog_layout_choice(win):
+    d = dialogs.ConvertDialog(win, 3, 0, "docx", "ita", True, "fixed")
+    assert d.layout_style() == "fixed" and d.style.isEnabled() and d.style.accessibleName() == "Impaginazione"
+    assert "caselle" in d.how.text()
+    d.kind.setCurrentIndex(d.kind.findData("xlsx"))         # per le tabelle non c'è niente da scegliere
+    assert not d.style.isEnabled() and d.layout_style() == "auto"
+    d.kind.setCurrentIndex(d.kind.findData("odt"))
+    d.style.setCurrentIndex(d.style.findData("flow"))
+    assert d.layout_style() == "flow" and "scorre" in d.how.text()
+
+
 def test_home_tools_and_missing_programs(win, sample, monkeypatch):
     from pergamena.home import Home
     names = [n for _, _, items in Home.TOOLS for n, *_ in items]
