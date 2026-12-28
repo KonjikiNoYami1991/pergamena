@@ -286,44 +286,6 @@ class FilePick(QWidget):
             self.edit.setText(path)
 
 
-class SignDialog(FormDialog):
-    ICON = ("signature", "sign")
-
-    PLACES = (("In basso a destra", (1, 1)), ("In basso a sinistra", (0, 1)), ("In alto a destra", (1, 0)),
-              ("In alto a sinistra", (0, 0)), ("Firma invisibile", None))
-
-    def __init__(self, parent, page: int, count: int, *, tsa: str = "", has_hand: bool = False) -> None:
-        super().__init__(parent, "Firma digitale", "Firma con un certificato personale in un file .p12 o .pfx. "
-                         "La password serve solo per questa firma e non viene salvata.", "Firma e salva copia")
-        self.file = FilePick("Certificato", "Certificati (*.p12 *.pfx);;Tutti i file (*)")
-        self.row("Certificato", self.file)
-        self.pw = self.row("Password del certificato", ProtectDialog._pw())
-        self.reason = self.row("Motivo (facoltativo)", QLineEdit())
-        self.location = self.row("Luogo (facoltativo)", QLineEdit())
-        self.place = QComboBox()
-        for name, _ in self.PLACES:
-            self.place.addItem(name)
-        self.row("Riquadro della firma", self.place)
-        self.page = QSpinBox()
-        self.page.setRange(1, count)
-        self.page.setValue(page + 1)
-        self.row("Pagina", self.page)
-        self.hand = QCheckBox("Metti nel riquadro la mia firma a mano")
-        self.hand.setVisible(has_hand)
-        self.form.addRow(self.hand)
-        self.tsa = self.row("Marca temporale (facoltativa)", QLineEdit(tsa),
-                            "Indirizzo di un servizio RFC 3161: attesta data e ora della firma")
-        self.tsa.setPlaceholderText("Indirizzo del servizio, se ne hai uno")
-        self.note("Smart card, chiavette USB e firma remota non sono ancora supportate. "
-                  "Il valore legale dipende dal tuo certificato.")
-
-    def check(self) -> None:
-        if not os.path.isfile(self.file.edit.text()):
-            raise PdfError("Scegli il file del certificato (.p12 o .pfx).")
-        if self.tsa.text().strip() and not self.tsa.text().strip().lower().startswith(("http://", "https://")):
-            raise PdfError("L'indirizzo della marca temporale deve iniziare con http:// o https://.")
-
-
 class ConvertDialog(FormDialog):
     """Da PDF a documento modificabile: formato, pagine e, per le scansioni, la lettura del testo."""
     ICON = ("file-type", "convert")

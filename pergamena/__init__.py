@@ -1,9 +1,15 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.4.2"
+__version__ = "0.5.0"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.5.0", "2026-12-28", (
+        "Firma con smart card o chiavetta: InfoCert, Aruba e le altre con driver PKCS#11, CNS e CIE comprese",
+        "Firma remota Aruba con OTP, provider con interfaccia CSC, oppure passaggio a GoSign e Aruba Sign",
+        "Firma molti file insieme: PIN o codice una volta sola, esito per ogni file, riprovi solo i non riusciti",
+        "PDF firmato o busta .p7m, validità a lungo termine; un PIN sbagliato non viene mai riprovato",
+    )),
     ("0.4.2", "2026-12-28", (
         "Manuali, cataloghi e volantini in Word e LibreOffice restano identici: ogni riquadro al suo posto",
         "Scelta dell'impaginazione quando converti: automatica, fedele oppure scorrevole",

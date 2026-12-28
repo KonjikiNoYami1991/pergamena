@@ -41,7 +41,6 @@ from . import (
     ocr,
     paths,
     reflow,
-    signing,
     tools,
     verifica,
     worker,
@@ -53,6 +52,7 @@ from .home import Home
 from .paths import log_file
 from .quickbar import QuickBar
 from .seal import SealDialog, pack, unpack
+from .signdialog import SignDialog
 from .speech import Speaker, guess_language, sentences
 from .tab import DocTab
 from .theme import theme
@@ -95,7 +95,7 @@ GROUPS = {
                 ("Scansioni", ("ocr", "deskew")),
                 ("Altre versioni del PDF", ("compress", "gray", "raster", "pdfa")),
                 ("Verso il PDF", ("office_to_pdf", "images_to_pdf", "text_to_pdf")),
-                ("Tanti insieme", ("batch",))),
+                ("Tanti insieme", ("batch", "sign_many"))),
     "protect": (("Oscura per sempre", ("t:redact_text", "t:redact", "redact_apply")),
                 ("Proteggi", ("protect", "unprotect", "scrub")),
                 ("Verifica", ("verify", "compare", "a11y", "properties"))),
@@ -346,7 +346,10 @@ class MainWindow(QMainWindow):
             tip="Toglie proprietà, script, allegati e miniature", words="metadati privacy")
         act("protect", "Proteggi con password…", "lock", self.protect, short="Password", words="cifra")
         act("unprotect", "Rimuovi protezione", "lock-open", self.unprotect, short="Sblocca")
-        act("sign", "Firma digitale…", "signature", self.sign, short="Firma", words="certificato p12 pades")
+        act("sign", "Firma digitale…", "signature", self.sign, short="Firma",
+            words="certificato p12 pades cades p7m smart card chiavetta token cie remota infocert aruba otp")
+        act("sign_many", "Firma molti file…", "signature", self.sign_many, doc=False, short="Firma molti",
+            tip="Una sola richiesta di PIN o codice per tutto l'elenco", words="massiva serie lotto p7m remota carta")
         act("verify", "Controlla firme", "badge-check", self.verify, short="Controlla", words="verifica")
         act("measure_scale", "Scala delle misure…", "ruler", self.measure_scale, short="Scala", words="1:100 taratura")
         # conversione
@@ -1744,42 +1747,24 @@ class MainWindow(QMainWindow):
                 return
             if not self.save():
                 return
+        with tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True) as tmp:
+            source = pdf.path
+            if not source:              # documento mai salvato: si firma una copia con lo stesso nome
+                source = str(Path(tmp) / f"{Path(pdf.title).stem}.pdf")
+                Path(source).write_bytes(pdf.export_bytes())
+            self._sign([source], self.view.page, {source: pdf.password})
+
+    def sign_many(self) -> None:
+        self._sign([])
+
+    def _sign(self, files: list[str], page: int = 0, passwords: dict[str, str] | None = None) -> None:
         hand = unpack(self.settings.seal("Firma"))
-        d = dialogs.SignDialog(self, self.view.page, pdf.count, tsa=self.settings.get("tsa_url"), has_hand=bool(hand))
-        if not d.exec():
-            return
-        out = self._ask_save("Salva copia firmata", f"{Path(pdf.title).stem}_firmato.pdf")
-        if not out:
-            return
-        if pdf.path and Path(out).resolve() == Path(pdf.path):
-            raise PdfError("Scegli un nome diverso dall'originale.")
-        page, corner, box = d.page.value() - 1, d.PLACES[d.place.currentIndex()][1], None
-        if corner:
-            w, h = pdf.size(page)
-            bw, bh, m = min(200, w - 40), 62, 24
-            x = w - m - bw if corner[0] else m
-            y = h - m - bh if corner[1] else m
-            p = pdf.page(page)
-            r = pymupdf.Rect(x, y, x + bw, y + bh) * p.derotation_matrix * ~p.transformation_matrix
-            box = tuple(r.normalize())
-        data = Path(pdf.path).read_bytes() if pdf.path else pdf.export_bytes()
-        tsa = d.tsa.text().strip()
-        self.settings.set("tsa_url", tsa)
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            with tempfile.TemporaryDirectory(prefix="pergamena-", ignore_cleanup_errors=True) as tmp:
-                picture = ""
-                if hand and d.hand.isChecked() and box:
-                    picture = str(Path(tmp) / "firma.pdf")
-                    marks.seal_page(hand, picture)
-                who = signing.sign_file(data, out, d.file.edit.text(), d.pw.text(), reason=d.reason.text(),
-                                        location=d.location.text(), page=page, box=box, pdf_password=pdf.password,
-                                        tsa=tsa, picture=picture)
-        finally:
-            QApplication.restoreOverrideCursor()
-        log.info("documento firmato")
-        if self.open_path(out):
-            self.say(f"Firmato da {who}. Questa è la copia firmata.", "ok")
+        d = SignDialog(self, self.settings, files, page=page, passwords=passwords,
+                       hand=(lambda path: marks.seal_page(hand, path)) if hand else None)
+        d.exec()
+        if len(d.made) == 1 and self.open_path(d.made[0]):
+            log.info("documento firmato")
+            self.say("Firma riuscita. Questa è la copia firmata.", "ok")
 
     def verify(self, quiet: bool = False) -> None:
         tab, pdf = self.tab, self.pdf

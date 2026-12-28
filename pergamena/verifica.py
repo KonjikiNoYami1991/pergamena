@@ -70,28 +70,41 @@ def _engine():
     return motore_firme
 
 
+def _ready(engine, trusted: list[str] | None, online: bool):
+    """Prepara l'archivio di fiducia del motore. Da chiamare con _lock."""
+    global _updated
+    store = engine.ARCHIVIO
+    engine.IMP["revoca"] = online
+    changed = engine.IMP["radici_extra"] != list(trusted or [])
+    engine.IMP["radici_extra"] = list(trusted or [])
+    if online and not _updated:
+        store.ricarica(scarica_tsl=True)
+        _updated = store.tsl_meta.get("autenticita") == "ok"
+    elif changed:
+        store.ricarica()
+    if online:
+        store.__dict__.pop("scarica", None)
+    else:
+        store.scarica = lambda url: None
+    return store
+
+
+def chain(cert, others: list, trusted: list[str] | None = None) -> tuple[list, list]:
+    """Radici attendibili e certificati intermedi utili per `cert`. Usa la rete."""
+    with _lock:
+        store = _ready(_engine(), trusted, True)
+        return list(store.radici), [*store.intermedi, *store.completa_catena(cert, others)]
+
+
 def verify(path: str, password: str = "", trusted: list[str] | None = None, online: bool = True) -> Report:
     """Controlla tutte le firme di un PDF, .p7m, .p7s o XML.
 
     Con `online` consulta la Trusted List aggiornata, OCSP/CRL e i certificati intermedi delle CA;
     senza, non apre nessuna connessione e usa l'ultima Trusted List salvata.
     """
-    global _updated
     with _lock:
         engine = _engine()
-        store = engine.ARCHIVIO
-        engine.IMP["revoca"] = online
-        changed = engine.IMP["radici_extra"] != list(trusted or [])
-        engine.IMP["radici_extra"] = list(trusted or [])
-        if online and not _updated:
-            store.ricarica(scarica_tsl=True)
-            _updated = store.tsl_meta.get("autenticita") == "ok"
-        elif changed:
-            store.ricarica()
-        if online:
-            store.__dict__.pop("scarica", None)
-        else:
-            store.scarica = lambda url: None
+        store = _ready(engine, trusted, online)
         token = engine.PASSWORD_PDF.set(password or "")
         try:
             doc = asyncio.run(engine.analizza_file(path))
@@ -111,6 +124,12 @@ def content(path: str) -> tuple[str, bytes]:
         log.info("busta non leggibile: %s", exc)
         raise PdfError(f"Non riesco ad aprire la busta firmata: {exc}") from exc
     return engine.nome_per_contenuto(path.replace("\\", "/").rsplit("/", 1)[-1], data), data
+
+
+def enclosed(envelope: bytes) -> bytes:
+    """Il documento chiuso nella busta più esterna."""
+    engine = _engine()
+    return engine.byte_ottetti(engine.carica_cms(envelope)["content"]["encap_content_info"]["content"])
 
 
 def save_report(report: Report, path: str) -> None:

@@ -22,20 +22,12 @@ from PySide6.QtWidgets import (
 from . import create, worker
 from .dialogs import FormDialog, ProtectDialog
 from .engine import PdfError, atomic_write
+from .signing import free_name
 from .tools import OFFICE
 from .widgets import button, flow, label
 
 IMAGES = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif")
 ROLE = Qt.ItemDataRole.UserRole
-
-
-def free_name(folder: Path, stem: str, suffix: str) -> Path:
-    """Un nome che non sovrascrive niente."""
-    out, n = folder / f"{stem}.{suffix}", 2
-    while out.exists():
-        out = folder / f"{stem} ({n}).{suffix}"
-        n += 1
-    return out
 
 
 class _Runner(FormDialog):

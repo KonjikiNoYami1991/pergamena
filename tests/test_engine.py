@@ -530,10 +530,9 @@ def verify(path, password="", trusted=None):
 def test_sign_verify_tamper(sample, tmp_path, p12):
     cert, pem = p12
     out = str(tmp_path / "firmato.pdf")
-    data = Path(sample).read_bytes()
     with pytest.raises(PdfError):
-        signing.sign_file(data, out, cert, "sbagliata")
-    signing.sign_file(data, out, cert, "segreta", reason="Prova", box=(50, 50, 250, 110))
+        signing.sign_file(sample, out, cert, "sbagliata")
+    signing.sign_file(sample, out, cert, "segreta", reason="Prova", corner=(1, 1))
     rep = verify(out)
     assert (rep.level, rep.intact, rep.signatures[0].firmatario) == ("bad", True, "Persona di Prova")
     assert "autofirmato" in rep.summary
@@ -546,7 +545,7 @@ def test_sign_verify_tamper(sample, tmp_path, p12):
     rep = verify(out, trusted=[pem])
     assert rep.intact and rep.level == "bad" and "MODIFICATO" in rep.signatures[0].modifiche
     # seconda firma
-    signing.sign_file(Path(out).read_bytes(), str(tmp_path / "due.pdf"), cert, "segreta")
+    signing.sign_file(out, str(tmp_path / "due.pdf"), cert, "segreta")
     assert len(verify(str(tmp_path / "due.pdf")).signatures) == 2
     raw = bytearray(Path(out).read_bytes())
     pos = raw.find(b"/MediaBox")
@@ -561,7 +560,7 @@ def test_sign_encrypted(sample, tmp_path, p12):
     pdf.protect("u", "o", -1)
     out = str(tmp_path / "c.pdf")
     pdf.save(out)
-    signing.sign_file(Path(out).read_bytes(), str(tmp_path / "cf.pdf"), p12[0], "segreta", pdf_password="o")
+    signing.sign_file(out, str(tmp_path / "cf.pdf"), p12[0], "segreta", pdf_password="o")
     assert verify(str(tmp_path / "cf.pdf"), "o").intact
     assert "password" in verify(str(tmp_path / "cf.pdf")).error
 
@@ -632,7 +631,7 @@ def test_signed_save_from_memory(sample, tmp_path, p12, monkeypatch):
     from pergamena import engine
     monkeypatch.setattr(engine, "IN_MEMORY", True)
     out = str(tmp_path / "firmato.pdf")
-    signing.sign_file(Path(sample).read_bytes(), out, p12[0], "segreta")
+    signing.sign_file(sample, out, p12[0], "segreta")
     before = Path(out).read_bytes()
     pdf = PdfDoc.open(out)
     assert pdf.can_append()

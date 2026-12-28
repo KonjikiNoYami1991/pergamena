@@ -228,9 +228,10 @@ def test_timestamp_and_picture(app, tmp_path, p12):
     picture = str(tmp_path / "s.pdf")
     marks.seal_page(seal.from_text("Anna", "Caveat", "#1b3a8f"), picture)
     out = str(tmp_path / "f.pdf")
-    data = blank().export_bytes()
+    data = str(tmp_path / "vuoto.pdf")
+    Path(data).write_bytes(blank().export_bytes())
     try:
-        signing.sign_file(data, out, p12[0], "segreta", box=(50, 50, 250, 112), picture=picture,
+        signing.sign_file(data, out, p12[0], "segreta", corner=(1, 1), picture=picture,
                           tsa=f"http://127.0.0.1:{server.server_port}/")
     finally:
         server.shutdown()

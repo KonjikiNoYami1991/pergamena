@@ -8,7 +8,7 @@ from PySide6.QtCore import QEvent, QEventLoop, QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox, QToolButton
 
-from pergamena import dialogs, edit_ops, mainwindow, ocr, reflow
+from pergamena import dialogs, edit_ops, mainwindow, ocr, reflow, signdialog
 from pergamena.engine import PdfDoc
 from pergamena.settings import Settings
 from pergamena.theme import PALETTES, contrast, load_fonts, theme
@@ -387,12 +387,21 @@ def test_sign_flow(win, sample, tmp_path, p12, monkeypatch):
     out = str(tmp_path / "uscita.pdf")
 
     def fill(dialog):
+        dialog.show()
+        dialog.way.setCurrentIndex(dialog.way.findData("p12"))
         dialog.file.edit.setText(p12[0])
-        dialog.pw.setText("segreta")
+        dialog.pin.setText("segreta")
+        dialog._submit()
+        for _ in range(600):
+            settle(50)
+            if dialog.proc is None:
+                break
+        dialog.hide()
         return True
 
-    monkeypatch.setattr(dialogs.SignDialog, "exec", fill)
-    monkeypatch.setattr(win, "_ask_save", lambda *a, **k: out)
+    assert "sign_many" in win.acts
+    monkeypatch.setattr(signdialog.SignDialog, "exec", fill)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (out, ""))
     win.open_path(sample)
     win.acts["sign"].trigger()
     assert win.pdf.path == out and win.pdf.signed

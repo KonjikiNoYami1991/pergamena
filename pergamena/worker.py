@@ -142,6 +142,24 @@ def _find(needle: str, listing: str) -> dict:
     return {"count": found, "failed": failed}
 
 
+def _signature(job: str, source: str, secret: dict) -> int:
+    """Firma digitale: carte leggibili con un driver, firma di un gruppo di file, invio del codice remoto."""
+    def emit(what) -> None:
+        print(json.dumps(what), flush=True)
+    if job == "certs":
+        from . import cards
+        emit(cards.certificates(source))
+        return 0
+    asked = json.loads(Path(source).read_text(encoding="utf-8"))
+    if job == "code":
+        from . import remote
+        remote.send_code(asked, secret)
+        return 0
+    from . import signing
+    signing.run(asked, secret, emit)
+    return 0
+
+
 def main(args: list[str]) -> int:
     """LAVORO IN ARGOMENTI…; la password arriva su stdin, l'esito in info.json accanto a IN."""
     from .engine import PdfError
@@ -152,6 +170,8 @@ def main(args: list[str]) -> int:
     try:
         job, source, *rest = args
         here, info = Path(source).parent, None
+        if job in ("certs", "sign", "code"):
+            return _signature(job, source, json.loads(password or "{}"))
         if job == "office":
             from . import tools
             tools.office_to_pdf(Path(rest[0]), Path(rest[1]))

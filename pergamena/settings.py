@@ -15,6 +15,8 @@ DEFAULTS: dict[str, Any] = {
     "speech_rate": 0, "speech_lang": "auto", "ocr_langs": "ita+eng", "convert_kind": "docx", "convert_style": "auto",
     "annot_color": "#ffd43b", "text_size": 12, "ruler": False, "side_panel": True,
     "verify_online": True, "reopen_session": False, "measure_ratio": "1", "measure_unit": "cm", "tsa_url": "",
+    "tsa_user": "", "sign_way": "card", "sign_format": "pdf", "sign_driver": "", "sign_app": "",
+    "aruba_user": "", "csc_url": "", "csc_user": "", "csc_signer": "", "csc_credential": "",
 }
 
 
