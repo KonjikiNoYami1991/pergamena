@@ -77,11 +77,30 @@ curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.10
 sudo pacman -U ./pergamena-0.10.1-1-x86_64.pkg.tar.zst
 ```
 
-Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
+Serve un sistema a 64 bit con glibc 2.39 o successiva. Per i processori ARM a 64 bit (aarch64: Raspberry Pi 5,
+portatili Snapdragon, Asahi) i file si chiamano `_arm64.deb`, `.aarch64.rpm` e `-aarch64.pkg.tar.zst`, e il comando
+unico sceglie da solo. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
 `sudo rpm -i --nosignature pergamena-0.10.1-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+
+### Quali processori, e i pacchetti già pronti
+
+Tutto è a 64 bit; non esistono versioni a 32 bit.
+
+| Sistema | Intel e AMD (x86_64) | ARM a 64 bit |
+|---|---|---|
+| Linux | pacchetti deb, rpm e Arch | pacchetti deb, rpm e Arch (aarch64) |
+| Windows | `install.ps1`, oppure la cartella portatile | la stessa versione x64, che Windows 11 per ARM fa girare in emulazione: JPEG di qualità e Tesseract non esistono ancora compilati per ARM su Windows |
+| macOS | non previsto: PyMuPDF e cryptography, nelle versioni usate, non si pubblicano più compilate per i Mac Intel | Apple silicon (M1 e successivi), con `install.sh` oppure l'app già pronta |
+
+Quando una versione viene pubblicata, tra i suoi file ci sono anche `Pergamena-…-windows-x64.zip` (si scompatta dove
+vuoi e si apre `pergamena.exe`: niente menu Start né «Apri con», per quelli usa `install.ps1`) e
+`Pergamena-…-macos-arm64.zip` (si scompatta e si trascina in Applicazioni). Nessuno dei due è firmato: Windows
+SmartScreen e Gatekeeper avvisano alla prima apertura. Sul Mac, se l'app viene bloccata: Impostazioni di Sistema >
+Privacy e sicurezza > «Apri comunque». I pacchetti li costruisce GitHub con il pulsante «Run workflow»; quelli per
+ARM, Windows e macOS non sono ancora mai stati costruiti né provati.
 
 ### Android (telefoni e tablet, da Android 8)
 

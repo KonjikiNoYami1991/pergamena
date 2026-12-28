@@ -105,7 +105,13 @@ param([switch]$Uninstall)
                 "`$ProgressPreference = 'SilentlyContinue'; irm https://astral.sh/uv/install.ps1 | iex")
             if (-not (Test-Path -LiteralPath $uv)) { throw 'uv non e'' stato installato.' }
         }
-        Invoke-Step 'Preparo Python...' $uv @('venv', '--quiet', '--clear', '--python', '3.13', $venv)
+        # Su Windows per ARM si usa il Python x64, che Windows 11 fa girare da solo: alcune librerie
+        # (JPEG, Tesseract) non esistono ancora compilate per ARM.
+        $wanted = '3.13'
+        if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') {
+            $wanted = 'cpython-3.13-windows-x86_64-none'
+        }
+        Invoke-Step 'Preparo Python...' $uv @('venv', '--quiet', '--clear', '--python', $wanted, $venv)
         $python = Join-Path $venv 'Scripts\python.exe'
         Invoke-Step 'Installo Pergamena e le librerie (circa 250 MB)...' $uv @('pip', 'install', '--quiet', '--python', $python,
             '--constraints', (Join-Path $source 'packaging\requirements.lock'),

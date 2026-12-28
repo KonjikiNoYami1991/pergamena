@@ -1,4 +1,4 @@
-# Ricetta PyInstaller per Pergamena.app. La usa install.sh su macOS; altrove crea solo la cartella del programma.
+# Ricetta PyInstaller per Pergamena.app (install.sh e la pubblicazione) e per la cartella portatile di Windows.
 import re
 import sys
 from pathlib import Path
@@ -21,7 +21,9 @@ a = Analysis(
               "PySide6.QtQml", "PySide6.QtQuick"],
 )
 a.datas = [d for d in a.datas if not re.search(r"translations[/\\](?!qt\w*_it\.qm)[^/\\]+\.qm$", d[0])]
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pergamena", console=False, upx=False)
+windows_icon = Path(DISTPATH) / "pergamena.ico"
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pergamena", console=False, upx=False,
+          icon=str(windows_icon) if sys.platform == "win32" and windows_icon.exists() else None)
 folder = COLLECT(exe, a.binaries, a.datas, name="pergamena", upx=False)
 
 if sys.platform == "darwin":

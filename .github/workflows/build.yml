@@ -52,10 +52,33 @@ jobs:
       - name: Installazione dai sorgenti
         if: runner.os == 'macOS'
         run: ./install.sh
-  release:
+  # Da qui in giù solo con «Run workflow». La versione nasce come bozza e diventa pubblica quando c'è tutto.
+  draft:
     if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' pergamena/__init__.py)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          gh release view "$tag" >/dev/null 2>&1 ||
+            gh release create "$tag" --draft --title "Pergamena ${tag#v}" --notes-file RELEASE.md --target "$GITHUB_SHA"
+  linux:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]      # x86_64 e aarch64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     permissions:
       contents: write
@@ -63,12 +86,73 @@ jobs:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y rpm dpkg-dev
       - run: packaging/build-all.sh
-      - name: Pubblica
+      - name: Carica
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ needs.draft.outputs.tag }}" --clobber dist/*.deb dist/*.rpm dist/*.pkg.tar.zst
+  portable:
+    needs: draft
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            name: windows-x64
+          - runner: macos-latest
+            name: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Librerie
+        run: |
+          python -c "import struct; assert struct.calcsize('P') == 8, 'serve Python a 64 bit'"
+          python -m pip install uv
+          uv pip install --system --constraints packaging/requirements.lock --overrides packaging/overrides.txt . pyinstaller
+      - name: Programma
+        run: |
+          mkdir -p dist
+          if [[ $RUNNER_OS == macOS ]]; then icon=dist/pergamena.icns; else icon=dist/pergamena.ico; fi
+          python packaging/icona.py "$icon"
+          pyinstaller --noconfirm --log-level WARN --distpath dist --workpath build packaging/macos.spec
+      - name: Controllo e archivio
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' pergamena/__init__.py)
-          cd dist
-          gh release view "$tag" >/dev/null 2>&1 ||
-            gh release create "$tag" --title "Pergamena ${tag#v}" --notes-file ../RELEASE.md --target "$GITHUB_SHA"
-          gh release upload "$tag" --clobber ./*.deb ./*.rpm ./*.pkg.tar.zst SHA256SUMS
+          tag=${{ needs.draft.outputs.tag }}
+          file=Pergamena-${tag#v}-${{ matrix.name }}.zip
+          if [[ $RUNNER_OS == macOS ]]; then
+            dist/Pergamena.app/Contents/MacOS/pergamena --selftest
+            ditto -c -k --keepParent dist/Pergamena.app "$file"
+          else
+            dist/pergamena/pergamena.exe --selftest
+            mv dist/pergamena dist/Pergamena
+            (cd dist && 7z a -tzip -mx=7 "../$file" Pergamena)
+          fi
+          gh release upload "$tag" --clobber "$file"
+  publish:
+    needs: [draft, linux, portable]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Impronte e pubblicazione
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=${{ needs.draft.outputs.tag }}
+          mkdir all
+          gh release download "$tag" --dir all --pattern '*.deb' --pattern '*.rpm' --pattern '*.pkg.tar.zst' --pattern '*.zip'
+          (cd all && sha256sum ./* > SHA256SUMS && cat SHA256SUMS)
+          gh release upload "$tag" --clobber all/SHA256SUMS
+          gh release edit "$tag" --draft=false
