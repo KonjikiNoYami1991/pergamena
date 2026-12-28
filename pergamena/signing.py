@@ -1,8 +1,7 @@
 """Firma digitale di uno o più documenti: PDF firmato (PAdES) o busta .p7m (CAdES), con pyHanko.
 
-La chiave può stare in un file .p12, in una carta o chiavetta (cards.py) o presso il provider (remote.py). La verifica
-è in verifica.py. Tutto gira in un processo separato: PIN, password e codici arrivano su stdin, non si scrivono mai su
-disco né nel registro, e non si riprova mai da soli, perché dopo pochi errori carte e account si bloccano.
+La chiave sta in un file .p12 o .pfx. La verifica è in verifica.py. Tutto gira in un processo separato: le password
+arrivano su stdin e non si scrivono mai su disco né nel registro.
 """
 from __future__ import annotations
 
@@ -10,14 +9,38 @@ import asyncio
 import base64
 import io
 import logging
+import ssl
 import tempfile
+import urllib.request
 from pathlib import Path
 
 import pymupdf
 
+from . import __version__
 from .engine import PdfError, atomic_write
 
 log = logging.getLogger(__name__)
+LIMIT = 20_000_000
+
+
+class _Stay(urllib.request.HTTPRedirectHandler):
+    """Una password non segue i rinvii verso un altro indirizzo."""
+    def redirect_request(self, *args):
+        return None
+
+
+def post(url: str, body: bytes, headers: dict, timeout: int = 60) -> bytes:
+    """Una sola richiesta, mai ripetuta."""
+    import certifi
+    context = ssl.create_default_context()
+    context.load_verify_locations(certifi.where())
+    request = urllib.request.Request(url, data=body, headers={"User-Agent": f"Pergamena/{__version__}", **headers})
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context), _Stay())
+    with opener.open(request, timeout=timeout) as answer:
+        data = answer.read(LIMIT + 1)
+    if len(data) > LIMIT:
+        raise OSError("risposta troppo grande")
+    return data
 
 
 def _allow_direct_encrypt(writer) -> None:
@@ -35,7 +58,7 @@ def _allow_direct_encrypt(writer) -> None:
 
 
 class Halt(PdfError):
-    """Errore che ferma tutto il gruppo: PIN o codice errato, carta tolta, servizio che rifiuta."""
+    """Errore che ferma tutto il gruppo: per esempio la password del certificato sbagliata."""
 
 
 def free_name(folder: Path, stem: str, suffix: str) -> Path:
@@ -52,8 +75,6 @@ def _stamper(url: str, user: str = "", password: str = ""):
     from asn1crypto import tsp
     from pyhanko.sign.timestamps import TimeStamper
 
-    from . import remote
-
     headers = {"Content-Type": "application/timestamp-query"}
     if user:
         if not url.lower().startswith("https://"):
@@ -64,36 +85,19 @@ def _stamper(url: str, user: str = "", password: str = ""):
     class Service(TimeStamper):
         async def async_request_tsa_response(self, req):
             try:
-                answer = await asyncio.to_thread(remote.post, url, req.dump(), headers, 20)
+                answer = await asyncio.to_thread(post, url, req.dump(), headers, 20)
                 return tsp.TimeStampResp.load(answer)
             except (OSError, ValueError) as exc:
                 raise PdfError(f"Il servizio di marca temporale non risponde come previsto: {exc}") from exc
     return Service()
 
 
-def key_signer(cert, chain, sign):
-    """Un firmatario pyHanko la cui chiave sta altrove: `sign(dati, impronta)` restituisce la firma."""
-    from pyhanko.sign import signers
-    from pyhanko_certvalidator.registry import SimpleCertificateStore
-
-    class Key(signers.Signer):
-        async def async_sign_raw(self, data, digest_algorithm, dry_run=False):
-            return bytes(512) if dry_run else await sign(data, digest_algorithm.lower())
-    store = SimpleCertificateStore()
-    store.register_multiple([cert, *chain])
-    return Key(signing_cert=cert, cert_registry=store)
-
-
 class Local:
     """La firma si compone qui: fuori esce al massimo l'impronta. Il documento non lascia mai il computer."""
-    together = 1        # quanti documenti alla volta
-
     def __init__(self, signer) -> None:
         self.signer = signer
 
     def close(self) -> None: ...
-
-    def expect(self, count: int) -> None: ...
 
     def drop(self) -> None: ...
 
@@ -124,13 +128,9 @@ def _p12(job: dict, secret: dict) -> Local:
 
 
 def _backend(job: dict, secret: dict):
-    if job["kind"] == "p12":
-        return _p12(job, secret)
-    if job["kind"] == "card":
-        from . import cards
-        return cards.Card(job, secret)
-    from . import remote
-    return (remote.Aruba if job["kind"] == "aruba" else remote.Csc)(job, secret)
+    if job.get("kind", "p12") != "p12":
+        raise Halt("Pergamena firma solo con un certificato in un file .p12 o .pfx.")
+    return _p12(job, secret)
 
 
 def place(data: bytes, page: str | int, corner, password: str = "") -> tuple[int, tuple, tuple]:
@@ -282,19 +282,8 @@ async def _run(job: dict, secret: dict, emit) -> int:
         emit({"n": n, "out": str(target), "who": who, "note": note})
 
     try:
-        now = files[:backend.together] if backend.together > 1 else files
-        backend.expect(len(now))
-        if backend.together > 1:
-            results = await asyncio.gather(*(one(n) for n in range(len(now))), return_exceptions=True)
-            for exc in results:
-                if isinstance(exc, BaseException):
-                    raise exc
-            if len(now) < len(files):
-                raise Halt(f"Il servizio ammette {len(now)} documenti per ogni codice: per gli altri serve un codice "
-                           "nuovo.")
-        else:
-            for n in range(len(files)):
-                await one(n)
+        for n in range(len(files)):
+            await one(n)
     finally:
         await asyncio.to_thread(backend.close)
     return bad
@@ -303,7 +292,7 @@ async def _run(job: dict, secret: dict, emit) -> int:
 def run(job: dict, secret: dict, emit) -> int:
     """Firma i file di `job` e chiama `emit` per ognuno. Restituisce quanti non sono riusciti.
 
-    `job` descrive tutto tranne i segreti: `kind` (p12, card, aruba, csc), `format` (pdf, p7m), `files`
+    `job` descrive tutto tranne i segreti: `format` (pdf, p7m), `files`
     ([{"src", "out"}]; senza `out` si usa `folder`), l'aspetto (`page`, `corner`, `picture`, `reason`, `location`),
     `tsa`, `tsa_user`, `ltv`. `secret`: `pin`, `otp`, `tsa`, `password` e `pdfs` (file: password).
     Solleva Halt se bisogna fermarsi.

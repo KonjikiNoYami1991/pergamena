@@ -388,7 +388,6 @@ def test_sign_flow(win, sample, tmp_path, p12, monkeypatch):
 
     def fill(dialog):
         dialog.show()
-        dialog.way.setCurrentIndex(dialog.way.findData("p12"))
         dialog.file.edit.setText(p12[0])
         dialog.pin.setText("segreta")
         dialog._submit()

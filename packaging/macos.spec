@@ -15,7 +15,7 @@ a = Analysis(
     [str(root / "packaging" / "entry.py")],
     pathex=[str(root)],
     datas=datas,
-    hiddenimports=[*collect_submodules("pyhanko"), *collect_submodules("pkcs11"), *collect_submodules("zopfli"),
+    hiddenimports=[*collect_submodules("pyhanko"), *collect_submodules("zopfli"),
                    *collect_submodules("mozjpeg_lossless_optimization"), "pyjpegli", "tesserocr"],
     excludes=["pymupdf.layout", "pymupdf4llm", "pymupdf_layout", "onnxruntime", "numpy", "networkx", "tkinter",
               "PySide6.QtQml", "PySide6.QtQuick"],

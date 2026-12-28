@@ -35,7 +35,6 @@ pymupdf_layout==2.3
 PySide6_Addons==6.12.1
 PySide6_Essentials==6.12.1
 python-docx==1.2.0
-python-pkcs11==0.10.1
 PyYAML==6.0.5
 setuptools==84.2.1
 shiboken6==6.12.1

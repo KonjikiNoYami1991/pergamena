@@ -65,23 +65,23 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.7.1/pergamena_0.7.1_amd64.deb
-sudo apt install ./pergamena_0.7.1_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.8.0/pergamena_0.8.0_amd64.deb
+sudo apt install ./pergamena_0.8.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.7.1/pergamena-0.7.1-1.x86_64.rpm
-sudo dnf install ./pergamena-0.7.1-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.8.0/pergamena-0.8.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.8.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.7.1/pergamena-0.7.1-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.7.1-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.8.0/pergamena-0.8.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.8.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.7.1-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.8.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Android (telefoni e tablet, da Android 8)
 
@@ -113,11 +113,9 @@ Su Arch voce e PDF/A si aggiungono con:
   I commenti hanno risposte, stato, filtro e un riepilogo in HTML, CSV o testo.
 - **Compila e firma**: campi con Tab e Spazio, spunte, croci e data dove i campi non ci sono, firma e sigla a mano,
   firma digitale. Crea campi, anche riconoscendo da sola righe e caselle.
-- **Firma digitale**: con smart card o chiavetta (InfoCert, Aruba e le altre con driver PKCS#11, CNS e CIE comprese),
-  con la firma remota Aruba e il codice OTP, con i provider che offrono l'interfaccia CSC, con un certificato in un
-  file, oppure passando i file a GoSign o Aruba Sign e aspettando il risultato. PDF firmato (PAdES) o busta .p7m
-  (CAdES), marca temporale e validità a lungo termine. Anche su molti file insieme: PIN o codice una volta sola,
-  esito per ogni file, si riprovano solo quelli non riusciti. Ogni firma viene controllata prima di essere salvata.
+- **Firma digitale**: con un certificato in un file .p12 o .pfx. PDF firmato (PAdES) o busta .p7m (CAdES), marca
+  temporale e validità a lungo termine. Anche su molti file insieme: la password una volta sola, esito per ogni
+  file, si riprovano solo quelli non riusciti. Ogni firma viene controllata prima di essere salvata.
 - **Modifica**: riscrive i paragrafi andando a capo da sola, con stile, colore, allineamento ed elenchi; trova e
   sostituisce; sposta, ridimensiona, allinea e cambia le immagini; crea e corregge i collegamenti.
 - **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, unisce, ritaglia, filigrana, numeri, intestazioni,
@@ -167,12 +165,9 @@ disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 
 - La modifica del testo lavora su testo orizzontale. Se servono lettere che il carattere incorporato non contiene,
   usa il più simile installato e lo segnala. Bordi di tabella e immagini non si spostano con il testo.
-- Firma digitale: è stata provata con una carta simulata e con servizi finti, mai con una carta o un account veri.
-  Per la carta serve il driver del produttore (per InfoCert e Aruba è Bit4id). La firma remota InfoCert funziona da
-  dentro Pergamena solo con le credenziali CSC che InfoCert rilascia su richiesta: con un account GoSign normale i
-  file passano a GoSign. La firma remota Aruba usa lo stesso servizio dei programmi Aruba, che Aruba non documenta
-  per i privati: può smettere di funzionare. Un PIN sbagliato non viene mai riprovato. Con la CIE la firma è
-  avanzata, non qualificata. La firma a mano è solo un segno grafico.
+- Firma digitale: solo con un certificato in un file. Smart card, chiavette e firma remota dei provider non ci
+  sono: per quelle serve il programma del provider, e Pergamena poi verifica il risultato. La firma a mano è solo un
+  segno grafico.
 - La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
   Un commento aggiunto dopo la firma lascia intatti i byte firmati ma viene segnalato come modifica.
 - macOS e Windows sono nuovi: vedi «Stato delle prove».
@@ -191,13 +186,11 @@ disegno funzionano da tastiera: le frecce muovono il puntatore, Invio tocca.
 
 ## Rete
 
-La rete serve solo a queste cose, e il documento parte in un solo caso, detto qui sotto:
+La rete serve solo a tre cose, e il documento non parte mai:
 
 - la verifica delle firme scarica la Trusted List da AgID e dalla Commissione europea e chiede ai server delle CA se un
   certificato è revocato (OCSP, CRL) o chi lo ha emesso;
 - la marca temporale, se indichi un servizio, riceve l'impronta della firma;
-- la firma remota Aruba riceve il documento intero, perché è Aruba a firmarlo, insieme a nome utente, password e
-  codice OTP; la firma remota CSC riceve solo l'impronta e le credenziali. Nulla di questo viene salvato;
 - le lingue dell'OCR si scaricano da GitHub quando le chiedi.
 
 La verifica in rete si spegne in Impostazioni; allora vale l'ultima lista scaricata o quella inclusa.

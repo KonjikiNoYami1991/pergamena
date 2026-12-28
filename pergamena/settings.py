@@ -17,8 +17,7 @@ DEFAULTS: dict[str, Any] = {
     "verify_online": True, "compress_suffix": "_compresso", "compress_place": "same", "compress_keep": "skip",
     "compress_params": False, "watch_on": False, "watch_folder": "", "watch_preset": "E-mail",
     "reopen_session": False, "measure_ratio": "1", "measure_unit": "cm", "tsa_url": "",
-    "tsa_user": "", "sign_way": "card", "sign_format": "pdf", "sign_driver": "", "sign_app": "",
-    "aruba_user": "", "csc_url": "", "csc_user": "", "csc_signer": "", "csc_credential": "",
+    "tsa_user": "", "sign_format": "pdf",
 }
 
 

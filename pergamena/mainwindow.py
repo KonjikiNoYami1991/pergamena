@@ -349,9 +349,9 @@ class MainWindow(QMainWindow):
         act("protect", "Proteggi con password…", "lock", self.protect, short="Password", words="cifra")
         act("unprotect", "Rimuovi protezione", "lock-open", self.unprotect, short="Sblocca")
         act("sign", "Firma digitale…", "signature", self.sign, short="Firma",
-            words="certificato p12 pades cades p7m smart card chiavetta token cie remota infocert aruba otp")
+            words="certificato p12 pfx pades cades p7m marca temporale")
         act("sign_many", "Firma molti file…", "signature", self.sign_many, doc=False, short="Firma molti",
-            tip="Una sola richiesta di PIN o codice per tutto l'elenco", words="massiva serie lotto p7m remota carta")
+            tip="Una sola richiesta di password per tutto l'elenco", words="massiva serie lotto p7m")
         act("verify", "Controlla firme", "badge-check", self.verify, short="Controlla", words="verifica")
         act("measure_scale", "Scala delle misure…", "ruler", self.measure_scale, short="Scala", words="1:100 taratura")
         # conversione

@@ -1,9 +1,13 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.7.1"
+__version__ = "0.8.0"
 __build_date__ = "2026-12-28"
 CHANGELOG = (
+    ("0.8.0", "2026-12-28", (
+        "Tolta la firma con smart card, chiavetta e firma remota: resta quella con un certificato in un file",
+        "Restano la firma di molti file insieme, la firma a mano e tutta la verifica delle firme",
+    )),
     ("0.7.1", "2026-12-28", (
         "Cartella sorvegliata: i PDF che ci metti vengono alleggeriti da soli, in una sottocartella",
         "Si accende solo se lo chiedi, resta in vista nella barra in basso e non tocca gli originali",
@@ -20,10 +24,8 @@ CHANGELOG = (
         "Un esito per ogni file, riepilogo da salvare, si riprovano solo i file non riusciti",
     )),
     ("0.5.0", "2026-12-28", (
-        "Firma con smart card o chiavetta: InfoCert, Aruba e le altre con driver PKCS#11, CNS e CIE comprese",
-        "Firma remota Aruba con OTP, provider con interfaccia CSC, oppure passaggio a GoSign e Aruba Sign",
-        "Firma molti file insieme: PIN o codice una volta sola, esito per ogni file, riprovi solo i non riusciti",
-        "PDF firmato o busta .p7m, validità a lungo termine; un PIN sbagliato non viene mai riprovato",
+        "Firma molti file insieme: password una volta sola, esito per ogni file, riprovi solo i non riusciti",
+        "PDF firmato o busta .p7m, validità a lungo termine",
     )),
     ("0.4.2", "2026-12-28", (
         "Manuali, cataloghi e volantini in Word e LibreOffice restano identici: ogni riquadro al suo posto",
