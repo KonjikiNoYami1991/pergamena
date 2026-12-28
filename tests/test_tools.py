@@ -1,13 +1,15 @@
 """Strumenti che creano documenti nuovi."""
 import io
 import shutil
+import zipfile
 from pathlib import Path
 
 import pymupdf
 import pytest
 
-from pergamena import edit_ops, export, layout, reflow, tools, word
+from pergamena import edit_ops, export, fonts, layout, reflow, slides, tools, word
 from pergamena.engine import PdfDoc, PdfError
+from pergamena.paths import ASSETS
 from tests.conftest import build_pdf
 
 A4 = pymupdf.paper_rect("a4")
@@ -304,3 +306,70 @@ def test_pdfa(sample, tmp_path):
     doc = pymupdf.open(out)
     assert "pdfaid:part" in doc.get_xml_metadata() and "SEGRETO123" in doc[0].get_text()
     assert doc.xref_get_key(doc.pdf_catalog(), "OutputIntents")[0] != "null"
+
+
+def dense(width: float = 595, margin: float = 30) -> pymupdf.Document:
+    """Fogli A4 pieni fino al margine: testo giustificato a cavallo delle pagine e una tabella che arriva in fondo."""
+    words = "Il comune informa i cittadini che gli uffici restano aperti nei giorni indicati dal regolamento".split()
+    text = "".join(f"<p>{' '.join(words[(i * k) % len(words)] for k in range(40 + i % 9))}.</p>" for i in range(38))
+    story = pymupdf.Story(text, user_css="p{font:10pt serif;text-align:justify;margin:0 0 6pt 0}")
+    buf, area = io.BytesIO(), pymupdf.Rect(0, 0, width, 842)
+    writer, more = pymupdf.DocumentWriter(buf), True
+    while more:
+        device = writer.begin_page(area)
+        more, _ = story.place(area + (margin, margin, -margin, -margin))
+        story.draw(device)
+        writer.end_page()
+    writer.close()
+    doc = pymupdf.open("pdf", buf.getvalue())
+    page = doc.new_page(width=width, height=842)
+    for r in range(44):
+        y = margin + 17.5 * r
+        for c in range(3):
+            page.draw_rect((margin + 170 * c, y, margin + 170 * (c + 1), y + 17.5), width=.75)
+            page.insert_text((margin + 170 * c + 4, y + 12.5), f"Voce {r} {c}", fontsize=10)
+    return doc
+
+
+@pytest.mark.skipif(not tools.find_office(), reason="serve LibreOffice")
+@pytest.mark.parametrize("kind", ["docx", "odt"])
+@pytest.mark.parametrize("margin", [20, 45])
+def test_a4_pages_stay_pages(tmp_path, kind, margin):
+    """Una pagina del PDF resta una pagina in Word e in Writer."""
+    doc = dense(margin=margin)
+    data = word.to_docx(layout.analyse(layout.copy(doc)), "prova")
+    if kind != "docx":
+        data = export.through_office(data, "docx", kind)
+    path = tmp_path / f"prova.{kind}"
+    path.write_bytes(data)
+    assert len(pymupdf.open(tools.office_to_pdf(path, tmp_path))) == len(doc)
+
+
+def test_missing_fonts(monkeypatch):
+    """Un carattere che manca diventa uno comune, con la larghezza corretta."""
+    monkeypatch.setattr(fonts, "installed", lambda: frozenset({"opensanssemibold"}))
+    assert fonts.present("Open Sans") and fonts.present("Arial") and not fonts.present("Inter")
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), "Un carattere mai visto", fontsize=12, fontname="F9",
+                               fontfile=str(ASSETS / "Caveat.ttf"))
+    swap = fonts.substitutes(doc, layout.font_name)
+    (family, stretch), = swap.values()
+    assert family in ("Arial", "Times New Roman") and 80 <= stretch < 100
+    look = layout.analyse(layout.copy(doc), fonts=swap).pages[0].blocks[0].look
+    assert (look.font, look.stretch) == (family, stretch)
+
+
+def test_slides_and_book(tmp_path):
+    doc = dense()
+    doc.new_page(0, width=595, height=842).insert_text((72, 90), "Titolo grande", fontsize=26)
+    doc[0].insert_text((72, 200), "Un paragrafo normale", fontsize=11)
+    with zipfile.ZipFile(io.BytesIO(slides.to_pptx(layout.copy(doc), "A & B"))) as z:
+        assert sum(n.startswith("ppt/slides/slide") for n in z.namelist()) == len(doc)
+        first, last = z.read("ppt/slides/slide1.xml").decode(), z.read(f"ppt/slides/slide{len(doc)}.xml").decode()
+    assert 'type="title"' in first and "Titolo grande" in first and last.count("<a:tc>") == 44 * 3
+    path = tmp_path / "libro.epub"
+    path.write_bytes(export.to_epub(layout.analyse(layout.copy(doc)), "A & B", "it"))
+    with zipfile.ZipFile(path) as z:
+        assert z.namelist()[0] == "mimetype" and z.infolist()[0].compress_type == zipfile.ZIP_STORED
+    book = pymupdf.open(path)
+    assert "Titolo grande" in "".join(p.get_text() for p in book) and book.metadata["title"] == "A & B"

@@ -36,6 +36,7 @@ class Look:
     script: int = 0                 # 1 apice, -1 pedice
     shade: int = -1                 # evidenziatore, -1 nessuno
     link: str = ""
+    stretch: int = 100              # larghezza delle lettere in percentuale, per i caratteri sostituiti
 
 
 @dataclass
@@ -115,6 +116,10 @@ class Para:
         for s in self.runs:
             weight[replace(s.look, underline=False, strike=False, script=0, shade=-1, link="")] += len(s.text.strip())
         return weight.most_common(1)[0][0] if weight else Look()
+
+
+def image_kind(data: bytes) -> str:
+    return "png" if data[:4] == b"\x89PNG" else "jpeg"
 
 
 @dataclass
@@ -220,6 +225,8 @@ _STYLE = re.compile(r"(?i)[-,_ ]*(bold|italic|oblique|regular|roman|medium|semib
 def font_name(name: str) -> str:
     """Il nome della famiglia come lo conosce Word, dal nome interno del PDF."""
     raw = re.sub(r"^[A-Z]{6}\+", "", name)
+    if raw.startswith("Type3"):                 # caratteri disegnati, senza nome: ne nasce uno ogni 256 lettere
+        return "Type3"
     key = re.sub(r"[^a-z0-9]", "", raw.lower())
     for pattern, family in FAMILIES:
         if re.match(pattern, key):
@@ -303,8 +310,9 @@ class Rule:
 class Raw:
     """Tutto quello che c'è in una pagina, ancora senza un ordine."""
 
-    def __init__(self, page: pymupdf.Page) -> None:
+    def __init__(self, page: pymupdf.Page, fonts: dict | None = None) -> None:
         self.page = page
+        self.fonts = fonts or {}        # sostituti dei caratteri che mancano, vedi fonts.py
         self.area = Rect(page.rect)
         self.fills: list[Fill] = []
         self.rules: list[Rule] = []
@@ -436,9 +444,11 @@ class Raw:
                     look = Look(font_name(s["font"]), round(s["size"] * 2) / 2, bold, bool(s["flags"] & 2),
                                 0 if glyphless else s["color"],
                                 script=1 if s["flags"] & 1 else 0)
+                    if swap := self.fonts.get((look.font, bold, look.italic)):
+                        look = replace(look, font=swap[0], stretch=swap[1])
                     if s["font"].lower().split("+")[-1].startswith(("symbol", "wingdings", "opensymbol")):
                         text = "".join(SYMBOLS.get(ord(c), c) for c in text)
-                        look = replace(look, font="Arial")
+                        look = replace(look, font="Arial", stretch=100)
                     n = len(text.strip())
                     if n and s["size"] * n >= size * weight * .5 and not look.script:
                         if s["size"] > size or not weight:
@@ -1955,14 +1965,14 @@ def _follow(before: list, after: list) -> None:
         b.continues = True
 
 
-def analyse(doc: pymupdf.Document, progress: Progress = quiet) -> Layout:
-    """L'intero documento. `doc` viene modificato: passarne una copia."""
+def analyse(doc: pymupdf.Document, progress: Progress = quiet, fonts: dict | None = None) -> Layout:
+    """L'intero documento. `doc` viene modificato: passarne una copia. `fonts`: caratteri da sostituire."""
     doc.bake()                                  # moduli e commenti diventano parte della pagina
     raws = []
     for n, page in enumerate(doc):
         if page.rotation:
             page.remove_rotation()
-        raws.append(Raw(doc[n]))
+        raws.append(Raw(doc[n], fonts))
         progress(n + 1, 2 * len(doc))
     tops, ends = _running(raws)
     out = Layout([], {})

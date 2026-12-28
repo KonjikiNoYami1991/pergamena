@@ -133,10 +133,12 @@ class Home(QScrollArea):
              ("sign", "signature", "sign", "Firma un documento", "Con il tuo certificato digitale"))
     TOOLS = (
         ("Converti ed esporta", "convert", (
-            ("export_word", "file-type", "PDF in Word", "Anche ODT, RTF, HTML e Markdown", "docx modificabile"),
+            ("export_word", "file-type", "PDF in Word", "Anche PowerPoint, LibreOffice ed EPUB",
+             "docx pptx odt ods odp rtf html"),
             ("export_tables", "file-spreadsheet", "PDF in Excel", "Solo le tabelle, pronte da calcolare", "xlsx"),
             ("export_images", "file-image", "PDF in immagini", "PNG o JPEG, una per pagina", "foto jpg"),
-            ("office_to_pdf", "arrow-right-left", "Da Word o Excel a PDF", "Anche PowerPoint e OpenDocument", "docx"),
+            ("office_to_pdf", "arrow-right-left", "Da Office a PDF", "Word, Excel, PowerPoint, LibreOffice",
+             "docx xlsx pptx odt ods odp csv"),
             ("images_to_pdf", "images", "Da immagini a PDF", "Foto e scansioni in un documento", "jpg png"),
             ("save_images", "download", "Estrai le foto", "Salva le immagini del documento", ""),
             ("compress", "gauge", "Riduci il peso", "Per inviarlo per email o PEC", "comprimi leggero"),

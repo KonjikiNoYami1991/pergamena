@@ -356,11 +356,11 @@ class MainWindow(QMainWindow):
             words="md txt")
         act("ocr", "Riconosci testo (OCR)…", "scan-text", self.run_ocr, short="OCR", words="scansione tesseract lingue")
         act("deskew", "Raddrizza scansioni", "scan-line", self.deskew, short="Raddrizza", words="storto inclinato")
-        act("office_to_pdf", "Da Word, Excel o PowerPoint a PDF…", "arrow-right-left", self.office_to_pdf, doc=False,
-            short="Da Word o Excel",
-            words="docx xlsx pptx odt libreoffice")
+        act("office_to_pdf", "Da Office o LibreOffice a PDF…", "arrow-right-left", self.office_to_pdf, doc=False,
+            short="Da Office",
+            words="docx xlsx pptx odt ods odp csv rtf libreoffice openoffice")
         act("export_word", "Converti in Word o altro documento…", "file-type", self.export_document, short="In Word",
-            words="docx html md converti")
+            words="docx pptx powerpoint odt ods odp epub libreoffice html md converti")
         act("export_tables", "Converti le tabelle in Excel…", "file-spreadsheet", self.export_tables, short="In Excel",
             words="xlsx foglio di calcolo")
         act("save_images", "Estrai tutte le immagini…", "images", self.save_images, short="Estrai foto")
@@ -2129,11 +2129,11 @@ class MainWindow(QMainWindow):
                              f"{d.kind.currentText()} (*.{kind})", kind)
         if not out:
             return
-        if kind != "xlsx":
+        if kind not in ("xlsx", "ods", "xls"):
             self.settings.set("convert_kind", kind)
 
         def message(info: dict) -> str:
-            if kind == "xlsx":
+            if "count" in info:
                 return f"Tabelle esportate: {info['count']}." + (
                     " Erano senza bordi, quindi le colonne sono dedotte: controllale." if info["guessed"] else "")
             text = f"Creato {os.path.basename(out)}."

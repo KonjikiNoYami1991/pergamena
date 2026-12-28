@@ -5,6 +5,7 @@ Ogni funzione riceve un documento PyMuPDF già aperto e non lo cambia.
 from __future__ import annotations
 
 import difflib
+import json
 import re
 import tempfile
 from collections import Counter
@@ -19,8 +20,11 @@ from .engine import PdfError
 
 MM = 72 / 25.4
 PAPERS = ("a5", "a4", "a3", "a2", "letter", "legal")
-OFFICE = (".doc", ".docx", ".dot", ".dotx", ".odt", ".ott", ".rtf", ".xls", ".xlsx", ".ods", ".csv", ".ppt", ".pptx",
-          ".pps", ".ppsx", ".odp", ".odg", ".pub", ".vsd", ".vsdx")
+OFFICE = (".doc", ".docx", ".docm", ".dot", ".dotx", ".rtf", ".wps", ".wpd", ".pages",
+          ".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".csv", ".tsv", ".numbers",
+          ".ppt", ".pptx", ".pptm", ".pot", ".potx", ".pps", ".ppsx", ".key", ".pub", ".vsd", ".vsdx",
+          ".odt", ".ott", ".fodt", ".odm", ".ods", ".ots", ".fods", ".odp", ".otp", ".fodp", ".odg", ".otg", ".fodg",
+          ".odf", ".sxw", ".sxc", ".sxi", ".sxd")
 Progress = Callable[[int, int], None]
 
 
@@ -302,14 +306,50 @@ def install_hint(name: str, program: str) -> str:
 
 
 def office_to_pdf(source: Path, folder: Path) -> Path:
+    """Da documento di Office o LibreOffice a PDF, con segnalibri, collegamenti e struttura per gli screen reader."""
+    options = {"UseTaggedPDF": True, "ExportBookmarks": True, "ReduceImageResolution": False, "Quality": 95}
+    kinds = {bool: "boolean", int: "long"}
+    text = json.dumps({k: {"type": kinds[type(v)], "value": str(v).lower()} for k, v in options.items()},
+                      separators=(",", ":"))
+    return office_convert(source, folder, f"pdf:{_module(source)}_pdf_Export:{text}")
+
+
+def _module(source: Path) -> str:
+    kind = source.suffix.lower()
+    if kind in (".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".csv", ".tsv", ".numbers", ".ods", ".ots", ".fods",
+                ".sxc"):
+        return "calc"
+    if kind in (".ppt", ".pptx", ".pptm", ".pot", ".potx", ".pps", ".ppsx", ".key", ".odp", ".otp", ".fodp", ".sxi"):
+        return "impress"
+    if kind in (".odg", ".otg", ".fodg", ".pub", ".vsd", ".vsdx", ".sxd"):
+        return "draw"
+    return "math" if kind == ".odf" else "writer"
+
+
+def _table_text(source: Path) -> list[str]:
+    """Come leggere un CSV: LibreOffice da solo presume la virgola, in Italia di solito c'è il punto e virgola."""
+    data = source.read_bytes()[:200_000]
+    try:
+        text, code = data.decode("utf-8-sig"), 76
+    except UnicodeDecodeError as exc:
+        cut = exc.start > len(data) - 4                 # solo l'ultimo carattere tagliato a metà
+        text, code = data.decode("utf-8" if cut else "cp1252", "ignore"), 76 if cut else 1
+    lines = [ln for ln in text.splitlines()[:20] if ln.strip()]
+    sign = max("\t;,|", key=lambda c: min((ln.count(c) for ln in lines), default=0))
+    language = 1040 if sign != "," else 1033            # con il punto e virgola i decimali hanno la virgola
+    return [f"--infilter=Text - txt - csv (StarCalc):{ord(sign)},34,{code},1,,{language},false,true"]
+
+
+def office_convert(source: Path, folder: Path, kind: str) -> Path:
     """Converte con LibreOffice, con un profilo a parte: funziona anche se è già aperto."""
     program = find_office()
     if not program:
         raise PdfError("LibreOffice non è installato.")
     with tempfile.TemporaryDirectory(prefix="pergamena-lo-", ignore_cleanup_errors=True) as profile:
         res = paths.run([program, f"-env:UserInstallation={Path(profile).as_uri()}", "--headless",
-                         "--convert-to", "pdf", "--outdir", str(folder), str(source)], timeout=600)
-    out = folder / f"{source.stem}.pdf"
+                         *(_table_text(source) if source.suffix.lower() in (".csv", ".tsv") else ()),
+                         "--convert-to", kind, "--outdir", str(folder), str(source)], timeout=600)
+    out = folder / f"{source.stem}.{kind.partition(':')[0]}"
     if not out.exists():
         detail = res.stderr.decode(errors="replace").strip()[-200:]
         raise PdfError(f"LibreOffice non è riuscito a convertire il file. {detail}")

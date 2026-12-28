@@ -1,22 +1,26 @@
-"""Conversioni in Excel, HTML, Markdown, ODT e RTF. Quella in Word è in word.py.
+"""Conversioni in Excel, HTML, EPUB, Markdown e OpenDocument. Word è in word.py, PowerPoint in slides.py.
 
 Partono tutte dalla lettura della pagina fatta in layout.py: paragrafi, titoli, elenchi, tabelle e colonne.
 """
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import io
 import re
 import tempfile
-from dataclasses import dataclass
+import uuid
+import zipfile
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pymupdf
 
-from . import paths, tools
+from . import tools
 from .engine import PdfError
-from .layout import Cell, Columns, Layout, Look, Para, Picture, Span, Table, walk
+from .layout import Cell, Columns, Layout, Look, Para, Picture, Span, Table, image_kind, walk
 from .tools import Progress, quiet
 
 _BAD_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
@@ -49,8 +53,7 @@ def _hex(color: int) -> str:
 
 
 def _uri(data: bytes) -> str:
-    kind = "png" if data[:4] == b"\x89PNG" else "jpeg"
-    return f"data:image/{kind};base64,{base64.b64encode(data).decode()}"
+    return f"data:image/{image_kind(data)};base64,{base64.b64encode(data).decode()}"
 
 
 NUMBERS = {"lowerLetter": "a", "upperLetter": "A", "lowerRoman": "i", "upperRoman": "I"}
@@ -185,26 +188,108 @@ def replace_look(body: Look, look: Look) -> Look:
     return Look(look.font, look.size, body.bold, body.italic, look.color)
 
 
-def to_html(layout: Layout, title: str, lang: str) -> bytes:
+def _css(layout: Layout) -> str:
     body = layout.body
+    return (f"font:{body.size:g}pt '{body.font}',sans-serif;color:{_hex(body.color)}}}\n"
+            "img{max-width:100%;height:auto}table{border-collapse:collapse;max-width:100%}th{text-align:left}"
+            "ul,ol{margin:0}.colonne{display:flex;flex-wrap:wrap;gap:1.5rem}.colonne>div{flex:1 1 14rem}"
+            "hr.pagina{border:0;margin:2rem 0}\n")
+
+
+def _page_html(w: _Html, page) -> None:
+    for s in page.shapes:
+        if s.image and not s.behind:
+            w.out.append(f'<p><img alt="" style="width:{s.rect.width:.0f}pt" src="{_uri(s.image)}"></p>')
+    w.blocks(page.blocks)
+
+
+def to_html(layout: Layout, title: str, lang: str) -> bytes:
     page = layout.pages[0]
     left, _, right, _ = layout.margins.get((round(page.width), round(page.height)), (56, 56, 56, 56))
     w = _Html(layout)
     for n, page in enumerate(layout.pages):
         if n:
             w.out.append('<hr class="pagina">')
-        for s in page.shapes:
-            if s.image and not s.behind:
-                w.out.append(f'<p><img alt="" style="width:{s.rect.width:.0f}pt" src="{_uri(s.image)}"></p>')
-        w.blocks(page.blocks)
+        _page_html(w, page)
     head = (f'<!DOCTYPE html>\n<html lang="{html.escape(lang or "it")}">\n<head>\n<meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width">\n<title>{html.escape(title)}</title>\n<style>\n'
-            f"body{{max-width:{page.width - left - right:.0f}pt;margin:2rem auto;padding:0 1rem;"
-            f"font:{body.size:g}pt '{body.font}',sans-serif;color:{_hex(body.color)}}}\n"
-            "img{max-width:100%;height:auto}table{border-collapse:collapse;max-width:100%}th{text-align:left}"
-            "ul,ol{margin:0}.colonne{display:flex;flex-wrap:wrap;gap:1.5rem}.colonne>div{flex:1 1 14rem}"
-            "hr.pagina{border:0;margin:2rem 0}\n</style>\n</head>\n<body>\n")
+            f"body{{max-width:{page.width - left - right:.0f}pt;margin:2rem auto;padding:0 1rem;{_css(layout)}"
+            "</style>\n</head>\n<body>\n")
     return (head + "\n".join(w.out) + "\n</body>\n</html>\n").encode()
+
+
+# ---------------------------------------------------------------- EPUB
+def to_epub(layout: Layout, title: str, lang: str) -> bytes:
+    """Libro EPUB 3: un capitolo per ogni titolo principale, con l'indice."""
+    from lxml import etree
+    from lxml import html as parser
+    lang = lang or "it"
+    levels = [p.heading for page in layout.pages for b in page.blocks for p in walk([b]) if p.heading]
+    top = min(levels, default=0)
+    if top and levels.count(top) == 1 and len(set(levels)) > 1:
+        top = sorted(set(levels))[1]                    # un solo titolo grande: è quello del documento
+    chapters: list[tuple[str, list[str]]] = [(title, [])]
+    for page in layout.pages:
+        part: list = []
+
+        def flush(page=page, part=part) -> None:
+            w = _Html(layout)
+            _page_html(w, replace(page, blocks=list(part), shapes=page.shapes if not chapters[-1][1] else []))
+            chapters[-1][1].extend(w.out)
+            part.clear()
+        for b in page.blocks:
+            if isinstance(b, Para) and b.heading and b.heading <= top:
+                flush()
+                if chapters[-1][1]:
+                    chapters.append((b.text.strip(), []))
+                else:
+                    chapters[-1] = (b.text.strip(), [])
+            part.append(b)
+        flush()
+    chapters = [c for c in chapters if c[1]] or chapters
+    media: dict[str, bytes] = {}
+
+    def xhtml(name: str, body: str, extra: str = "") -> bytes:
+        tree = parser.document_fromstring(f"<html><head><title>{html.escape(_BAD_XML.sub('', name))}</title>"
+                                          f"<link rel='stylesheet' href='stile.css'></head><body>{body}</body></html>")
+        for image in tree.iter("img"):
+            data = base64.b64decode(image.get("src").split(",", 1)[1])
+            file = f"img-{hashlib.sha1(data).hexdigest()[:16]}.{image_kind(data)}"
+            media[file] = data
+            image.set("src", file)
+        text = etree.tostring(tree, method="xml", encoding="unicode").split(">", 1)[1]
+        return ('<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE html>\n'
+                f'<html xmlns="http://www.w3.org/1999/xhtml" '
+                f'xml:lang="{html.escape(lang)}" lang="{html.escape(lang)}"{extra}>{text}').encode()
+
+    files = {f"c{n + 1}.xhtml": xhtml(name, "\n".join(body)) for n, (name, body) in enumerate(chapters)}
+    index = "".join(f'<li><a href="c{n + 1}.xhtml">{html.escape(name)}</a></li>'
+                    for n, (name, _) in enumerate(chapters))
+    files["indice.xhtml"] = xhtml("Indice", f'<nav epub:type="toc"><h1>Indice</h1><ol>{index}</ol></nav>',
+                                  ' xmlns:epub="http://www.idpf.org/2007/ops"')
+    files["stile.css"] = f"body{{margin:5%;{_css(layout)}".encode()
+    items = "".join(f'<item id="c{n + 1}" href="c{n + 1}.xhtml" media-type="application/xhtml+xml"/>'
+                    for n in range(len(chapters)))
+    items += "".join(f'<item id="{Path(n).stem}" href="{n}" media-type="image/{Path(n).suffix[1:]}"/>' for n in media)
+    package = (f'<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+               f'unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">'
+               f'urn:uuid:{uuid.uuid4()}</dc:identifier><dc:title>{html.escape(_BAD_XML.sub("", title))}</dc:title>'
+               f'<dc:language>{html.escape(lang)}</dc:language><meta property="dcterms:modified">'
+               f'{datetime.now(UTC):%Y-%m-%dT%H:%M:%SZ}</meta></metadata><manifest>'
+               '<item id="indice" href="indice.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+               f'<item id="stile" href="stile.css" media-type="text/css"/>{items}</manifest><spine>'
+               + "".join(f'<itemref idref="c{n + 1}"/>' for n in range(len(chapters))) + "</spine></package>")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("mimetype", "application/epub+zip", zipfile.ZIP_STORED)      # deve essere il primo, non compresso
+        z.writestr("META-INF/container.xml", '<?xml version="1.0"?>\n<container version="1.0" '
+                   'xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles>'
+                   '<rootfile full-path="libro/libro.opf" '
+                   'media-type="application/oebps-package+xml"/></rootfiles></container>')
+        z.writestr("libro/libro.opf", package)
+        for name, data in {**files, **media}.items():
+            z.writestr(f"libro/{name}", data)
+    return buf.getvalue()
 
 
 # ---------------------------------------------------------------- Markdown
@@ -378,18 +463,16 @@ def to_xlsx(found: list[Sheet]) -> bytes:
 
 
 # ---------------------------------------------------------------- passando da LibreOffice
-def from_docx(data: bytes, kind: str) -> bytes:
-    """ODT e RTF li scrive LibreOffice, a partire dal documento Word."""
-    program = tools.find_office()
-    if not program:
-        raise PdfError("Per ODT e RTF serve LibreOffice, che non è installato. Scegli Word: si apre anche lì.")
+# formato: (da quale documento nostro, filtro)
+OPEN = {"odt": "docx", "rtf": "docx", "doc": "docx", "ods": "xlsx", "xls": "xlsx", "odp": "pptx", "ppt": "pptx"}
+
+
+def through_office(data: bytes, source: str, kind: str) -> bytes:
+    """I formati di LibreOffice e quelli vecchi di Office li scrive LibreOffice, da Word, Excel o PowerPoint."""
+    if not tools.find_office():
+        raise PdfError(f"Per il formato {kind.upper()} serve LibreOffice, che non è installato. "
+                       f"Il formato {source.upper()} non ne ha bisogno e LibreOffice lo apre comunque.")
     with tempfile.TemporaryDirectory(prefix="pergamena-lo-", ignore_cleanup_errors=True) as tmp:
-        folder = Path(tmp)
-        (folder / "doc.docx").write_bytes(data)
-        res = paths.run([program, f"-env:UserInstallation={(folder / 'profilo').as_uri()}", "--headless",
-                         "--convert-to", kind, "--outdir", tmp, str(folder / "doc.docx")], timeout=600)
-        out = folder / f"doc.{kind}"
-        if not out.exists():
-            raise PdfError("LibreOffice non è riuscito a creare il file. "
-                           + res.stderr.decode(errors="replace").strip()[-200:])
-        return out.read_bytes()
+        path = Path(tmp) / f"doc.{source}"
+        path.write_bytes(data)
+        return tools.office_convert(path, Path(tmp) / "out", kind).read_bytes()

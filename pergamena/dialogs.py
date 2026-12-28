@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from . import APP_NAME, CHANGELOG, __version__, ocr
 from .engine import PdfError, parse_ranges
+from .export import OPEN
 from .paths import log_file
 from .panels import SignaturesPanel
 from .theme import theme
@@ -330,10 +331,18 @@ class ConvertDialog(FormDialog):
         ("docx", "Word (.docx)", "Stessi caratteri, colori, tabelle, colonne e margini, tutto modificabile. Si apre "
                                  "anche con LibreOffice, Google Documenti e Pages."),
         ("xlsx", "Excel (.xlsx)", "Solo le tabelle, una per foglio, con bordi, colori, celle unite e numeri veri."),
-        ("odt", "LibreOffice (.odt)", "Come Word, nel formato aperto di LibreOffice."),
-        ("rtf", "Rich Text (.rtf)", "Per programmi vecchi o molto semplici."),
+        ("pptx", "PowerPoint (.pptx)", "Una diapositiva per pagina: testo, tabelle e immagini al loro posto, "
+                                       "tutto modificabile."),
+        ("odt", "LibreOffice Writer (.odt)", "Come Word, nel formato aperto OpenDocument."),
+        ("ods", "LibreOffice Calc (.ods)", "Come Excel, nel formato aperto OpenDocument."),
+        ("odp", "LibreOffice Impress (.odp)", "Come PowerPoint, nel formato aperto OpenDocument."),
+        ("epub", "Libro elettronico (.epub)", "Per lettori di ebook: il testo si adatta allo schermo e c'è l'indice."),
         ("html", "Pagina web (.html)", "Un solo file, immagini comprese, che si adatta allo schermo."),
         ("md", "Markdown (.md)", "Titoli, elenchi e tabelle in testo semplice, senza immagini né colori."),
+        ("rtf", "Rich Text (.rtf)", "Per programmi vecchi o molto semplici."),
+        ("doc", "Word 97-2003 (.doc)", "Solo se chi lo riceve ha un Word molto vecchio."),
+        ("xls", "Excel 97-2003 (.xls)", "Solo se chi lo riceve ha un Excel molto vecchio."),
+        ("ppt", "PowerPoint 97-2003 (.ppt)", "Solo se chi lo riceve ha un PowerPoint molto vecchio."),
     )
 
     def __init__(self, parent, count: int, scans: int, kind: str, langs: str, office: bool) -> None:
@@ -370,14 +379,15 @@ class ConvertDialog(FormDialog):
 
     def _explain(self) -> None:
         code, _, text = self.KINDS[self.kind.currentIndex()]
-        if code in ("odt", "rtf") and not self.office:
+        if code in OPEN and not self.office:
             text += " Serve LibreOffice, che qui non è installato."
         self.about.setText(text)
 
     def check(self) -> None:
         parse_ranges(self.pages.text(), self.count)
-        if self.kind.currentData() in ("odt", "rtf") and not self.office:
-            raise PdfError("Per questo formato serve LibreOffice. Scegli Word: LibreOffice lo apre comunque.")
+        code = self.kind.currentData()
+        if code in OPEN and not self.office:
+            raise PdfError(f"Per questo formato serve LibreOffice. Scegli .{OPEN[code]}: LibreOffice lo apre comunque.")
 
     def ocr_langs(self) -> str:
         return self.langs.currentData() or "" if self.read.isChecked() else ""

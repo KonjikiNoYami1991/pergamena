@@ -97,8 +97,12 @@ class _Runner(FormDialog):
 
 class BatchDialog(_Runner):
     ICON = ("files", "convert")
-    JOBS = (("Convertire in Word", "docx"), ("Convertire le tabelle in Excel", "xlsx"), ("Estrarre il testo", "txt"),
-            ("Trasformare in immagini PNG", "png"), ("Creare PDF da Word, Excel, foto o testo", "to_pdf"),
+    DOCUMENTS = ("docx", "xlsx", "pptx", "odt", "ods", "epub")
+    JOBS = (("Convertire in Word", "docx"), ("Convertire le tabelle in Excel", "xlsx"),
+            ("Convertire in PowerPoint", "pptx"), ("Convertire in LibreOffice Writer (ODT)", "odt"),
+            ("Convertire le tabelle in LibreOffice Calc (ODS)", "ods"), ("Convertire in ebook EPUB", "epub"),
+            ("Estrarre il testo", "txt"),
+            ("Trasformare in immagini PNG", "png"), ("Creare PDF da Office, LibreOffice, foto o testo", "to_pdf"),
             ("Riconoscere il testo delle scansioni", "ocr"), ("Ridurre il peso", "compress"),
             ("Togliere i colori", "gray"), ("Convertire in PDF/A", "pdfa"), ("Proteggere con password", "lock"))
 
@@ -130,7 +134,7 @@ class BatchDialog(_Runner):
     def _sync(self) -> None:
         key = self.job.currentData()
         self.form.setRowVisible(self.password, key == "lock")
-        self.scans.setVisible(key in ("docx", "xlsx"))
+        self.scans.setVisible(key in self.DOCUMENTS)
         wanted = self._kinds()
         for k in range(self.list.count() - 1, -1, -1):
             if not self.list.item(k).data(ROLE).lower().endswith(wanted):
@@ -195,11 +199,10 @@ class BatchDialog(_Runner):
     def _args(self, source: str, tmp: Path) -> tuple[list[str], str]:
         """Comando per il processo di lavoro e file prodotto."""
         stem, key = Path(source).stem, self.key
-        out = tmp / f"out.{key if key in ('docx', 'xlsx', 'txt') else 'pdf'}"
+        out = tmp / f"out.{key if key in (*self.DOCUMENTS, 'txt') else 'pdf'}"
         langs = self.langs if self.scan else ""
         return {
-            "docx": ["document", str(out), "docx", stem, langs, ""],
-            "xlsx": ["document", str(out), "xlsx", stem, langs, ""],
+            **{k: ["document", str(out), k, stem, langs, ""] for k in self.DOCUMENTS},
             "txt": ["text", str(out)],
             "png": ["images", str(tmp / "png"), stem, "150", "png", ""],
             "to_pdf": ["to_pdf", str(out)],

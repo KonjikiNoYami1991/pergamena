@@ -47,28 +47,36 @@ def _images(doc, folder: str, stem: str, dpi: str, fmt: str, pages: str) -> None
 
 def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str = "") -> dict:
     """Da PDF a documento modificabile. `langs`: lingue con cui leggere prima le scansioni."""
-    from . import export, layout, word
+    from . import export, fonts, layout, slides, word
     if pages:
         doc.select([int(v) for v in pages.split(",")])
     lang = doc.language or ""
     doc = layout.copy(doc)
     read = export.recognise(doc, langs, progress) if langs else 0
-    model = layout.analyse(doc, progress)
+    source = export.OPEN.get(kind, kind)        # ciò che scriviamo noi; il resto passa da LibreOffice
+    if source == "pptx":
+        data = slides.to_pptx(doc, title, lang, progress, fonts.substitutes(doc, layout.font_name))
+        Path(out).write_bytes(export.through_office(data, source, kind) if kind != source else data)
+        return {"read": read, "scans": 0}
+    swap = {} if source in ("html", "epub", "md") else fonts.substitutes(doc, layout.font_name)
+    model = layout.analyse(doc, progress, swap)
     info = {"read": read, "scans": sum(p.empty_scan for p in model.pages)}
-    if kind == "xlsx":
+    if source == "xlsx":
         found, info["guessed"] = export.tables(doc, model, progress)
         info["count"] = len(found)
         data = export.to_xlsx(found)
     else:
         export.require_text(model)
-        if kind == "html":
+        if kind == "epub":
+            data = export.to_epub(model, title, lang)
+        elif kind == "html":
             data = export.to_html(model, title, lang)
         elif kind == "md":
             data = export.to_markdown(model)
         else:
             data = word.to_docx(model, title, lang)
-            if kind != "docx":
-                data = export.from_docx(data, kind)
+    if kind != source:
+        data = export.through_office(data, source, kind)
     Path(out).write_bytes(data)
     return info
 

@@ -34,6 +34,13 @@ def selftest() -> int:
     from .paths import ASSETS
     from .settings import Settings
     from .theme import load_fonts, theme
+    from PySide6.QtCore import qInstallMessageHandler
+
+    def note(_kind, _context, text: str) -> None:
+        """Senza schermo Qt ripete due avvisi che non contano: gli altri si vedono."""
+        if not any(known in text for known in ("propagateSizeHints", "Cannot find font directory")):
+            print(text, file=sys.stderr)
+    qInstallMessageHandler(note)
     app = QApplication.instance() or QApplication([APP_NAME])
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_STATE_HOME"] = os.environ["XDG_DATA_HOME"] = tmp

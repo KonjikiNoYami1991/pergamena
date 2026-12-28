@@ -12,7 +12,7 @@ from dataclasses import replace
 import pymupdf
 from lxml import etree
 
-from .layout import METRICS, Cell, Columns, Edge, Layout, Look, Para, Picture, Shape, Span, Table, natural
+from .layout import METRICS, Cell, Columns, Edge, Layout, Look, Para, Picture, Shape, Span, Table, natural, walk
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -127,6 +127,8 @@ class Writer:
             out.append(el("strike"))
         if base is None or look.color != base.color:
             out.append(el("color", val=rgb(look.color)))
+        if look.stretch != (base.stretch if base else 100):
+            out.append(el("w", val=look.stretch))
         if base is None or look.size != base.size:
             out.extend([el("sz", val=round(look.size * 2)), el("szCs", val=round(look.size * 2))])
         if look.underline:
@@ -386,7 +388,10 @@ class Writer:
             for r in range(c.row, c.row + c.rows):
                 spots[(r, c.col)] = c
         for r, height in enumerate(t.heights):
-            row = el("tr", el("trPr", el("cantSplit"), el("trHeight", val=tw(height), hRule="atLeast")))
+            # il bordo si aggiunge all'altezza: senza toglierlo una tabella lunga finisce nella pagina dopo
+            edge = max((c.edges[s].width for c in t.cells for s in ("top", "bottom")
+                        if c.row <= r < c.row + c.rows and s in c.edges), default=0)
+            row = el("tr", el("trPr", el("cantSplit"), el("trHeight", val=tw(max(1, height - edge)), hRule="atLeast")))
             for k in range(len(t.widths)):
                 c = spots.get((r, k))
                 if c is None:
@@ -443,19 +448,44 @@ class Writer:
         prev = self.final.getprevious()
         return prev if prev is not None and prev.tag == f"{{{W}}}p" else None
 
+    def _low(self, page) -> float:
+        """Margine in basso. Ogni pagina finisce con un'interruzione, quindi lo spazio libero in fondo non si vede ma
+        serve: ogni programma calcola le righe a modo suo, e una riga in più aprirebbe un'altra pagina."""
+        lay = self.layout
+        bottom = lay.margins.get((round(page.width), round(page.height)), (56, 56, 56, 56))[3]
+        least = min(12, max(4, bottom - 24))
+        if lay.footer:
+            lines = [ln for p in walk(lay.footer) for ln in p.lines]
+            tall = max(ln.bottom for ln in lines) - min(ln.top for ln in lines) if lines else 12
+            least = lay.footer_bottom + 1.25 * tall + 2
+        return max(4, min(bottom, max(least, bottom - 60)))
+
+    def _loosen(self, page) -> None:
+        """Con i margini stretti l'aria di riserva si prende dagli spazi fra i paragrafi, di pochissimo."""
+        bottom = self.layout.margins.get((round(page.width), round(page.height)), (56, 56, 56, 56))[3]
+        blocks = [b for b in page.blocks[1:] if not isinstance(b, Columns) and b.before > 2]
+        missing = 1.6 * self.layout.body_step - (bottom - self._low(page))
+        total = sum(b.before for b in blocks)
+        if missing > 0 and total:
+            for b in blocks:
+                b.before *= max(.85, 1 - missing / total)
+            missing -= .15 * total
+        lines = [p for p in walk(page.blocks) if len(p.lines) > 1 and p.step > 2]
+        tall = sum(p.step * len(p.lines) for p in lines)
+        if missing > 0 and tall and not any(isinstance(b, Columns) for b in page.blocks):
+            for p in lines:                     # al massimo il 2,5%: su una riga da 14 punti è un terzo di punto
+                p.step *= max(.975, 1 - missing / tall)
+
     def _section(self, page, kind: str, cols: list | None = None):
         """Proprietà di sezione: carta, margini e colonne."""
         lay = self.layout
-        left, top, right, bottom = lay.margins.get((round(page.width), round(page.height)), (56, 56, 56, 56))
-        # dove il testo passa da una pagina all'altra il margine deve essere esatto, altrove serve un po' d'aria
-        flowing = any(isinstance(b, Para) and b.continues for p in lay.pages for b in p.blocks[:1])
-        least = lay.footer_bottom + 14 if lay.footer else 12
-        low = bottom - .55 * lay.body_step if flowing else min(bottom, max(least, bottom - 40))
+        left, top, right, _ = lay.margins.get((round(page.width), round(page.height)), (56, 56, 56, 56))
+        low = self._low(page)
         node = el("sectPr", el("type", val=kind),
                   el("pgSz", w=tw(page.width), h=tw(page.height),
                      orient="landscape" if page.width > page.height else None),
                   el("pgMar", top=tw(top), right=max(0, tw(right) - 20),
-                     bottom=tw(max(6, low)), left=tw(left),
+                     bottom=tw(low), left=tw(left),
                      header=tw(lay.header_top), footer=tw(lay.footer_bottom), gutter=0))
         if cols:
             spec = el("cols", num=len(cols), space=360, equalWidth=0)
@@ -489,6 +519,7 @@ class Writer:
         kind, current = "nextPage", None            # sezione aperta: (tipo, pagina, colonne)
         for n, page in enumerate(lay.pages):
             left = lay.margins.get((round(page.width), round(page.height)), (56,))[0]
+            self._loosen(page)
             blocks = list(page.blocks)
             self.anchors = list(page.shapes)
             opens = blocks[0] if blocks else None
@@ -560,14 +591,13 @@ class Writer:
             node.set(f"{{{W}}}after", str(tw(space)))
 
     def _continue(self, node, p: Para) -> None:
-        spans = list(p.runs)
-        spans[0] = replace(spans[0], text=" " + spans[0].text)
-        self._hyphen(node, spans)
-        self.runs(node, spans, self.layout.body)
+        """Il paragrafo resta uno solo, con l'interruzione di pagina nel punto in cui era."""
+        node.append(el("r", el("br", type="page")))
+        self.runs(node, p.runs, self.layout.body)
 
     @staticmethod
     def _hyphen(node, spans: list[Span]) -> None:
-        """Una parola spezzata fra due pagine torna intera."""
+        """Una parola spezzata fra due colonne torna intera."""
         texts = node.findall(f".//{{{W}}}t")
         if texts and texts[-1].text and re.search(r"[^\W\d]-$", texts[-1].text):
             texts[-1].text = texts[-1].text[:-1]
