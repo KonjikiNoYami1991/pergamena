@@ -47,19 +47,19 @@ object Files {
         if (uri.scheme == "file") {
             val f = File(uri.path.orEmpty()).canonicalFile
             if (f.path.startsWith(ctx.applicationInfo.dataDir) || f.path.startsWith(ctx.filesDir.canonicalFile.parent.orEmpty())) {
-                throw FileNotFoundException("Percorso non consentito")
+                throw FileNotFoundException(t("Percorso non consentito"))
             }
         } else if (uri.scheme != "content") {
-            throw FileNotFoundException("Indirizzo non riconosciuto")
+            throw FileNotFoundException(t("Indirizzo non riconosciuto"))
         }
         val out = newWorkFile(ctx, name)
         (ctx.contentResolver.openInputStream(uri) ?: throw FileNotFoundException(name)).use { i -> out.outputStream().use { i.copyTo(it) } }
-        if (out.length() == 0L) throw IOException("Il file è vuoto")
+        if (out.length() == 0L) throw IOException(t("Il file è vuoto"))
         return out
     }
 
     fun copyOut(ctx: Context, src: File, uri: Uri) {
-        (ctx.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("Destinazione non disponibile")).use { o ->
+        (ctx.contentResolver.openOutputStream(uri, "wt") ?: throw IOException(t("Destinazione non disponibile"))).use { o ->
             src.inputStream().use { it.copyTo(o) }
         }
     }
@@ -72,7 +72,7 @@ object Files {
         val send = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = android.content.ClipData.newRawUri(null, uri)
-        ctx.startActivity(Intent.createChooser(send, "Condividi"))
+        ctx.startActivity(Intent.createChooser(send, t("Condividi")))
     }
 
     fun mime(name: String) = when (name.substringAfterLast('.', "").lowercase()) {
@@ -114,7 +114,7 @@ class ShareProvider : ContentProvider() {
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (uri.pathSegments.firstOrNull() == PHOTOS) return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.parseMode(mode))
-        if (mode != "r") throw FileNotFoundException("Sola lettura")
+        if (mode != "r") throw FileNotFoundException(t("Sola lettura"))
         return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY)
     }
 

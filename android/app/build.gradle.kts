@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.pergamena_pdf.pergamena"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.3.1"
+        versionCode = 6
+        versionName = "0.4.0"
     }
 
     buildTypes {
@@ -46,6 +46,8 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // Le prove cercano i comandi per nome, in italiano; quelle sulle lingue la cambiano da sole.
+        unitTests.all { it.systemProperty("pergamena.lingua", "it") }
     }
 }
 

@@ -92,7 +92,9 @@ class ScreensTest {
 
     private fun root(a: Activity): View = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView ?: a.window.decorView
 
-    private fun tap(a: Activity, name: String) {
+    /** I nomi si scrivono in italiano: qui diventano quelli della lingua in prova. */
+    private fun tap(a: Activity, italian: String) {
+        val name = t(italian)
         val v = views(root(a)).firstOrNull { v ->
             v.hasOnClickListeners() && (v.contentDescription?.toString() == name || (v as? TextView)?.text?.toString() == name ||
                 (v is ViewGroup && v.contentDescription == null && views(v).any { (it as? TextView)?.text?.toString() == name }))
@@ -135,8 +137,98 @@ class ScreensTest {
                 v.height < 48 * d - 1 || v.width < 48 * d - 1 -> "troppo piccolo: $said ${v.width / d}x${v.height / d}"
                 else -> null
             }
-        }.toList()
+        }.toList() + leftovers(a)
         assertTrue(bad.joinToString("\n"), bad.isEmpty())
+    }
+
+    /** In un'altra lingua nessun testo deve restare in italiano. */
+    private fun leftovers(a: Activity): List<String> {
+        if (Lang.code == "it") return emptyList()
+        val italian = app.assets.open("lingue/${Lang.code}.tsv").bufferedReader().readLines().map { it.split('\t') }.filter { it.size == 2 && it[0] != it[1] }.map { it[0] }.toSet()
+        val known = app.assets.open("lingue/${Lang.code}.tsv").bufferedReader().readLines().map { it.substringAfter('\t') }.toSet()
+        return views(root(a)).flatMap { v -> sequenceOf(v.contentDescription?.toString(), (v as? TextView)?.text?.toString(), (v as? TextView)?.hint?.toString()) }
+            .filterNotNull().filter { it in italian && it !in known }.map { "rimasto in italiano: $it" }.distinct().toList()
+    }
+
+    private fun speak(language: String) {
+        System.setProperty("pergamena.lingua", language)
+        Lang.use(app)
+    }
+
+    @org.junit.After
+    fun italian() = speak("it")
+
+    /** Tutte le schermate e le finestre in ogni lingua, su un telefono stretto con i caratteri grandi: è lì che i testi lunghi si rompono. */
+    private fun everywhere(language: String) {
+        speak(language)
+        assertEquals(language, Lang.code)
+        home("inizio-$language")
+        tour(language)
+        dialogs(language)
+    }
+
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 1.3f) fun inglese() = everywhere("en")
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 1.3f) fun francese() = everywhere("fr")
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 1.3f) fun tedesco() = everywhere("de")
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 1.3f) fun spagnolo() = everywhere("es")
+    @Test @Config(qualifiers = "w360dp-h640dp-port-xhdpi", fontScale = 1.3f) fun portoghese() = everywhere("pt")
+
+    @Test @Config(qualifiers = "fr-rCA-w411dp-h891dp-port-xhdpi") fun segueIlTelefono() {
+        System.clearProperty("pergamena.lingua")
+        Lang.use(app)
+        assertEquals("fr", Lang.code)
+        val a = Robolectric.buildActivity(HomeActivity::class.java).setup().get()
+        assertTrue(views(a.window.decorView).any { (it as? TextView)?.text?.toString() == "Ouvrir un document" })
+    }
+
+    @Test @Config(qualifiers = "ja-w411dp-h891dp-port-xhdpi") fun linguaSconosciutaInInglese() {
+        System.clearProperty("pergamena.lingua")
+        Lang.use(app)
+        assertEquals("en", Lang.code)
+    }
+
+    @Test fun intervalloDiPagine() {
+        val c = reader()
+        val a = c.get()
+        tap(a, "Tutti gli strumenti")
+        tap(a, "Filigrana")
+        tap(a, "Da… a…")
+        val fields = views(root(a)).filterIsInstance<EditText>().filter { it.contentDescription?.startsWith("Dalla pagina") == true || it.contentDescription?.startsWith("Alla pagina") == true }.toList()
+        assertEquals(listOf("1", "6"), fields.map { it.text.toString() })
+        accessible(a)
+        tap(a, "Alla pagina, meno")
+        assertEquals("5", fields[1].text.toString())
+        // Un numero fuori misura o un campo svuotato non sono errori: tornano dentro i limiti.
+        fields[0].setText("99")
+        fields[0].setText("")
+        fields[0].setText("2")
+        shot(a, "finestra-intervallo")
+        tap(a, "Aggiungi")
+        until("filigrana") { a.state.dirty }
+        tap(a, "Tutti gli strumenti")
+        tap(a, "Filigrana")
+        tap(a, "Elenco")
+        // L'elenco lasciato vuoto vale per tutte.
+        tap(a, "Aggiungi")
+        assertTrue(views(root(a)).none { (it as? TextView)?.text?.toString()?.startsWith("Scrivi numeri") == true })
+        c.pause().stop().destroy()
+    }
+
+    @Test fun ogniTestoHaLaSuaTraduzione() {
+        val dir = File(System.getProperty("sorgenti") ?: "src/main/kotlin")
+        val keys = dir.walkTopDown().filter { it.extension == "kt" }.flatMap { f -> Regex("(?<![A-Za-z_])[tk]\\(\"((?:[^\"\\\\]|\\\\.)*)\"").findAll(f.readText()).map { it.groupValues[1] } }.toSet()
+        assertTrue("${keys.size} testi", keys.size > 900)
+        val bad = ArrayList<String>()
+        for ((code, _) in Lang.ALL.drop(1)) {
+            val table = app.assets.open("lingue/$code.tsv").bufferedReader().readLines().filter { it.isNotEmpty() }.associate { it.substringBefore('\t') to it.substringAfter('\t') }
+            for (k in keys) {
+                val v = table[k]
+                if (v.isNullOrBlank()) bad += "$code manca: $k"
+                else if (Regex("\\{\\d}").findAll(k).map { it.value }.sorted().toList() != Regex("\\{\\d}").findAll(v).map { it.value }.sorted().toList()) bad += "$code valori diversi: $k"
+            }
+            (table.keys - keys).forEach { bad += "$code di troppo: $it" }
+        }
+        assertTrue(bad.take(40).joinToString("\n"), bad.isEmpty())
     }
 
     private fun reader(f: File = file, action: String? = null): ActivityController<ReaderActivity> {

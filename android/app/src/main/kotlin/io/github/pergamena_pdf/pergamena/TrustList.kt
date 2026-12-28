@@ -85,7 +85,7 @@ class TrustList(val number: String, val issued: Instant?, val nextUpdate: Instan
             val f = DocumentBuilderFactory.newInstance()
             f.isNamespaceAware = true
             val root = f.newDocumentBuilder().parse(input).documentElement
-            require(root.localName == "TrustServiceStatusList") { "Non è una Trusted List" }
+            require(root.localName == "TrustServiceStatusList") { t("Non è una Trusted List") }
             val scheme = root.kid("SchemeInformation")
             val services = ArrayList<TrustService>()
             for (tsp in root.kid("TrustServiceProviderList")?.kids().orEmpty()) {
@@ -108,7 +108,7 @@ class TrustList(val number: String, val issued: Instant?, val nextUpdate: Instan
                     )
                 }
             }
-            require(services.any { it.certificates.isNotEmpty() }) { "Trusted List senza certificati" }
+            require(services.any { it.certificates.isNotEmpty() }) { t("Trusted List senza certificati") }
             return TrustList(
                 scheme.kid("TSLSequenceNumber").txt(), instant(scheme.kid("ListIssueDateTime").txt()),
                 instant(scheme.kid("NextUpdate").kid("dateTime").txt()), services,

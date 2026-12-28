@@ -11,7 +11,11 @@ import kotlin.math.min
 
 /** Trattamento della foto di un foglio: ritaglio, raddrizzamento, pulizia. */
 object Scan {
-    enum class Look(val label: String) { DOCUMENT("Documento"), GRAY("Grigi"), COLOR("Colori vivi"), ORIGINAL("Originale") }
+    enum class Look(private val text: String) {
+        DOCUMENT(k("Documento")), GRAY(k("Grigi")), COLOR(k("Colori vivi")), ORIGINAL(k("Originale"));
+
+        val label get() = t(text)
+    }
 
     /**
      * Cerca il foglio: la zona più grande che si stacca dal tavolo. I quattro angoli sono in proporzione, da quello in alto

@@ -178,7 +178,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
         isFocusable = true
         isFocusableInTouchMode = true
         defaultFocusHighlightEnabled = false
-        contentDescription = "Documento"
+        contentDescription = t("Documento")
         colors = "original"
     }
 
@@ -1008,32 +1008,32 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     private class Item(val text: String, val box: Box, val kind: String, val hint: String = "", val act: (() -> Unit)? = null, val checked: Boolean? = null)
 
     private fun items(p: Int): List<Item> {
-        val i = info(p) ?: return listOf(Item("Pagina ${p + 1}, caricamento", Box(0f, 0f, sizes[p].first, sizes[p].second), "android.view.View"))
+        val i = info(p) ?: return listOf(Item(t("Pagina {0}, caricamento", p + 1), Box(0f, 0f, sizes[p].first, sizes[p].second), "android.view.View"))
         val out = ArrayList<Item>()
         if (tool == Tool.EDIT) editable(p)?.let { l ->
-            out += Item("Pagina ${p + 1} di ${sizes.size}, in modifica", Box(0f, 0f, sizes[p].first, min(24f, sizes[p].second)), "heading")
+            out += Item(t("Pagina {0} di {1}, in modifica", p + 1, sizes.size), Box(0f, 0f, sizes[p].first, min(24f, sizes[p].second)), "heading")
             l.sortedBy { it.box.y0 }.mapTo(out) {
-                Item(it.text.ifEmpty { "Immagine" }, it.box, "android.widget.Button", "modifica", { host.onEdit(p, (it.box.x0 + it.box.x1) / 2, (it.box.y0 + it.box.y1) / 2) })
+                Item(it.text.ifEmpty { t("Immagine") }, it.box, "android.widget.Button", t("modifica"), { host.onEdit(p, (it.box.x0 + it.box.x1) / 2, (it.box.y0 + it.box.y1) / 2) })
             }
             return out
         }
-        out += Item("Pagina ${p + 1} di ${sizes.size}" + if (i.paragraphs.isEmpty()) ", senza testo leggibile" else "",
+        out += Item(t("Pagina {0} di {1}", p + 1, sizes.size) + if (i.paragraphs.isEmpty()) t(", senza testo leggibile") else "",
             Box(0f, 0f, sizes[p].first, min(24f, sizes[p].second)), "heading")
         i.paragraphs.mapTo(out) { Item(it.text, it.box, "android.widget.TextView") }
         i.fields.mapTo(out) { f ->
-            val name = f.label.ifEmpty { "Campo senza nome" }
+            val name = f.label.ifEmpty { t("Campo senza nome") }
             when (f.type) {
                 com.artifex.mupdf.fitz.PDFWidget.TYPE_CHECKBOX -> Item(name, f.box, "android.widget.CheckBox", "", { host.onField(f) }, f.on)
                 com.artifex.mupdf.fitz.PDFWidget.TYPE_RADIOBUTTON -> Item(name, f.box, "android.widget.RadioButton", "", { host.onField(f) }, f.on)
-                else -> Item("$name: ${if (f.password) "nascosto" else f.value.ifEmpty { "vuoto" }}", f.box, "android.widget.EditText", "compila", { host.onField(f) })
+                else -> Item("$name: ${if (f.password) t("nascosto") else f.value.ifEmpty { t("vuoto") }}", f.box, "android.widget.EditText", t("compila"), { host.onField(f) })
             }
         }
         i.links.mapTo(out) { l ->
             val under = i.paragraphs.firstOrNull { it.box.contains((l.box.x0 + l.box.x1) / 2, (l.box.y0 + l.box.y1) / 2) }?.text?.take(60).orEmpty()
-            Item(if (l.page >= 0) "Vai a pagina ${l.page + 1}. $under" else "Collegamento: ${l.uri}", l.box, "android.widget.Button", "apri", { host.onLink(l) })
+            Item(if (l.page >= 0) t("Vai a pagina {0}. {1}", l.page + 1, under) else t("Collegamento: {0}", l.uri), l.box, "android.widget.Button", t("apri"), { host.onLink(l) })
         }
         i.notes.mapTo(out) { n ->
-            Item(Engine.typeName(n.type) + if (n.text.isEmpty()) "" else ": ${n.text}", n.box, "android.widget.Button", "modifica", { pick(n) })
+            Item(Engine.typeName(n.type) + if (n.text.isEmpty()) "" else ": ${n.text}", n.box, "android.widget.Button", t("modifica"), { pick(n) })
         }
         return out
     }
@@ -1144,7 +1144,7 @@ class PageView(ctx: Context, private val ui: Ui, private val host: Host) : View(
     companion object {
         private const val STRIDE = 8192
         private val PAPER = mapOf("original" to 0xffffffff.toInt(), "sepia" to 0xfff7edd8.toInt(), "night" to 0xff1c1e24.toInt(), "contrast" to 0xff000000.toInt())
-        val COLOR_NAMES = listOf("original" to "Originali", "sepia" to "Seppia", "night" to "Notte", "contrast" to "Giallo su nero")
+        val COLOR_NAMES get() = listOf("original" to t("Originali"), "sepia" to t("Seppia"), "night" to t("Notte"), "contrast" to t("Giallo su nero"))
 
         private fun map(black: IntArray, white: IntArray): FloatArray {
             // Ogni canale di uscita va da «black» a «white» secondo la luminosità di partenza.

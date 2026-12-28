@@ -34,17 +34,17 @@ fun pageRange(s: String, total: Int): List<Int>? {
 // ---- aspetto delle pagine
 
 /** Taglia i margini, in punti. Il contenuto tagliato resta nel file: [uncrop] lo fa tornare. */
-fun Engine.crop(pages: Collection<Int>, left: Float, top: Float, right: Float, bottom: Float) = edit("Ritaglia pagine", null) { d ->
+fun Engine.crop(pages: Collection<Int>, left: Float, top: Float, right: Float, bottom: Float) = edit(t("Ritaglia pagine"), null) { d ->
     for (i in pages) {
         val p = pdfPage(i)
         val o = p.bounds
-        require(left + right < o.x1 - o.x0 - 20 && top + bottom < o.y1 - o.y0 - 20) { "I margini da tagliare sono più grandi della pagina ${i + 1}" }
+        require(left + right < o.x1 - o.x0 - 20 && top + bottom < o.y1 - o.y0 - 20) { t("I margini da tagliare sono più grandi della pagina {0}", i + 1) }
         val r = Rect(o.x0 + left, o.y0 + top, o.x1 - right, o.y1 - bottom).transform(p.transform.invert())
         d.findPage(i).put("CropBox", Rect(minOf(r.x0, r.x1), minOf(r.y0, r.y1), maxOf(r.x0, r.x1), maxOf(r.y0, r.y1)))
     }
 }
 
-fun Engine.uncrop(pages: Collection<Int>) = edit("Ripristina margini", null) { d ->
+fun Engine.uncrop(pages: Collection<Int>) = edit(t("Ripristina margini"), null) { d ->
     for (i in pages) d.findPage(i).let { p -> p.getInheritable("MediaBox")?.let { p.put("CropBox", it) } }
 }
 
@@ -86,7 +86,7 @@ fun trims(sizes: List<Pair<Float, Float>>, ink: List<Box?>): List<Box> {
     return out.map { it!! }
 }
 
-fun Engine.watermark(pages: Collection<Int>, text: String, color: Int, opacity: Float, diagonal: Boolean, behind: Boolean) = edit("Filigrana", null) { d ->
+fun Engine.watermark(pages: Collection<Int>, text: String, color: Int, opacity: Float, diagonal: Boolean, behind: Boolean) = edit(t("Filigrana"), null) { d ->
     for (i in pages) {
         val (w, h) = size(i)
         val p = PageWriter(d, this, i)
@@ -106,13 +106,15 @@ fun Engine.watermark(pages: Collection<Int>, text: String, color: Int, opacity: 
     }
 }
 
-enum class Spot(val label: String, val top: Boolean, val side: Int) {
-    BOTTOM_CENTER("In basso al centro", false, 0), BOTTOM_RIGHT("In basso a destra", false, 1), BOTTOM_LEFT("In basso a sinistra", false, -1),
-    TOP_CENTER("In alto al centro", true, 0), TOP_RIGHT("In alto a destra", true, 1), TOP_LEFT("In alto a sinistra", true, -1)
+enum class Spot(private val text: String, val top: Boolean, val side: Int) {
+    BOTTOM_CENTER(k("In basso al centro"), false, 0), BOTTOM_RIGHT(k("In basso a destra"), false, 1), BOTTOM_LEFT(k("In basso a sinistra"), false, -1),
+    TOP_CENTER(k("In alto al centro"), true, 0), TOP_RIGHT(k("In alto a destra"), true, 1), TOP_LEFT(k("In alto a sinistra"), true, -1);
+
+    val label get() = t(text)
 }
 
 /** Scrive su ogni pagina una riga: «#» è il numero della pagina e «##» il totale. */
-fun Engine.pageLine(pages: List<Int>, template: String, spot: Spot, size: Float, color: Int, first: Int) = edit("Numera pagine", null) { d ->
+fun Engine.pageLine(pages: List<Int>, template: String, spot: Spot, size: Float, color: Int, first: Int) = edit(t("Numera pagine"), null) { d ->
     val last = first + pages.size - 1
     pages.forEachIndexed { k, i ->
         val s = template.replace("##", "$last").replace("#", "${first + k}")
@@ -141,12 +143,16 @@ fun chapters(outline: List<Entry>, total: Int): List<Pair<String, List<Int>>> {
     val starts = outline.filter { it.level == 0 && it.page in 0 until total }.sortedBy { it.page }.distinctBy { it.page }
     if (starts.isEmpty()) return emptyList()
     val out = ArrayList<Pair<String, List<Int>>>()
-    if (starts[0].page > 0) out += "Inizio" to (0 until starts[0].page).toList()
+    if (starts[0].page > 0) out += t("Inizio") to (0 until starts[0].page).toList()
     starts.forEachIndexed { k, e -> out += e.title to (e.page until (starts.getOrNull(k + 1)?.page ?: total)).toList() }
     return out
 }
 
-enum class Imposition(val label: String) { TWO("2 pagine per foglio"), FOUR("4 pagine per foglio"), BOOKLET("Opuscolo da piegare a metà") }
+enum class Imposition(private val text: String) {
+    TWO(k("2 pagine per foglio")), FOUR(k("4 pagine per foglio")), BOOKLET(k("Opuscolo da piegare a metà"));
+
+    val label get() = t(text)
+}
 
 /** Più pagine per foglio A4, senza trasformarle in immagini: testo e disegni restano nitidi. */
 fun Engine.impose(how: Imposition, out: File) {
@@ -231,8 +237,10 @@ private fun form(target: PDFDocument, graft: com.artifex.mupdf.fitz.PDFGraftMap,
     return target.addStream(Buffer().apply { writeBytes(all.toByteArray()) }, f)
 }
 
-enum class Weight(val label: String, val dpi: Int, val quality: Int) {
-    SMALL("Minimo: per la posta elettronica", 96, 55), MEDIUM("Medio: si legge bene a schermo", 144, 68), GOOD("Leggero: adatto alla stampa", 220, 80)
+enum class Weight(private val text: String, val dpi: Int, val quality: Int) {
+    SMALL(k("Minimo: per la posta elettronica"), 96, 55), MEDIUM(k("Medio: si legge bene a schermo"), 144, 68), GOOD(k("Leggero: adatto alla stampa"), 220, 80);
+
+    val label get() = t(text)
 }
 
 /** Rimpicciolisce le immagini più dense del necessario. Quelle con un formato particolare restano come sono. */
@@ -246,7 +254,7 @@ fun Engine.shrink(out: File, w: Weight, password: String? = null): Int {
             val d = e.pdf!!
             val side = (0 until e.pageCount).maxOf { i -> e.size(i).let { maxOf(it.first, it.second) } }
             val limit = (side / 72 * w.dpi).toInt().coerceIn(600, 6000)
-            e.edit("Alleggerisci", null) {
+            e.edit(t("Alleggerisci"), null) {
                 for (k in 1 until d.countObjects()) if (runCatching { lighter(d, d.newIndirect(k, 0), limit, w.quality) }.getOrDefault(false)) done++
             }
             e.saveClean(out, password)
@@ -331,12 +339,12 @@ fun Engine.convert(out: File, format: String) {
 
 // ---- dati e indice
 
-val META = listOf("Titolo" to Document.META_INFO_TITLE, "Autore" to Document.META_INFO_AUTHOR, "Argomento" to Document.META_INFO_SUBJECT,
-    "Parole chiave" to Document.META_INFO_KEYWORDS)
+val META get() = listOf(t("Titolo") to Document.META_INFO_TITLE, t("Autore") to Document.META_INFO_AUTHOR, t("Argomento") to Document.META_INFO_SUBJECT,
+    t("Parole chiave") to Document.META_INFO_KEYWORDS)
 
 fun Engine.meta(key: String) = doc.getMetaData(key).orEmpty()
 
-fun Engine.setMeta(values: Map<String, String>) = edit("Proprietà", null) { d -> values.forEach { (k, v) -> d.setMetaData(k, v) } }
+fun Engine.setMeta(values: Map<String, String>) = edit(t("Proprietà"), null) { d -> values.forEach { (k, v) -> d.setMetaData(k, v) } }
 
 private fun Engine.walk(d: PDFDocument, at: Int, block: (OutlineIterator) -> Unit) {
     val it = d.outlineIterator()
@@ -356,14 +364,14 @@ private fun Engine.walk(d: PDFDocument, at: Int, block: (OutlineIterator) -> Uni
             } while (it.next() == 0)
             return false
         }
-        if (visit().not()) throw IllegalStateException("Il segnalibro non c'è più")
+        if (visit().not()) throw IllegalStateException(t("Il segnalibro non c'è più"))
     } finally {
         it.destroy()
     }
 }
 
 /** Aggiunge un segnalibro di primo livello, in ordine di pagina. */
-fun Engine.addBookmark(title: String, page: Int) = edit("Aggiungi segnalibro", null) { d ->
+fun Engine.addBookmark(title: String, page: Int) = edit(t("Aggiungi segnalibro"), null) { d ->
     val before = outline().filter { it.level == 0 }.count { it.page in 0..page }
     val it = d.outlineIterator()
     try {
@@ -375,11 +383,11 @@ fun Engine.addBookmark(title: String, page: Int) = edit("Aggiungi segnalibro", n
     Unit
 }
 
-fun Engine.renameBookmark(index: Int, title: String) = edit("Rinomina segnalibro", null) { d ->
+fun Engine.renameBookmark(index: Int, title: String) = edit(t("Rinomina segnalibro"), null) { d ->
     walk(d, index) { it.item().let { o -> it.update(title, o.uri.orEmpty(), o.is_open) } }
 }
 
-fun Engine.deleteBookmark(index: Int) = edit("Elimina segnalibro", null) { d -> walk(d, index) { it.delete() } }
+fun Engine.deleteBookmark(index: Int) = edit(t("Elimina segnalibro"), null) { d -> walk(d, index) { it.delete() } }
 
 // ---- confronto
 
@@ -408,7 +416,7 @@ class Differences(val added: Int, val removed: Int)
 fun Engine.compare(old: Engine): Differences {
     val a = old.words()
     val b = words()
-    require(a.isNotEmpty() && b.isNotEmpty()) { "Per confrontare serve del testo: se è una scansione, prima riconoscilo con l'OCR" }
+    require(a.isNotEmpty() && b.isNotEmpty()) { t("Per confrontare serve del testo: se è una scansione, prima riconoscilo con l'OCR") }
     val keep = common(a.map { it.text }, b.map { it.text })
     val gone = ArrayList<Pair<Int, List<Word>>>()                 // posizione nel nuovo, parole tolte
     var i = 0
@@ -437,7 +445,7 @@ fun Engine.compare(old: Engine): Differences {
     }
     for ((at, l) in gone) {
         val w = b.getOrNull(at) ?: b.last()
-        stickyNote(w.page, maxOf(0f, w.box.x0 - 8), maxOf(0f, w.box.y0 - 14), "Qui c'era: " + l.joinToString(" ") { it.text }.let { if (it.length > 600) it.take(600) + "…" else it }, 0xffc62828.toInt())
+        stickyNote(w.page, maxOf(0f, w.box.x0 - 8), maxOf(0f, w.box.y0 - 14), t("Qui c'era: ") + l.joinToString(" ") { it.text }.let { if (it.length > 600) it.take(600) + "…" else it }, 0xffc62828.toInt())
     }
     return Differences(runs.sumOf { it.size }, gone.sumOf { it.second.size })
 }

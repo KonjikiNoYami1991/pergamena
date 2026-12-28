@@ -300,7 +300,7 @@ private class Bit(val s: String, val look: Look, val font: PdfFont, val width: F
  * di ciò che le precede. Gli a capo si rifanno nella larghezza di prima, con lo stesso allineamento.
  */
 fun Engine.rewrite(p: TextPiece, text: String, color: Int? = null, size: Float? = null, dx: Float = 0f, dy: Float = 0f, bold: Boolean? = null): Rewritten {
-    require(p.lines.flatten().all { it.level }) { "Il testo ruotato o in verticale non si può modificare" }
+    require(p.lines.flatten().all { it.level }) { t("Il testo ruotato o in verticale non si può modificare") }
     val clean = text.replace("\r", "").trimEnd()
     val head = p.text.commonPrefixWith(clean).length
     val tail = minOf(p.text.commonSuffixWith(clean).length, minOf(p.text.length, clean.length) - head)
@@ -314,7 +314,7 @@ fun Engine.rewrite(p: TextPiece, text: String, color: Int? = null, size: Float? 
     }
     var same = true
     var shrunk = false
-    edit(if (clean == p.text && (dx != 0f || dy != 0f)) "Sposta testo" else "Modifica testo", p.page) { d ->
+    edit(if (clean == p.text && (dx != 0f || dy != 0f)) t("Sposta testo") else t("Modifica testo"), p.page) { d ->
         erase(p.page, p.lines.map { l ->
             // Una fascia sottile a metà delle lettere: le righe vicine, anche molto strette, non si toccano.
             val s = l[0].look.size
@@ -451,7 +451,7 @@ private fun place(p: TextPiece, rows: List<List<List<Bit>>>, how: Align, leading
 }
 
 /** Testo nuovo dentro la pagina, non come annotazione. [y] è il bordo alto. */
-fun Engine.addText(i: Int, x: Float, y: Float, text: String, font: String, size: Float, color: Int) = write("Aggiungi testo", i) { w ->
+fun Engine.addText(i: Int, x: Float, y: Float, text: String, font: String, size: Float, color: Int) = write(t("Aggiungi testo"), i) { w ->
     val looks = List(text.length) { Look(font, size, color) }
     wrap(w, text, looks, maxOf(size * 4, size(i).first - x - 12), 1f).forEachIndexed { r, row ->
         var cx = x
@@ -504,20 +504,20 @@ private fun spot(all: List<Placement>, index: Int): Box? {
 private fun Engine.takeOut(p: PagePicture): Placement {
     val all = placements(p.page)
     val it = all.getOrNull(p.index)?.takeIf { x -> abs(x.box.x0 - p.box.x0) < 1 && abs(x.box.y0 - p.box.y0) < 1 }
-        ?: throw IllegalStateException("L'immagine non c'è più")
-    val at = spot(all, p.index) ?: throw IllegalArgumentException("Questa immagine è coperta per intero da un'altra e non si può separare")
+        ?: throw IllegalStateException(t("L'immagine non c'è più"))
+    val at = spot(all, p.index) ?: throw IllegalArgumentException(t("Questa immagine è coperta per intero da un'altra e non si può separare"))
     erase(p.page, listOf(at), images = true)
     forget()
     return it
 }
 
-fun Engine.deletePicture(p: PagePicture) = edit("Elimina immagine", p.page) {
+fun Engine.deletePicture(p: PagePicture) = edit(t("Elimina immagine"), p.page) {
     takeOut(p)
     Unit
 }
 
 /** Sposta e ridimensiona; con [other] mette al suo posto un'altra immagine. [front] decide se sta sopra o sotto al testo. */
-fun Engine.placePicture(p: PagePicture, to: Box, other: File? = null, front: Boolean? = null) = edit(if (other == null) "Sposta immagine" else "Sostituisci immagine", p.page) { d ->
+fun Engine.placePicture(p: PagePicture, to: Box, other: File? = null, front: Boolean? = null) = edit(if (other == null) t("Sposta immagine") else t("Sostituisci immagine"), p.page) { d ->
     val under = if (front != null) !front else pieces(p.page).any { t -> t.box.x0 < p.box.x1 && t.box.x1 > p.box.x0 && t.box.y0 < p.box.y1 && t.box.y1 > p.box.y0 }
     val old = takeOut(p)
     val w = PageWriter(d, this, p.page)
@@ -531,7 +531,7 @@ fun Engine.placePicture(p: PagePicture, to: Box, other: File? = null, front: Boo
     w.finish(behind = under)
 }
 
-fun Engine.addPicture(i: Int, f: File, box: Box) = edit("Aggiungi immagine", i) { d ->
+fun Engine.addPicture(i: Int, f: File, box: Box) = edit(t("Aggiungi immagine"), i) { d ->
     PageWriter(d, this, i).run {
         picture(d, f, box)
         finish()

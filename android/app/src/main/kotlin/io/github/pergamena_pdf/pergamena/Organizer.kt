@@ -28,7 +28,7 @@ class Organizer(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     private val needing = ArrayList<View>()
     private val title = ui.heading("", 18f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
     private val actions = ui.hbox()
-    private val pages = PageAdapter(ui, host.thumbs, { host.state }, "scelta", if (ui.wide) 190 else 132) { it in chosen }
+    private val pages = PageAdapter(ui, host.thumbs, { host.state }, t("scelta"), if (ui.wide) 190 else 132) { it in chosen }
     private val grid = GridView(ui.ctx).apply {
         numColumns = GridView.AUTO_FIT
         columnWidth = ui.dp(if (ui.wide) 160 else 108)
@@ -51,10 +51,10 @@ class Organizer(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundColor(ui.p.surface)
             setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
-            addView(ui.iconButton(R.drawable.ic_arrow_left, "Torna al documento") { host.close() })
+            addView(ui.iconButton(R.drawable.ic_arrow_left, t("Torna al documento")) { host.close() })
             addView(title, LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(8) })
-            addView(ui.iconButton(R.drawable.ic_undo_2, "Annulla l'ultima modifica") { chosen.clear(); host.undo() })
-            addView(ui.iconButton(R.drawable.ic_square_check, "Seleziona tutte o nessuna") {
+            addView(ui.iconButton(R.drawable.ic_undo_2, t("Annulla l'ultima modifica")) { chosen.clear(); host.undo() })
+            addView(ui.iconButton(R.drawable.ic_square_check, t("Seleziona tutte o nessuna")) {
                 if (chosen.size == host.state.sizes.size) chosen.clear() else chosen += host.state.sizes.indices
                 update()
             })
@@ -63,32 +63,32 @@ class Organizer(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
         addView(grid, LayoutParams(MATCH_PARENT, 0, 1f))
         add(ui.line())
         addView(ui.strip(actions).apply { setBackgroundColor(ui.p.surface) }, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        action(R.drawable.ic_rotate_cw, "Ruota") { l -> host.change({ it.rotate(l, 90) }) { update() } }
-        action(R.drawable.ic_arrow_left, "Indietro") { l -> move(l, l.first() - 1) }
-        action(R.drawable.ic_arrow_right, "Avanti") { l -> move(l, l.last() + 2) }
-        action(R.drawable.ic_move, "Sposta a…") { l ->
-            ui.ask("Sposta le pagine scelte", "", "Numero", InputType.TYPE_CLASS_NUMBER, ok = "Sposta",
-                note = "Prima di quale pagina? Scrivi ${host.state.sizes.size + 1} per metterle in fondo.") { s ->
+        action(R.drawable.ic_rotate_cw, t("Ruota")) { l -> host.change({ it.rotate(l, 90) }) { update() } }
+        action(R.drawable.ic_arrow_left, t("Indietro")) { l -> move(l, l.first() - 1) }
+        action(R.drawable.ic_arrow_right, t("Avanti")) { l -> move(l, l.last() + 2) }
+        action(R.drawable.ic_move, t("Sposta a…")) { l ->
+            ui.ask(t("Sposta le pagine scelte"), "", t("Numero"), InputType.TYPE_CLASS_NUMBER, ok = t("Sposta"),
+                note = t("Prima di quale pagina? Scrivi {0} per metterle in fondo.", host.state.sizes.size + 1)) { s ->
                 val n = s.toIntOrNull()
-                if (n == null || n !in 1..host.state.sizes.size + 1) "Serve un numero da 1 a ${host.state.sizes.size + 1}" else {
+                if (n == null || n !in 1..host.state.sizes.size + 1) t("Serve un numero da 1 a {0}", host.state.sizes.size + 1) else {
                     move(l, n - 1)
                     null
                 }
             }
         }
-        action(R.drawable.ic_copy, "Duplica") { l -> host.change({ it.duplicate(l) }) { chosen.clear(); update() } }
-        action(R.drawable.ic_file_output, "Estrai") { l -> host.extract(l) }
-        action(R.drawable.ic_trash_2, "Elimina") { l ->
-            if (l.size == host.state.sizes.size) ui.toast("Nel documento deve restare almeno una pagina")
+        action(R.drawable.ic_copy, t("Duplica")) { l -> host.change({ it.duplicate(l) }) { chosen.clear(); update() } }
+        action(R.drawable.ic_file_output, t("Estrai")) { l -> host.extract(l) }
+        action(R.drawable.ic_trash_2, t("Elimina")) { l ->
+            if (l.size == host.state.sizes.size) ui.toast(t("Nel documento deve restare almeno una pagina"))
             else host.change({ it.deletePages(l) }) {
                 chosen.clear()
                 update()
-                ui.toast(if (l.size == 1) "Pagina eliminata, si può annullare" else "${l.size} pagine eliminate, si può annullare")
+                ui.toast(if (l.size == 1) t("Pagina eliminata, si può annullare") else t("{0} pagine eliminate, si può annullare", l.size))
             }
         }
         actions.addView(View(context).apply { setBackgroundColor(ui.p.border) }.lp(ui.dp(1), ui.dp(40)) { gravity = Gravity.CENTER_VERTICAL })
-        button(R.drawable.ic_file_plus, "Pagina bianca") { val at = after(); host.change({ it.insertBlank(at) }) { chosen.clear(); update() } }
-        button(R.drawable.ic_file_plus_2, "Da un file") { host.insertFile(after()) }
+        button(R.drawable.ic_file_plus, t("Pagina bianca")) { val at = after(); host.change({ it.insertBlank(at) }) { chosen.clear(); update() } }
+        button(R.drawable.ic_file_plus_2, t("Da un file")) { host.insertFile(after()) }
         grid.setOnItemClickListener { _, _, i, _ ->
             if (!chosen.remove(i)) chosen += i
             update()
@@ -144,9 +144,9 @@ class Organizer(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     fun update() {
         chosen.removeAll { it >= host.state.sizes.size }
         title.text = when (chosen.size) {
-            0 -> "Tocca le pagine da scegliere"
+            0 -> t("Tocca le pagine da scegliere")
             1 -> "1 pagina scelta"
-            else -> "${chosen.size} pagine scelte"
+            else -> t("{0} pagine scelte", chosen.size)
         }
         needing.forEach {
             it.isEnabled = chosen.isNotEmpty()

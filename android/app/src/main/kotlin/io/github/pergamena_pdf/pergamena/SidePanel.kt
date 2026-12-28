@@ -84,9 +84,11 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
         fun checkSignatures(online: Boolean, done: (Result<List<SignatureReport>>) -> Unit)
     }
 
-    enum class Tab(val label: String, val icon: Int) {
-        PAGES("Pagine", R.drawable.ic_files), INDEX("Indice", R.drawable.ic_list), NOTES("Note", R.drawable.ic_message_square),
-        SIGNATURES("Firme", R.drawable.ic_shield_check)
+    enum class Tab(private val text: String, val icon: Int) {
+        PAGES(k("Pagine"), R.drawable.ic_files), INDEX(k("Indice"), R.drawable.ic_list), NOTES(k("Note"), R.drawable.ic_message_square),
+        SIGNATURES(k("Firme"), R.drawable.ic_shield_check);
+
+        val label get() = t(text)
     }
 
     var tab = Tab.PAGES
@@ -147,7 +149,7 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
 
     private fun wait(start: () -> Unit) {
         body.removeAllViews()
-        body.addView(ui.text("Un momento…", 15f, ui.p.muted).apply {
+        body.addView(ui.text(t("Un momento…"), 15f, ui.p.muted).apply {
             gravity = Gravity.CENTER
             setPadding(ui.dp(16), ui.dp(32), ui.dp(16), 0)
         })
@@ -175,13 +177,13 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
             setPadding(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(8))
             clipToPadding = false
             stretchMode = GridView.STRETCH_COLUMN_WIDTH
-            adapter = PageAdapter(ui, host.thumbs, { host.state }, "in vista") { it == host.currentPage }
+            adapter = PageAdapter(ui, host.thumbs, { host.state }, t("in vista")) { it == host.currentPage }
             setOnItemClickListener { _, _, i, _ -> host.jump(i, 0f) }
-            contentDescription = "Miniature delle pagine"
+            contentDescription = t("Miniature delle pagine")
         }
         grid = g
         box.addView(g, LayoutParams(MATCH_PARENT, 0, 1f))
-        if (s.editable) box.addView(ui.button("Organizza le pagine", icon = R.drawable.ic_layout_grid) { host.organize() },
+        if (s.editable) box.addView(ui.button(t("Organizza le pagine"), icon = R.drawable.ic_layout_grid) { host.organize() },
             LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(12), ui.dp(6), ui.dp(12), ui.dp(12)) })
         body.addView(box)
         g.setSelection(host.currentPage)
@@ -189,10 +191,10 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
 
     private fun index(list: List<Entry>) {
         if (list.isEmpty()) {
-            empty(R.drawable.ic_list, "Nessun indice", "Chi ha creato il documento non ha aggiunto i segnalibri." + if (host.state.editable) " Puoi metterne di tuoi." else "")
+            empty(R.drawable.ic_list, t("Nessun indice"), t("Chi ha creato il documento non ha aggiunto i segnalibri.") + if (host.state.editable) t(" Puoi metterne di tuoi.") else "")
             return mark()
         }
-        val rows = list(list.size, { list[it].let { e -> if (e.page >= 0) "${e.title}, pagina ${e.page + 1}" else e.title } }) { i ->
+        val rows = list(list.size, { list[it].let { e -> if (e.page >= 0) t("{0}, pagina {1}", e.title, e.page + 1) else e.title } }) { i ->
             val e = list[i]
             ui.hbox().apply {
                 gravity = Gravity.CENTER_VERTICAL
@@ -200,20 +202,20 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
                 setPadding(ui.dp(16 + 16 * minOf(e.level, 5)), ui.dp(6), ui.dp(16), ui.dp(6))
                 addView(ui.text(e.title, 15.5f, weight = if (e.level == 0) 600 else 400), LayoutParams(0, WRAP_CONTENT, 1f))
                 if (e.page >= 0) addView(ui.text("${e.page + 1}", 14f, ui.p.muted).apply { setPadding(ui.dp(10), 0, 0, 0) })
-                if (host.state.editable) addView(ui.iconButton(R.drawable.ic_pencil, "Cambia ${e.title}", ui.p.muted) { change(i, e) }.apply { isFocusable = false })
+                if (host.state.editable) addView(ui.iconButton(R.drawable.ic_pencil, t("Cambia {0}", e.title), ui.p.muted) { change(i, e) }.apply { isFocusable = false })
             }
         }
         rows.setOnItemClickListener { _, _, i, _ -> list[i].let { if (it.page >= 0) host.jump(it.page, it.y) } }
         mark()
     }
 
-    private fun change(i: Int, e: Entry) = ui.choose(e.title, listOf("Rinomina", "Elimina"), -1) { k ->
-        if (k == 0) ui.ask("Rinomina segnalibro", e.title, "Titolo", ok = "Salva") { s ->
-            if (s.isBlank()) "Scrivi un titolo" else {
+    private fun change(i: Int, e: Entry) = ui.choose(e.title, listOf(t("Rinomina"), t("Elimina")), -1) { k ->
+        if (k == 0) ui.ask(t("Rinomina segnalibro"), e.title, t("Titolo"), ok = t("Salva")) { s ->
+            if (s.isBlank()) t("Scrivi un titolo") else {
                 host.bookmark { it.renameBookmark(i, s.trim()) }
                 null
             }
-        } else ui.confirm("Eliminare il segnalibro?", "Se ha dei sottotitoli spariscono anche quelli. Le pagine non cambiano.", "Elimina") { host.bookmark { it.deleteBookmark(i) } }
+        } else ui.confirm(t("Eliminare il segnalibro?"), t("Se ha dei sottotitoli spariscono anche quelli. Le pagine non cambiano."), t("Elimina")) { host.bookmark { it.deleteBookmark(i) } }
     }
 
     /** Il pulsante in fondo all'indice. */
@@ -224,9 +226,9 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
         body.removeAllViews()
         body.addView(ui.vbox().apply {
             addView(top, LayoutParams(MATCH_PARENT, 0, 1f))
-            addView(ui.button("Segnalibro a pagina ${p + 1}", icon = R.drawable.ic_bookmark) {
-                ui.ask("Nuovo segnalibro", "Pagina ${p + 1}", "Titolo", ok = "Aggiungi") { s ->
-                    if (s.isBlank()) "Scrivi un titolo" else {
+            addView(ui.button(t("Segnalibro a pagina {0}", p + 1), icon = R.drawable.ic_bookmark) {
+                ui.ask(t("Nuovo segnalibro"), t("Pagina {0}", p + 1), t("Titolo"), ok = t("Aggiungi")) { s ->
+                    if (s.isBlank()) t("Scrivi un titolo") else {
                         host.bookmark { it.addBookmark(s.trim(), p) }
                         null
                     }
@@ -236,9 +238,9 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     }
 
     private fun notes(list: List<Note>) {
-        if (list.isEmpty()) return empty(R.drawable.ic_message_square, "Nessuna annotazione",
-            "Tocca Annota per evidenziare, scrivere, disegnare o aggiungere una nota.")
-        list(list.size, { list[it].let { n -> "${Engine.typeName(n.type)}, pagina ${n.page + 1}. ${n.text}" } }) { i ->
+        if (list.isEmpty()) return empty(R.drawable.ic_message_square, t("Nessuna annotazione"),
+            t("Tocca Annota per evidenziare, scrivere, disegnare o aggiungere una nota."))
+        list(list.size, { list[it].let { n -> t("{0}, pagina {1}. {2}", Engine.typeName(n.type), n.page + 1, n.text) } }) { i ->
             val n = list[i]
             ui.hbox().apply {
                 minimumHeight = ui.dp(56)
@@ -246,7 +248,7 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
                 setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(8))
                 addView(View(context).apply { background = ui.box(n.color or 0xff000000.toInt(), 8, ui.p.control) }.lp(ui.dp(16), ui.dp(16)))
                 addView(ui.vbox().apply {
-                    addView(ui.text("${Engine.typeName(n.type)} · pagina ${n.page + 1}", 14f, ui.p.muted))
+                    addView(ui.text(t("{0} · pagina {1}", Engine.typeName(n.type), n.page + 1), 14f, ui.p.muted))
                     if (n.text.isNotBlank()) addView(ui.text(n.text, 15.5f).apply { maxLines = 4 })
                 }, LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(12) })
             }
@@ -270,21 +272,21 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
 
     private fun signatures(r: Result<List<SignatureReport>>) {
         r.exceptionOrNull()?.let {
-            return empty(R.drawable.ic_triangle_alert, "Verifica non riuscita", it.message ?: "Il documento non si riesce a esaminare.")
+            return empty(R.drawable.ic_triangle_alert, t("Verifica non riuscita"), it.message ?: t("Il documento non si riesce a esaminare."))
         }
         val list = r.getOrThrow()
-        if (list.isEmpty()) return empty(R.drawable.ic_signature, "Nessuna firma digitale", "Questo documento non contiene firme elettroniche da verificare.")
+        if (list.isEmpty()) return empty(R.drawable.ic_signature, t("Nessuna firma digitale"), t("Questo documento non contiene firme elettroniche da verificare."))
         body.removeAllViews()
         body.addView(ui.scroll(ui.vbox(12).apply {
-            if (host.state.dirty) addView(notice("La verifica riguarda il file com'era all'ultimo salvataggio, non le modifiche in corso."))
+            if (host.state.dirty) addView(notice(t("La verifica riguarda il file com'era all'ultimo salvataggio, non le modifiche in corso.")))
             list.forEach { addView(card(it), LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = ui.dp(12) }) }
             if (!host.checkedOnline) {
-                addView(ui.button("Controlla la revoca su internet", icon = R.drawable.ic_shield_check) { wait { host.checkSignatures(true) { if (tab == Tab.SIGNATURES) signatures(it) } } },
+                addView(ui.button(t("Controlla la revoca su internet"), icon = R.drawable.ic_shield_check) { wait { host.checkSignatures(true) { if (tab == Tab.SIGNATURES) signatures(it) } } },
                     LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-                addView(notice("Un certificato si può annullare prima della scadenza: per saperlo bisogna chiederlo a chi l'ha emesso, che vedrà il numero del certificato " +
-                    "e il tuo indirizzo di rete, mai il documento.").apply { setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(12)) })
+                addView(notice(t("Un certificato si può annullare prima della scadenza: per saperlo bisogna chiederlo a chi l'ha emesso, che vedrà il numero del certificato ") +
+                    t("e il tuo indirizzo di rete, mai il documento.")).apply { setPadding(ui.dp(4), ui.dp(8), ui.dp(4), ui.dp(12)) })
             }
-            addView(notice("Stesse regole di P7MReader, con la Trusted List italiana inclusa nell'app."))
+            addView(notice(t("Stesse regole di P7MReader, con la Trusted List italiana inclusa nell'app.")))
         }))
     }
 
@@ -307,10 +309,10 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
     private fun card(r: SignatureReport): View = ui.vbox(14).apply {
         background = ui.box(ui.p.raised, 18, ui.p.border)
         val title = when (r.state) {
-            State.OK -> if (host.checkedOnline) "Verificata" else "Verificata, revoca non controllata"
-            State.WARN -> "Da valutare"
-            State.ERROR -> "Non valida"
-            State.NONE -> "Non determinabile"
+            State.OK -> if (host.checkedOnline) t("Verificata") else t("Verificata, revoca non controllata")
+            State.WARN -> t("Da valutare")
+            State.ERROR -> t("Non valida")
+            State.NONE -> t("Non determinabile")
         }
         addView(ui.hbox().apply {
             gravity = Gravity.CENTER_VERTICAL
@@ -318,8 +320,8 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
             addView(ui.vbox().apply {
                 addView(ui.heading(title, 16f).apply { setTextColor(color(r.state)) })
                 addView(ui.text(r.signer, 16f, weight = 600))
-                val sub = listOf(if (r.timestamp) "Marca temporale" else "", r.organization, r.date?.let { Verifier.dateTime(it) }.orEmpty(),
-                    if (r.issuer.isEmpty()) "" else "Emesso da ${r.issuer}").filter(String::isNotEmpty)
+                val sub = listOf(if (r.timestamp) t("Marca temporale") else "", r.organization, r.date?.let { Verifier.dateTime(it) }.orEmpty(),
+                    if (r.issuer.isEmpty()) "" else t("Emesso da {0}", r.issuer)).filter(String::isNotEmpty)
                 if (sub.isNotEmpty()) addView(ui.text(sub.joinToString("\n"), 13.5f, ui.p.muted))
             }, LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(12) })
         })
@@ -333,23 +335,23 @@ class SidePanel(private val ui: Ui, private val host: Host) : LinearLayout(ui.ct
                 addView(ui.text(c.detail, 13.5f, ui.p.muted))
             }, LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(10) })
             val said = when (c.state) {
-                State.OK -> "in regola"
-                State.WARN -> "attenzione"
-                State.ERROR -> "errore"
-                State.NONE -> "informazione"
+                State.OK -> t("in regola")
+                State.WARN -> t("attenzione")
+                State.ERROR -> t("errore")
+                State.NONE -> t("informazione")
             }
             contentDescription = "${c.name}, $said. ${c.detail}"
             isFocusable = true
         })
         val etsi = listOf(r.indication, r.subIndication).filter(String::isNotEmpty).joinToString(" / ")
-        val extra = listOf("Motivo" to r.reason, "Luogo" to r.place, "Codice" to r.signerId, "Campo" to r.field, "Indicazione ETSI" to etsi)
+        val extra = listOf(t("Motivo") to r.reason, t("Luogo") to r.place, t("Codice") to r.signerId, t("Campo") to r.field, t("Indicazione ETSI") to etsi)
             .filter { it.second.isNotEmpty() }.joinToString("\n") { "${it.first}: ${it.second}" }
         details.addView(ui.text(extra, 13.5f, ui.p.muted).apply { setPadding(0, ui.dp(12), 0, 0) })
         lateinit var more: android.widget.Button
-        more = ui.button("Tutti i controlli", icon = R.drawable.ic_chevron_down) {
+        more = ui.button(t("Tutti i controlli"), icon = R.drawable.ic_chevron_down) {
             val open = details.visibility == View.GONE
             details.visibility = if (open) View.VISIBLE else View.GONE
-            more.text = if (open) "Nascondi i controlli" else "Tutti i controlli"
+            more.text = if (open) t("Nascondi i controlli") else t("Tutti i controlli")
         }
         addView(details)
         addView(more, LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(12) })
@@ -388,7 +390,7 @@ class PageAdapter(private val ui: Ui, private val thumbs: Thumbs, private val st
         }
         val on = marked(i)
         cell.isSelected = on
-        cell.contentDescription = "Pagina ${i + 1}" + if (on) ", $word" else ""
+        cell.contentDescription = t("Pagina {0}", i + 1) + if (on) ", $word" else ""
         (cell.getChildAt(1) as TextView).apply {
             text = "${i + 1}"
             setTextColor(if (on) ui.p.onFill else ui.p.text)

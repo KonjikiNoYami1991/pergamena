@@ -93,7 +93,7 @@ class ScanActivity : Activity() {
     }
 
     private fun build() {
-        title = ui.heading("Scansione", 18f)
+        title = ui.heading(t("Scansione"), 18f)
         stage = FrameLayout(this).apply { setBackgroundColor(ui.p.canvas) }
         under = ui.vbox(4).apply { setBackgroundColor(ui.p.surface) }
         val page = ui.vbox().apply {
@@ -101,9 +101,9 @@ class ScanActivity : Activity() {
             addView(ui.hbox().apply {
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(ui.dp(4), ui.dp(4), ui.dp(12), ui.dp(4))
-                addView(ui.iconButton(R.drawable.ic_arrow_left, "Chiudi la scansione") { back() })
+                addView(ui.iconButton(R.drawable.ic_arrow_left, t("Chiudi la scansione")) { back() })
                 addView(title, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(8) })
-                addView(ui.button("Crea il PDF", true, R.drawable.ic_check) { finishScan() }.apply { tag = "done" })
+                addView(ui.button(t("Crea il PDF"), true, R.drawable.ic_check) { finishScan() }.apply { tag = "done" })
             })
             add(ui.line())
             addView(stage, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
@@ -128,7 +128,7 @@ class ScanActivity : Activity() {
         try {
             startActivityForResult(i, 1)
         } catch (_: ActivityNotFoundException) {
-            ui.message("Fotocamera non disponibile", "Su questo dispositivo manca un'app per fare le foto. Puoi scegliere immagini già pronte dalla galleria.")
+            ui.message(t("Fotocamera non disponibile"), t("Su questo dispositivo manca un'app per fare le foto. Puoi scegliere immagini già pronte dalla galleria."))
         }
     }
 
@@ -136,7 +136,7 @@ class ScanActivity : Activity() {
     private fun gallery() = try {
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 2)
     } catch (_: ActivityNotFoundException) {
-        ui.message("Scelta dei file non disponibile", "Su questo dispositivo manca l'app che permette di scegliere le immagini.")
+        ui.message(t("Scelta dei file non disponibile"), t("Su questo dispositivo manca l'app che permette di scegliere le immagini."))
     }
 
     @Deprecated("Senza AndroidX è l'unica strada")
@@ -149,7 +149,7 @@ class ScanActivity : Activity() {
             return
         }
         if (code == 1) {
-            if (photo != null && photo.length() > 0) add { listOf(photo) } else ui.toast("La fotocamera non ha consegnato la foto")
+            if (photo != null && photo.length() > 0) add { listOf(photo) } else ui.toast(t("La fotocamera non ha consegnato la foto"))
             return
         }
         val clip = data?.clipData
@@ -158,7 +158,7 @@ class ScanActivity : Activity() {
     }
 
     private fun add(files: () -> List<File>) {
-        val wait = ui.progress("Cerco i bordi del foglio", null)
+        val wait = ui.progress(t("Cerco i bordi del foglio"), null)
         worker.run(Worker.EDIT, {
             files().map { f ->
                 val b = Photos.load(f, 3400)
@@ -175,7 +175,7 @@ class ScanActivity : Activity() {
                 sheets += it
                 adjusting = it.size == 1
                 show()
-            }.onFailure { ui.message("Foto non leggibile", it.readable()) }
+            }.onFailure { ui.message(t("Foto non leggibile"), it.readable()) }
         }
     }
 
@@ -186,12 +186,12 @@ class ScanActivity : Activity() {
         under.removeAllViews()
         val s = sheets.getOrNull(now)
         window.decorView.findViewWithTag<View>("done")?.visibility = if (s == null) View.GONE else View.VISIBLE
-        title.text = if (sheets.size < 2) "Scansione" else "Foglio ${now + 1} di ${sheets.size}"
+        title.text = if (sheets.size < 2) t("Scansione") else t("Foglio {0} di {1}", now + 1, sheets.size)
         val t = ++turn
         if (s == null) {
             under.addView(ui.hbox().apply {
-                addView(ui.tile(R.drawable.ic_camera, "Fotocamera") { camera() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(ui.tile(R.drawable.ic_images, "Galleria") { gallery() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(ui.tile(R.drawable.ic_camera, t("Fotocamera")) { camera() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                addView(ui.tile(R.drawable.ic_images, t("Galleria")) { gallery() }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             })
             return
         }
@@ -207,9 +207,9 @@ class ScanActivity : Activity() {
                     setImageBitmap(b)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
-                    contentDescription = "Foglio ${now + 1}, ${s.look.label}"
+                    contentDescription = t("Foglio {0}, {1}", now + 1, s.look.label)
                 }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-            }.onFailure { ui.message("Foto non leggibile", it.readable()) }
+            }.onFailure { ui.message(t("Foto non leggibile"), it.readable()) }
         }
         if (cut) controlsCut(s) else controls(s)
     }
@@ -221,31 +221,31 @@ class ScanActivity : Activity() {
     }
 
     private fun controlsCut(s: Sheet) {
-        under.addView(ui.text("Metti i quattro angoli sui bordi del foglio.", 14.5f, ui.p.muted).apply { setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(4)) })
+        under.addView(ui.text(t("Metti i quattro angoli sui bordi del foglio."), 14.5f, ui.p.muted).apply { setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(4)) })
         under.addView(Flow(this, ui.dp(8), end = true).apply {
             setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8))
-            addView(ui.button("Tutta la foto") { s.corners = listOf(PointF(0f, 0f), PointF(1f, 0f), PointF(1f, 1f), PointF(0f, 1f)); show() })
-            addView(ui.button("Va bene così", true, R.drawable.ic_check) { adjusting = false; show() })
+            addView(ui.button(t("Tutta la foto")) { s.corners = listOf(PointF(0f, 0f), PointF(1f, 0f), PointF(1f, 1f), PointF(0f, 1f)); show() })
+            addView(ui.button(t("Va bene così"), true, R.drawable.ic_check) { adjusting = false; show() })
         })
     }
 
     private fun controls(s: Sheet) {
-        under.addView(ui.chips(Scan.Look.entries.map { it.label }, s.look.ordinal, "Aspetto") { s.look = Scan.Look.entries[it]; show() },
+        under.addView(ui.chips(Scan.Look.entries.map { it.label }, s.look.ordinal, t("Aspetto")) { s.look = Scan.Look.entries[it]; show() },
             LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(8), ui.dp(8), ui.dp(8), ui.dp(4)) })
         val row = ui.hbox()
         fun t(icon: Int, label: String, name: String = label, on: Boolean = true, run: () -> Unit) = row.addView(ui.tile(icon, label, name, click = run).apply {
             isEnabled = on
             alpha = if (on) 1f else .4f
         })
-        t(R.drawable.ic_camera, "Altro foglio", "Fotografa un altro foglio") { camera() }
-        t(R.drawable.ic_images, "Galleria", "Aggiungi foto dalla galleria") { gallery() }
-        t(R.drawable.ic_crop, "Bordi", "Correggi i bordi") { adjusting = true; show() }
-        t(R.drawable.ic_rotate_cw, "Ruota") { s.turn += 90; show() }
+        t(R.drawable.ic_camera, t("Altro foglio"), t("Fotografa un altro foglio")) { camera() }
+        t(R.drawable.ic_images, t("Galleria"), t("Aggiungi foto dalla galleria")) { gallery() }
+        t(R.drawable.ic_crop, t("Bordi"), t("Correggi i bordi")) { adjusting = true; show() }
+        t(R.drawable.ic_rotate_cw, t("Ruota")) { s.turn += 90; show() }
         if (sheets.size > 1) {
-            t(R.drawable.ic_chevron_left, "Prima", "Foglio precedente", now > 0) { now--; show() }
-            t(R.drawable.ic_chevron_right, "Dopo", "Foglio successivo", now < sheets.size - 1) { now++; show() }
+            t(R.drawable.ic_chevron_left, t("Prima"), t("Foglio precedente"), now > 0) { now--; show() }
+            t(R.drawable.ic_chevron_right, t("Dopo"), t("Foglio successivo"), now < sheets.size - 1) { now++; show() }
         }
-        t(R.drawable.ic_trash_2, "Elimina", "Elimina questo foglio") {
+        t(R.drawable.ic_trash_2, t("Elimina"), t("Elimina questo foglio")) {
             sheets.removeAt(now).photo.delete()
             now = now.coerceIn(0, maxOf(0, sheets.size - 1))
             show()
@@ -255,27 +255,27 @@ class ScanActivity : Activity() {
 
     private fun finishScan() {
         lateinit var d: android.app.Dialog
-        val title = ui.field("Scansione ${LocalDate.now()}", "Nome")
-        val words = ui.check("Rendi il testo cercabile (riconoscimento sul dispositivo)", Tesseract.available).apply { if (!Tesseract.available) visibility = View.GONE }
-        d = ui.sheet("Crea il PDF", ui.vbox().apply {
-            addView(ui.labeled("Nome del documento", title))
+        val title = ui.field(t("Scansione {0}", LocalDate.now()), t("Nome"))
+        val words = ui.check(t("Rendi il testo cercabile (riconoscimento sul dispositivo)"), Tesseract.available).apply { if (!Tesseract.available) visibility = View.GONE }
+        d = ui.sheet(t("Crea il PDF"), ui.vbox().apply {
+            addView(ui.labeled(t("Nome del documento"), title))
             addView(words)
-        }, listOf(ui.button("Crea", true, R.drawable.ic_check) {
+        }, listOf(ui.button(t("Crea"), true, R.drawable.ic_check) {
             d.dismiss()
-            make(Files.safe(title.text.toString().trim().ifEmpty { "Scansione" } + ".pdf"), words.isChecked && Tesseract.available)
+            make(Files.safe(title.text.toString().trim().ifEmpty { t("Scansione") } + ".pdf"), words.isChecked && Tesseract.available)
         }))
     }
 
     private fun make(name: String, read: Boolean) {
-        val wait = ui.progress("Preparo il PDF", null)
+        val wait = ui.progress(t("Preparo il PDF"), null)
         val done = ArrayList<File>()
         fun next(k: Int) {
             if (k < sheets.size) {
-                wait.at(k, sheets.size, "Foglio ${k + 1} di ${sheets.size}")
+                wait.at(k, sheets.size, t("Foglio {0} di {1}", k + 1, sheets.size))
                 worker.run(Worker.EDIT, {
                     val b = page(sheets[k], 2600)
                     File(dir, "pagina-$k.jpg").also { f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 86, it) } }
-                }) { r -> r.onSuccess { done += it; next(k + 1) }.onFailure { wait.close(); ui.message("Non riuscito", it.readable()) } }
+                }) { r -> r.onSuccess { done += it; next(k + 1) }.onFailure { wait.close(); ui.message(t("Non riuscito"), it.readable()) } }
                 return
             }
             worker.run(Worker.EDIT, { Files.newWorkFile(this, name).also { Engine.merge(done, it) } }) { r ->
@@ -284,7 +284,7 @@ class ScanActivity : Activity() {
                     startActivity(Intent(this, ReaderActivity::class.java).putExtra(ReaderActivity.PATH, it.path).putExtra(ReaderActivity.NAME, name)
                         .putExtra(ReaderActivity.ACTION, if (read) "ocr" else null))
                     finish()
-                }.onFailure { ui.message("Non riuscito", it.readable()) }
+                }.onFailure { ui.message(t("Non riuscito"), it.readable()) }
             }
         }
         next(0)
@@ -300,7 +300,7 @@ class ScanActivity : Activity() {
             return show()
         }
         if (sheets.isEmpty()) return finish()
-        ui.confirm("Buttare la scansione?", if (sheets.size == 1) "Il foglio fotografato andrà perso." else "I ${sheets.size} fogli fotografati andranno persi.", "Butta", "Continua") { finish() }
+        ui.confirm(t("Buttare la scansione?"), if (sheets.size == 1) t("Il foglio fotografato andrà perso.") else t("I {0} fogli fotografati andranno persi.", sheets.size), t("Butta"), t("Continua")) { finish() }
     }
 
     companion object {
@@ -314,7 +314,7 @@ class Corners(ctx: Context, private val ui: Ui, private val photo: Bitmap, start
     private val points = start.map { PointF(it.x, it.y) }
     private val area = RectF()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val names = listOf("in alto a sinistra", "in alto a destra", "in basso a destra", "in basso a sinistra")
+    private val names = listOf(t("in alto a sinistra"), t("in alto a destra"), t("in basso a destra"), t("in basso a sinistra"))
     private val knobs = points.indices.map { Knob(it) }
 
     init {
@@ -391,7 +391,7 @@ class Corners(ctx: Context, private val ui: Ui, private val photo: Bitmap, start
         private var last = PointF()
 
         init {
-            contentDescription = "Angolo ${names[i]}"
+            contentDescription = t("Angolo {0}", names[i])
             isFocusable = true
         }
 
@@ -443,7 +443,7 @@ class Corners(ctx: Context, private val ui: Ui, private val photo: Bitmap, start
         override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
             val s = STEPS.firstOrNull { it.id == action } ?: return super.performAccessibilityAction(action, args)
             move(i, s.dx, s.dy)
-            announce("${Math.round(points[i].x * 100)} per cento da sinistra, ${Math.round(points[i].y * 100)} dall'alto")
+            announce(t("{0} per cento da sinistra, {1} dall'alto", Math.round(points[i].x * 100), Math.round(points[i].y * 100)))
             return true
         }
 
@@ -454,7 +454,7 @@ class Corners(ctx: Context, private val ui: Ui, private val photo: Bitmap, start
     private class Step(val id: Int, val name: String, val dx: Float, val dy: Float)
 
     private companion object {
-        val STEPS = listOf(Step(R.id.su, "Sposta in su", 0f, -.02f), Step(R.id.giu, "Sposta in giù", 0f, .02f),
-            Step(R.id.sinistra, "Sposta a sinistra", -.02f, 0f), Step(R.id.destra, "Sposta a destra", .02f, 0f))
+        val STEPS get() = listOf(Step(R.id.su, t("Sposta in su"), 0f, -.02f), Step(R.id.giu, t("Sposta in giù"), 0f, .02f),
+            Step(R.id.sinistra, t("Sposta a sinistra"), -.02f, 0f), Step(R.id.destra, t("Sposta a destra"), .02f, 0f))
     }
 }

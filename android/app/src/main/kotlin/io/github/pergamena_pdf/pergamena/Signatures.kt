@@ -117,8 +117,8 @@ class Verifier(
         }
 
     private fun unreadable(name: String, e: Exception): SignatureReport {
-        val c = Check("certificato", "Lettura della firma", State.ERROR, "firma non leggibile (${e.javaClass.simpleName})")
-        return SignatureReport(name, "Firma", false, "Sconosciuto", "", "", "", null, "", "", "", listOf(c), State.ERROR,
+        val c = Check("certificato", t("Lettura della firma"), State.ERROR, t("firma non leggibile ({0})", e.javaClass.simpleName))
+        return SignatureReport(name, t("Firma"), false, t("Sconosciuto"), "", "", "", null, "", "", "", listOf(c), State.ERROR,
             "${c.name}: ${c.detail}", "INDETERMINATE", "FORMAT_FAILURE", "Unknown")
     }
 
@@ -128,10 +128,10 @@ class Verifier(
         var data = p7m
         var level = 0
         while (true) {
-            val sd = envelope(data) ?: throw IllegalArgumentException("Il file non è una busta P7M valida")
+            val sd = envelope(data) ?: throw IllegalArgumentException(t("Il file non è una busta P7M valida"))
             val content = sd.signedContent?.content as? ByteArray
             val certs = everyone(sd)
-            for (si in sd.signerInfos.signers) signer(si, certs, content, level, "Firma", 0, out)
+            for (si in sd.signerInfos.signers) signer(si, certs, content, level, t("Firma"), 0, out)
             if (content == null || content.isEmpty() || level >= 6 || !looksLikeEnvelope(content) || envelope(content) == null) {
                 return Envelope(out, content?.takeIf { it.isNotEmpty() }, level + 1)
             }
@@ -148,33 +148,33 @@ class Verifier(
             val declared = signingTime(si)
             if (cert != null) {
                 val (intact, message) = when {
-                    kind != "Firma" -> try {
-                        if (valid(si, cert)) true to "la controfirma corrisponde alla firma" else false to "impronta o firma crittografica non valide"
+                    kind != t("Firma") -> try {
+                        if (valid(si, cert)) true to t("la controfirma corrisponde alla firma") else false to t("impronta o firma crittografica non valide")
                     } catch (_: CMSSignerDigestMismatchException) {
-                        false to "l'impronta non corrisponde alla firma controfirmata"
+                        false to t("l'impronta non corrisponde alla firma controfirmata")
                     }
-                    content == null -> null to "firma detached: documento originale non incluso nel file"
+                    content == null -> null to t("firma detached: documento originale non incluso nel file")
                     else -> try {
                         if (valid(si, cert)) {
-                            true to "impronta e firma crittografica verificate: documento integro"
+                            true to t("impronta e firma crittografica verificate: documento integro")
                         } else {
-                            false to "firma crittografica non valida: documento alterato o firma corrotta"
+                            false to t("firma crittografica non valida: documento alterato o firma corrotta")
                         }
                     } catch (_: CMSSignerDigestMismatchException) {
-                        false to "l'impronta del contenuto non corrisponde: documento alterato dopo la firma"
+                        false to t("l'impronta del contenuto non corrisponde: documento alterato dopo la firma")
                     } catch (e: Exception) {
-                        null to "verifica non eseguibile (${e.javaClass.simpleName})"
+                        null to t("verifica non eseguibile ({0})", e.javaClass.simpleName)
                     }
                 }
-                checks += Check("integrita", "Integrità del documento",
+                checks += Check("integrita", t("Integrità del documento"),
                     when (intact) { true -> State.OK; false -> State.ERROR; null -> State.WARN }, message)
             }
-            judge(if (level == 0) "" else "Busta interna ${level + 1}", kind, false, si, cert, certs, checks, "", declared,
-                if (declared != null) "dichiarata nella firma" else "", "", "")
+            judge(if (level == 0) "" else t("Busta interna {0}", level + 1), kind, false, si, cert, certs, checks, "", declared,
+                if (declared != null) t("dichiarata nella firma") else "", "", "")
         } catch (e: Exception) {
             unreadable("", e)
         }
-        if (depth < 4) si.counterSignatures.signers.forEach { signer(it, certs, null, level, "Controfirma", depth + 1, out) }
+        if (depth < 4) si.counterSignatures.signers.forEach { signer(it, certs, null, level, t("Controfirma"), depth + 1, out) }
     }
 
     private fun everyone(sd: CMSSignedData) = sd.certificates.getMatches(null as Selector<X509CertificateHolder>?).toList()
@@ -228,9 +228,9 @@ class Verifier(
 
         // integrità e modifiche successive
         val (intact, message) = integrity(der, embedded, cert, signed, docStamp)
-        checks += Check("integrita", "Integrità del documento",
+        checks += Check("integrita", t("Integrità del documento"),
             when (intact) { true -> if (gapOk) State.OK else State.ERROR; false -> State.ERROR; null -> State.WARN },
-            if (gapOk) message else "la firma lascia scoperta una parte del file")
+            if (gapOk) message else t("la firma lascia scoperta una parte del file"))
         if (intact != false) changes(raw, value, f.lock, c + d, length)?.let { checks += it }
 
         // date
@@ -238,13 +238,13 @@ class Verifier(
         val m = pdfDate(value.get("M").text())
         val genTime = if (docStamp) TimeStampToken(embedded).timeStampInfo.genTime.toInstant() else null
         val (date, source) = when {
-            genTime != null -> genTime to "marca temporale"
-            declared != null -> declared to "dichiarata nella firma"
-            m != null -> m to "dichiarata nel PDF"
+            genTime != null -> genTime to t("marca temporale")
+            declared != null -> declared to t("dichiarata nella firma")
+            m != null -> m to t("dichiarata nel PDF")
             else -> null to ""
         }
-        val stampNote = if (!docStamp) "" else if (intact == true) "marca del documento: $message" else "marca del documento non valida: $message"
-        return judge(f.name, if (docStamp) "Marca temporale del documento" else "Firma", docStamp, si, cert, certs, checks, stampNote, date, source, value.get("Reason").text(), value.get("Location").text())
+        val stampNote = if (!docStamp) "" else if (intact == true) t("marca del documento: {0}", message) else t("marca del documento non valida: {0}", message)
+        return judge(f.name, if (docStamp) t("Marca temporale del documento") else t("Firma"), docStamp, si, cert, certs, checks, stampNote, date, source, value.get("Reason").text(), value.get("Location").text())
     }
 
     /** I controlli uguali per PDF e P7M: certificato, date, catena, revoca, algoritmi. */
@@ -262,25 +262,25 @@ class Verifier(
             val org = subject?.let { Certs.attr(it, BCStyle.O) }.orEmpty()
             val q = by["qualificazione"]
             return SignatureReport(
-                field, kind, docStamp, subject?.let { Certs.attr(it, BCStyle.CN) }.orEmpty().ifEmpty { person }.ifEmpty { org }.ifEmpty { "Sconosciuto" },
+                field, kind, docStamp, subject?.let { Certs.attr(it, BCStyle.CN) }.orEmpty().ifEmpty { person }.ifEmpty { org }.ifEmpty { t("Sconosciuto") },
                 subject?.let { Certs.attr(it, BCStyle.SERIALNUMBER) }.orEmpty(), org, cert?.issuer?.let { Certs.name(it) }.orEmpty(),
                 date, source, reason, place, checks, bad?.state ?: State.OK,
                 bad?.let { "${it.name}: ${it.detail}" } ?: if (q?.state == State.OK) {
-                    "Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati"
+                    t("Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati")
                 } else {
-                    "Firma valida: integrità, certificato e catena di fiducia verificati"
+                    t("Firma valida: integrità, certificato e catena di fiducia verificati")
                 }, ind, sub, q?.value.orEmpty(),
             )
         }
         if (cert == null) {
-            checks += Check("certificato", "Certificato", State.ERROR, "non presente nella firma")
+            checks += Check("certificato", t("Certificato"), State.ERROR, t("non presente nella firma"))
             return report()
         }
 
         // marca temporale
         var stamp: Instant? = null
         if (docStamp) {
-            checks += Check("marca", "Marca temporale", if (checks[0].state == State.OK) State.OK else State.WARN, stampNote)
+            checks += Check("marca", t("Marca temporale"), if (checks[0].state == State.OK) State.OK else State.WARN, stampNote)
         } else {
             checks += binding(si, cert)
             val (check, at) = timestamp(si)
@@ -307,9 +307,9 @@ class Verifier(
     }
 
     private fun integrity(der: ByteArray, sd: CMSSignedData, cert: X509CertificateHolder?, data: ByteArray, stamp: Boolean): Pair<Boolean?, String> {
-        val good = true to "impronta e firma crittografica verificate"
-        val altered = false to "impronta o firma crittografica non valide: documento alterato o firma corrotta"
-        if (cert == null) return null to "certificato del firmatario assente"
+        val good = true to t("impronta e firma crittografica verificate")
+        val altered = false to t("impronta o firma crittografica non valide: documento alterato o firma corrotta")
+        if (cert == null) return null to t("certificato del firmatario assente")
         return try {
             val inside = sd.signedContent?.content as? ByteArray
             val used = when {
@@ -328,7 +328,7 @@ class Verifier(
         } catch (_: CMSSignerDigestMismatchException) {
             altered
         } catch (e: Exception) {
-            null to "verifica non eseguibile (${e.javaClass.simpleName})"
+            null to t("verifica non eseguibile ({0})", e.javaClass.simpleName)
         }
     }
 
@@ -348,20 +348,20 @@ class Verifier(
         MessageDigest.getInstance(oid.id, Certs.provider).digest(data)
 
     private fun changes(raw: ByteArray, value: PDFObject, lock: PDFObject?, end: Long, length: Long): Check? {
-        val name = "Modifiche dopo la firma"
-        if (end == length) return Check("modifiche", name, State.OK, "La firma copre l'intero file: documento non modificato dopo la firma")
+        val name = t("Modifiche dopo la firma")
+        if (end == length) return Check("modifiche", name, State.OK, t("La firma copre l'intero file: documento non modificato dopo la firma"))
         val tail = String(raw, maxOf(0, end.toInt() - 1024), minOf(1024, end.toInt()), Charsets.ISO_8859_1)
-        if ("%%EOF" !in tail) return Check("modifiche", name, State.WARN, "La firma non copre l'intero file")
+        if ("%%EOF" !in tail) return Check("modifiche", name, State.WARN, t("La firma non copre l'intero file"))
         val rest = String(raw, end.toInt(), (length - end).toInt(), Charsets.ISO_8859_1)
-        if (rest.isBlank()) return Check("modifiche", name, State.OK, "Documento non modificato dopo la firma")
+        if (rest.isBlank()) return Check("modifiche", name, State.OK, t("Documento non modificato dopo la firma"))
         return when (compare(raw, end.toInt(), value, permission(value, lock))) {
-            Revisions.Result.SAME -> Check("modifiche", name, State.OK, "Documento non modificato dopo la firma")
+            Revisions.Result.SAME -> Check("modifiche", name, State.OK, t("Documento non modificato dopo la firma"))
             Revisions.Result.VALIDATION -> Check("modifiche", name, State.WARN,
-                "Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)")
-            Revisions.Result.FORMS -> Check("modifiche", name, State.WARN, "Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)")
-            Revisions.Result.FORBIDDEN -> Check("modifiche", name, State.ERROR, "Il documento contiene modifiche che il firmatario non ha ammesso")
-            Revisions.Result.CHANGED -> Check("modifiche", name, State.ERROR, "Il documento risulta MODIFICATO dopo la firma")
-            null -> Check("modifiche", name, State.WARN, "Il file è cresciuto dopo la firma e le aggiunte non si riescono a esaminare")
+                t("Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)"))
+            Revisions.Result.FORMS -> Check("modifiche", name, State.WARN, t("Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)"))
+            Revisions.Result.FORBIDDEN -> Check("modifiche", name, State.ERROR, t("Il documento contiene modifiche che il firmatario non ha ammesso"))
+            Revisions.Result.CHANGED -> Check("modifiche", name, State.ERROR, t("Il documento risulta MODIFICATO dopo la firma"))
+            null -> Check("modifiche", name, State.WARN, t("Il file è cresciuto dopo la firma e le aggiunte non si riescono a esaminare"))
         }
     }
 
@@ -403,7 +403,7 @@ class Verifier(
     }
 
     private fun binding(si: SignerInformation, cert: X509CertificateHolder): Check {
-        val name = "Legame firma-certificato"
+        val name = t("Legame firma-certificato")
         val attrs = si.signedAttributes
         val v2 = attrs?.get(PKCSObjectIdentifiers.id_aa_signingCertificateV2)
         val v1 = attrs?.get(PKCSObjectIdentifiers.id_aa_signingCertificate)
@@ -412,44 +412,44 @@ class Verifier(
                 .let { digest(it.hashAlgorithm.algorithm, cert.encoded).contentEquals(it.certHash) }
             v1 != null -> SigningCertificate.getInstance(v1.attrValues.getObjectAt(0)).certs[0]
                 .let { MessageDigest.getInstance("SHA-1").digest(cert.encoded).contentEquals(it.certHash) }
-            else -> return Check("legame", name, State.NONE, "attributo signing-certificate assente")
+            else -> return Check("legame", name, State.NONE, t("attributo signing-certificate assente"))
         }
         return if (same) {
-            Check("legame", name, State.OK, "l'attributo signing-certificate corrisponde al certificato usato")
+            Check("legame", name, State.OK, t("l'attributo signing-certificate corrisponde al certificato usato"))
         } else {
-            Check("legame", name, State.ERROR, "l'attributo signing-certificate indica un certificato diverso da quello usato")
+            Check("legame", name, State.ERROR, t("l'attributo signing-certificate indica un certificato diverso da quello usato"))
         }
     }
 
     private fun timestamp(si: SignerInformation): Pair<Check, Instant?> {
-        fun c(s: State, d: String) = Check("marca", "Marca temporale", s, d)
+        fun c(s: State, d: String) = Check("marca", t("Marca temporale"), s, d)
         val attr = si.unsignedAttributes?.get(PKCSObjectIdentifiers.id_aa_signatureTimeStampToken)
-            ?: return c(State.NONE, "assente: la data di firma è solo dichiarata") to null
+            ?: return c(State.NONE, t("assente: la data di firma è solo dichiarata")) to null
         return try {
             val sd = CMSSignedData(attr.attrValues.getObjectAt(0).toASN1Primitive().encoded)
             val info = TimeStampToken(sd).timeStampInfo
             val at = info.genTime.toInstant()
             if (!digest(info.messageImprintAlgOID, si.signature).contentEquals(info.messageImprintDigest)) {
-                return c(State.WARN, "l'impronta della marca non corrisponde alla firma: marca non valida") to at
+                return c(State.WARN, t("l'impronta della marca non corrisponde alla firma: marca non valida")) to at
             }
             val signer = sd.signerInfos.signers.first()
             @Suppress("UNCHECKED_CAST")
             val cert = sd.certificates.getMatches(signer.sid as Selector<X509CertificateHolder>).firstOrNull()
-                ?: return c(State.WARN, "certificato della TSA non incluso nella marca") to at
-            if (!valid(signer, cert)) return c(State.WARN, "firma della marca non valida") to at
+                ?: return c(State.WARN, t("certificato della TSA non incluso nella marca")) to at
+            if (!valid(signer, cert)) return c(State.WARN, t("firma della marca non valida")) to at
             val all = sd.certificates.getMatches(null as Selector<X509CertificateHolder>?).toList()
             val checks = certificate(cert, all, at, null, true)
             val tsa = Certs.name(cert.subject).ifEmpty { "TSA" }
-            checks.firstOrNull { it.state == State.ERROR }?.let { return c(State.WARN, "certificato TSA non attendibile: ${it.detail}") to at }
+            checks.firstOrNull { it.state == State.ERROR }?.let { return c(State.WARN, t("certificato TSA non attendibile: {0}", it.detail)) to at }
             if (checks.none { it.code == "catena" && it.state == State.OK }) {
                 // Senza una catena fino a una radice attendibile chiunque potrebbe scrivere la data che vuole.
-                val why = checks.firstOrNull { it.state == State.WARN }?.detail ?: "catena sconosciuta"
-                return c(State.WARN, "certificato TSA non attendibile: $why") to at
+                val why = checks.firstOrNull { it.state == State.WARN }?.detail ?: t("catena sconosciuta")
+                return c(State.WARN, t("certificato TSA non attendibile: {0}", why)) to at
             }
             val q = checks.any { it.code == "qualificazione" && it.state == State.OK }
-            c(State.OK, "marca ${if (q) "temporale qualificata eIDAS" else "valida"} emessa da $tsa il ${dateTime(at)}") to at
+            c(State.OK, t("marca {0} emessa da {1} il {2}", if (q) t("temporale qualificata eIDAS") else t("valida"), tsa, dateTime(at))) to at
         } catch (e: Exception) {
-            c(State.WARN, "marca non verificabile (${e.javaClass.simpleName})") to null
+            c(State.WARN, t("marca non verificabile ({0})", e.javaClass.simpleName)) to null
         }
     }
 
@@ -464,8 +464,8 @@ class Verifier(
 
     /** Revoca di ogni certificato fino alla radice esclusa. L'esito peggiore decide. */
     private fun revoked(cert: X509CertificateHolder, extra: List<X509CertificateHolder>, moment: Instant?): Check {
-        fun r(s: State, d: String) = Check("revoca", "Revoca", s, d)
-        val net = online ?: return r(State.NONE, "non controllata: il controllo in rete è spento")
+        fun r(s: State, d: String) = Check("revoca", t("Revoca"), s, d)
+        val net = online ?: return r(State.NONE, t("non controllata: il controllo in rete è spento"))
         var unknown = false
         var c = cert
         for (step in 0 until 10) {
@@ -473,8 +473,8 @@ class Verifier(
             val issuer = issuerOf(c, extra) ?: break
             when (val a = net.status(c, issuer, now)) {
                 is Revocation.Answer.Revoked -> if (moment == null || a.at <= moment) {
-                    val who = if (c === cert) "certificato REVOCATO" else "certificato dell'autorità «${Certs.name(c.subject)}» REVOCATO"
-                    return r(State.ERROR, "$who il ${dateTime(a.at)}" + if (a.reason.isEmpty()) "" else " (${a.reason})")
+                    val who = if (c === cert) t("certificato REVOCATO") else t("certificato dell'autorità «{0}» REVOCATO", Certs.name(c.subject))
+                    return r(State.ERROR, t("{0} il {1}", who, dateTime(a.at)) + if (a.reason.isEmpty()) "" else " (${a.reason})")
                 }
                 Revocation.Answer.Good -> Unit
                 Revocation.Answer.Unknown -> unknown = true
@@ -482,9 +482,9 @@ class Verifier(
             c = issuer
         }
         return if (unknown) {
-            r(State.WARN, "stato non determinabile: server OCSP/CRL non raggiungibili o senza risposta utile")
+            r(State.WARN, t("stato non determinabile: server OCSP/CRL non raggiungibili o senza risposta utile"))
         } else {
-            r(State.OK, "nessuna revoca risultante da OCSP/CRL")
+            r(State.OK, t("nessuna revoca risultante da OCSP/CRL"))
         }
     }
 
@@ -501,20 +501,20 @@ class Verifier(
         problem(cert, extra, at, moment, from, to, tsa)?.let { return listOf(it) }
         val revocation = revoked(cert, extra, moment)
         if (revocation.state == State.ERROR) return listOf(revocation)
-        val period = "dal ${day(from)} al ${day(to)}"
+        val period = t("dal {0} al {1}", day(from), day(to))
         val validity = when {
-            tsa -> Check("validita", "Validità del certificato", State.OK, "valido al momento della marca ($period)")
-            stamp != null -> Check("validita", "Validità del certificato", State.OK, "valido alla data della marca temporale, ${dateTime(stamp)} ($period)")
-            moment != null -> Check("validita", "Validità del certificato", State.WARN,
-                "scaduto il ${day(to)}: valido solo alla data di firma dichiarata dal firmatario, senza marca temporale opponibile")
-            else -> Check("validita", "Validità del certificato", State.OK, "in corso di validità ($period)")
+            tsa -> Check("validita", t("Validità del certificato"), State.OK, t("valido al momento della marca ({0})", period))
+            stamp != null -> Check("validita", t("Validità del certificato"), State.OK, t("valido alla data della marca temporale, {0} ({1})", dateTime(stamp), period))
+            moment != null -> Check("validita", t("Validità del certificato"), State.WARN,
+                t("scaduto il {0}: valido solo alla data di firma dichiarata dal firmatario, senza marca temporale opponibile", day(to)))
+            else -> Check("validita", t("Validità del certificato"), State.OK, t("in corso di validità ({0})", period))
         }
         return listOf(validity) + trusted(cert, extra, moment ?: signedAt ?: now, tsa) + revocation
     }
 
     /** Il primo motivo per cui la catena non regge, oppure null. */
     private fun problem(cert: X509CertificateHolder, extra: List<X509CertificateHolder>, at: Instant, moment: Instant?, from: Instant, to: Instant, tsa: Boolean): Check? {
-        fun chain(s: State, d: String) = Check("catena", "Catena di fiducia", s, d)
+        fun chain(s: State, d: String) = Check("catena", t("Catena di fiducia"), s, d)
         var failure: String? = null
         var expired = false
         var broken: X509CertificateHolder? = null
@@ -524,7 +524,7 @@ class Verifier(
             for (step in 0 until 10) {
                 if (at < c.notBefore.toInstant() || at > c.notAfter.toInstant()) {
                     if (c === cert) expired = true
-                    failure = failure ?: "il certificato «${Certs.name(c.subject)}» non era valido al ${day(at)}"
+                    failure = failure ?: t("il certificato «{0}» non era valido al {1}", Certs.name(c.subject), day(at))
                 }
                 if (Certs.selfIssued(c)) {
                     top = c
@@ -535,8 +535,8 @@ class Verifier(
                     broken = c
                     break
                 }
-                if (!Certs.isCa(issuer) && issuer !in roots) failure = failure ?: "«${Certs.name(issuer.subject)}» non è un'autorità di certificazione"
-                if (!Certs.signedBy(c, issuer)) failure = failure ?: "la firma del certificato «${Certs.name(c.subject)}» non corrisponde all'emittente"
+                if (!Certs.isCa(issuer) && issuer !in roots) failure = failure ?: t("«{0}» non è un'autorità di certificazione", Certs.name(issuer.subject))
+                if (!Certs.signedBy(c, issuer)) failure = failure ?: t("la firma del certificato «{0}» non corrisponde all'emittente", Certs.name(c.subject))
                 c = issuer
                 if (c in roots) break
                 if (step == 9) broken = c
@@ -544,17 +544,17 @@ class Verifier(
         }
         if (tsa && failure == null && broken == null && top == null) {
             val eku = cert.getExtension(Extension.extendedKeyUsage)?.let { ExtendedKeyUsage.getInstance(it.parsedValue) }
-            if (eku == null || !eku.hasKeyPurposeId(KeyPurposeId.id_kp_timeStamping)) failure = "il certificato non è abilitato alle marche temporali"
+            if (eku == null || !eku.hasKeyPurposeId(KeyPurposeId.id_kp_timeStamping)) failure = t("il certificato non è abilitato alle marche temporali")
         }
         if (failure == null && broken == null && top == null) return null
         return when {
-            from > now -> Check("validita", "Validità del certificato", State.ERROR, "non ancora valido (dal ${day(from)})")
+            from > now -> Check("validita", t("Validità del certificato"), State.ERROR, t("non ancora valido (dal {0})", day(from)))
             expired && broken == null && top == null || to < now && moment == null ->
-                Check("validita", "Validità del certificato", State.ERROR, "scaduto il ${day(to)}, nessuna data utile per valutarlo")
-            top === cert -> chain(State.ERROR, "certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità")
-            top != null -> chain(State.WARN, "catena completa fino a «${Certs.name(top.subject)}», radice non presente tra quelle attendibili")
-            broken != null -> chain(State.ERROR, "l'emittente «${Certs.name(cert.issuer)}» non è tra le autorità attendibili (Trusted List AgID, archivio di sistema)")
-            else -> chain(State.ERROR, "non verificata: $failure")
+                Check("validita", t("Validità del certificato"), State.ERROR, t("scaduto il {0}, nessuna data utile per valutarlo", day(to)))
+            top === cert -> chain(State.ERROR, t("certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità"))
+            top != null -> chain(State.WARN, t("catena completa fino a «{0}», radice non presente tra quelle attendibili", Certs.name(top.subject)))
+            broken != null -> chain(State.ERROR, t("l'emittente «{0}» non è tra le autorità attendibili (Trusted List AgID, archivio di sistema)", Certs.name(cert.issuer)))
+            else -> chain(State.ERROR, t("non verificata: {0}", failure))
         }
     }
 
@@ -576,28 +576,28 @@ class Verifier(
     private fun trusted(cert: X509CertificateHolder, extra: List<X509CertificateHolder>, at: Instant, tsa: Boolean): List<Check> {
         val (found, anchor) = services(cert, extra, tsa)
         val relevant = found.filter { if (tsa) it.type in TrustList.TSA else it.type.startsWith("CA/") }.ifEmpty { found }
-        val label = "Trusted List AgID"
+        val label = t("Trusted List AgID")
         val out = ArrayList<Check>()
         if (relevant.isEmpty()) {
-            out += Check("catena", "Catena di fiducia", State.OK, "verificata sull'archivio di sistema")
-            out += Check("tl", label, State.NONE, "certificatore non presente nella lista")
+            out += Check("catena", t("Catena di fiducia"), State.OK, t("verificata sull'archivio di sistema"))
+            out += Check("tl", label, State.NONE, t("certificatore non presente nella lista"))
         } else {
             val ca = anchor?.let { Certs.name(it.subject) }.orEmpty().ifEmpty { relevant[0].shortName }
-            out += Check("catena", "Catena di fiducia", State.OK, "verificata fino a «$ca»")
+            out += Check("catena", t("Catena di fiducia"), State.OK, t("verificata fino a «{0}»", ca))
             val active = relevant.firstOrNull { it.at(at)?.status in TrustList.ACTIVE }
             val s = active ?: relevant[0]
             val p = s.at(at)
             val who = s.provider.ifEmpty { s.shortName }
             var state = if (active != null) State.OK else State.WARN
             var text = when {
-                p == null -> "al ${day(at)} il servizio «${s.shortName}» non era ancora nella lista"
-                active != null -> "«$who»: servizio ${s.type} ${STATUS[p.status] ?: p.status} al ${day(at)}"
-                else -> "«$who»: al ${day(at)} il servizio ${s.type} risultava ${STATUS[p.status] ?: p.status} (dal ${day(p.from)})"
+                p == null -> t("al {0} il servizio «{1}» non era ancora nella lista", day(at), s.shortName)
+                active != null -> t("«{0}»: servizio {1} {2} al {3}", who, s.type, STATUS[p.status] ?: p.status, day(at))
+                else -> t("«{0}»: al {1} il servizio {2} risultava {3} (dal {4})", who, day(at), s.type, STATUS[p.status] ?: p.status, day(p.from))
             }
             val next = list?.nextUpdate
             if (next != null && next < now) {
                 state = State.WARN
-                text += ". Lista scaduta il ${day(next)}: aggiorna l'app"
+                text += t(". Lista scaduta il {0}: aggiorna l'app", day(next))
             }
             out += Check("tl", label, state, text)
         }
@@ -639,25 +639,25 @@ class Verifier(
     }
 
     private fun qualification(cert: X509CertificateHolder, services: List<TrustService>, at: Instant, tsa: Boolean): Check {
-        fun r(s: State, text: String, value: String) = Check("qualificazione", "Qualificazione eIDAS", s, text, value)
+        fun r(s: State, text: String, value: String) = Check("qualificazione", t("Qualificazione eIDAS"), s, text, value)
         fun active(type: String) = services.filter { it.type == type }.mapNotNull { it.at(at) }.filter { it.status in TrustList.ACTIVE }
         if (tsa) {
             return if (active("TSA/QTST").isNotEmpty()) {
-                r(State.OK, "servizio di marca temporale qualificato (TSA/QTST) attivo al ${day(at)}", "QTST")
+                r(State.OK, t("servizio di marca temporale qualificato (TSA/QTST) attivo al {0}", day(at)), "QTST")
             } else {
-                r(State.NONE, "marca temporale non qualificata secondo la Trusted List", "TST")
+                r(State.NONE, t("marca temporale non qualificata secondo la Trusted List"), "TST")
             }
         }
         val info = declared(cert)
         if (services.none { it.type == "CA/QC" }) {
             return if (info.qc) {
-                r(State.WARN, "il certificato si dichiara qualificato, ma il certificatore non è tra i servizi qualificati della Trusted List", "UnknownQC")
+                r(State.WARN, t("il certificato si dichiara qualificato, ma il certificatore non è tra i servizi qualificati della Trusted List"), "UnknownQC")
             } else {
-                r(State.NONE, "certificato non qualificato: firma elettronica avanzata", "AdES")
+                r(State.NONE, t("certificato non qualificato: firma elettronica avanzata"), "AdES")
             }
         }
         val period = active("CA/QC").firstOrNull()
-            ?: return r(State.WARN, "al ${day(at)} il servizio qualificato del certificatore non era attivo: la firma non è qualificata", "AdES")
+            ?: return r(State.WARN, t("al {0} il servizio qualificato del certificatore non era attivo: la firma non è qualificata", day(at)), "AdES")
         var qc = info.qc
         var device = info.device
         var kinds = info.kinds
@@ -682,19 +682,19 @@ class Verifier(
         }
         if (!qc) {
             return if (info.qc) {
-                r(State.WARN, "la Trusted List non conferma la qualificazione dichiarata dal certificato", "UnknownQC")
+                r(State.WARN, t("la Trusted List non conferma la qualificazione dichiarata dal certificato"), "UnknownQC")
             } else {
-                r(State.NONE, "certificato non qualificato secondo la Trusted List", "AdES")
+                r(State.NONE, t("certificato non qualificato secondo la Trusted List"), "AdES")
             }
         }
-        val where = if (remote) "dispositivo qualificato gestito dal prestatore (firma remota)" else "dispositivo qualificato (QSCD)"
+        val where = if (remote) t("dispositivo qualificato gestito dal prestatore (firma remota)") else t("dispositivo qualificato (QSCD)")
         return when {
-            "esign" in kinds && device -> r(State.OK, "firma elettronica qualificata (QES): certificato qualificato su $where", "QESig")
-            "esign" in kinds -> r(State.NONE, "firma elettronica avanzata con certificato qualificato (AdES/QC): nessun dispositivo qualificato", "AdESigQC")
-            "eseal" in kinds && device -> r(State.OK, "sigillo elettronico qualificato: certificato qualificato su $where", "QESeal")
-            "eseal" in kinds -> r(State.NONE, "sigillo elettronico avanzato con certificato qualificato (AdES/QC): nessun dispositivo qualificato", "AdESealQC")
-            "web" in kinds -> r(State.WARN, "certificato qualificato per siti web (QWAC): non è destinato alla firma di documenti", "NA")
-            else -> r(State.NONE, "certificato qualificato di tipo non determinabile dalla Trusted List", "UnknownQC")
+            "esign" in kinds && device -> r(State.OK, t("firma elettronica qualificata (QES): certificato qualificato su {0}", where), "QESig")
+            "esign" in kinds -> r(State.NONE, t("firma elettronica avanzata con certificato qualificato (AdES/QC): nessun dispositivo qualificato"), "AdESigQC")
+            "eseal" in kinds && device -> r(State.OK, t("sigillo elettronico qualificato: certificato qualificato su {0}", where), "QESeal")
+            "eseal" in kinds -> r(State.NONE, t("sigillo elettronico avanzato con certificato qualificato (AdES/QC): nessun dispositivo qualificato"), "AdESealQC")
+            "web" in kinds -> r(State.WARN, t("certificato qualificato per siti web (QWAC): non è destinato alla firma di documenti"), "NA")
+            else -> r(State.NONE, t("certificato qualificato di tipo non determinabile dalla Trusted List"), "UnknownQC")
         }
     }
 
@@ -702,36 +702,36 @@ class Verifier(
         val names = DefaultAlgorithmNameFinder()
         val hash = names.getAlgorithmName(si.digestAlgorithmID.algorithm)
         val weak = ArrayList<String>()
-        if (hash.replace("-", "").uppercase() in setOf("MD5", "MD2", "SHA1")) weak += "impronta $hash"
+        if (hash.replace("-", "").uppercase() in setOf("MD5", "MD2", "SHA1")) weak += t("impronta {0}", hash)
         if (cert.subjectPublicKeyInfo.algorithm.algorithm == PKCSObjectIdentifiers.rsaEncryption) {
             val bits = RSAPublicKey.getInstance(cert.subjectPublicKeyInfo.parsePublicKey()).modulus.bitLength()
-            if (bits < 2048) weak += "chiave RSA a $bits bit"
+            if (bits < 2048) weak += t("chiave RSA a {0} bit", bits)
         }
         return if (weak.isEmpty()) {
-            Check("algoritmi", "Algoritmi", State.OK, "$hash / ${names.getAlgorithmName(ASN1ObjectIdentifier(si.encryptionAlgOID))}")
+            Check("algoritmi", t("Algoritmi"), State.OK, "$hash / ${names.getAlgorithmName(ASN1ObjectIdentifier(si.encryptionAlgOID))}")
         } else {
-            Check("algoritmi", "Algoritmi", State.WARN, "algoritmi oggi considerati deboli: ${weak.joinToString()}")
+            Check("algoritmi", t("Algoritmi"), State.WARN, t("algoritmi oggi considerati deboli: {0}", weak.joinToString()))
         }
     }
 
     private fun keyUsage(cert: X509CertificateHolder): Check {
         val ku = Certs.usage(cert)
-        fun r(s: State, d: String) = Check("uso_chiave", "Uso della chiave", s, d)
+        fun r(s: State, d: String) = Check("uso_chiave", t("Uso della chiave"), s, d)
         return when {
-            ku.isEmpty() -> r(State.NONE, "estensione keyUsage assente")
-            1 in ku -> r(State.OK, "chiave abilitata alla firma con non ripudio")
-            0 in ku -> r(State.OK, "chiave abilitata alla firma digitale (senza non ripudio)")
-            else -> r(State.ERROR, "il certificato non è abilitato alla firma")
+            ku.isEmpty() -> r(State.NONE, t("estensione keyUsage assente"))
+            1 in ku -> r(State.OK, t("chiave abilitata alla firma con non ripudio"))
+            0 in ku -> r(State.OK, t("chiave abilitata alla firma digitale (senza non ripudio)"))
+            else -> r(State.ERROR, t("il certificato non è abilitato alla firma"))
         }
     }
 
     private fun dates(d: Instant?, cert: X509CertificateHolder): Check? {
         if (d == null) return null
-        fun r(t: String) = Check("data", "Data di firma", State.WARN, "la data dichiarata (${dateTime(d)}) $t")
+        fun r(t: String) = Check("data", t("Data di firma"), State.WARN, t("la data dichiarata ({0}) {1}", dateTime(d), t))
         return when {
-            d > now.plusSeconds(300) -> r("è nel futuro")
-            d < cert.notBefore.toInstant() -> r("precede l'inizio di validità del certificato")
-            d > cert.notAfter.toInstant() -> r("è successiva alla scadenza del certificato")
+            d > now.plusSeconds(300) -> r(t("è nel futuro"))
+            d < cert.notBefore.toInstant() -> r(t("precede l'inizio di validità del certificato"))
+            d > cert.notAfter.toInstant() -> r(t("è successiva alla scadenza del certificato"))
             else -> null
         }
     }
@@ -743,16 +743,16 @@ class Verifier(
         return when {
             !hasCert -> undecided to "NO_SIGNING_CERTIFICATE_FOUND"
             s("integrita") == State.ERROR -> c.getValue("integrita").detail.let {
-                "TOTAL-FAILED" to if ("impronta" in it && "firma crittografica" !in it) "HASH_FAILURE" else "SIG_CRYPTO_FAILURE"
+                "TOTAL-FAILED" to if ("impronta" in it && t("firma crittografica") !in it) "HASH_FAILURE" else "SIG_CRYPTO_FAILURE"
             }
             s("integrita") == State.WARN -> undecided to if ("detached" in c.getValue("integrita").detail) "SIGNED_DATA_NOT_FOUND" else "FORMAT_FAILURE"
             s("legame") == State.ERROR -> undecided to "NO_SIGNING_CERTIFICATE_FOUND"
             s("modifiche") == State.ERROR -> undecided to "SIG_CONSTRAINTS_FAILURE"
             s("revoca") == State.ERROR -> if (stamped) "TOTAL-FAILED" to "REVOKED" else undecided to "REVOKED_NO_POE"
-            s("validita") == State.ERROR && "non ancora valido" in c.getValue("validita").detail ->
+            s("validita") == State.ERROR && t("non ancora valido") in c.getValue("validita").detail ->
                 (if (stamped) "TOTAL-FAILED" else undecided) to "NOT_YET_VALID"
             s("validita") == State.ERROR -> undecided to "OUT_OF_BOUNDS_NO_POE"
-            s("catena") == State.ERROR && "non verificata" in c.getValue("catena").detail -> undecided to "CERTIFICATE_CHAIN_GENERAL_FAILURE"
+            s("catena") == State.ERROR && t("non verificata") in c.getValue("catena").detail -> undecided to "CERTIFICATE_CHAIN_GENERAL_FAILURE"
             s("catena") == State.ERROR || s("catena") == State.WARN -> undecided to "NO_CERTIFICATE_CHAIN_FOUND"
             s("uso_chiave") == State.ERROR -> undecided to "CHAIN_CONSTRAINTS_FAILURE"
             s("validita") == State.WARN -> undecided to "OUT_OF_BOUNDS_NO_POE"
@@ -787,13 +787,13 @@ class Verifier(
         )
         private val QUALIFIER_KIND = listOf("QCForESig" to "esign", "QCForESeal" to "eseal", "QCForWSA" to "web")
         private val SCOPE_KIND = mapOf("ForeSignatures" to "esign", "ForeSeals" to "eseal", "ForWebSiteAuthentication" to "web")
-        private val STATUS = mapOf(
-            "granted" to "qualificato", "withdrawn" to "ritirato", "accredited" to "accreditato",
-            "undersupervision" to "sotto vigilanza", "supervisionincessation" to "vigilanza in cessazione",
-            "supervisionceased" to "vigilanza cessata", "supervisionrevoked" to "vigilanza revocata",
-            "accreditationceased" to "accreditamento cessato", "accreditationrevoked" to "accreditamento revocato",
-            "recognisedatnationallevel" to "riconosciuto a livello nazionale",
-            "deprecatedatnationallevel" to "dismesso a livello nazionale",
+        private val STATUS get() = mapOf(
+            "granted" to t("qualificato"), "withdrawn" to t("ritirato"), "accredited" to t("accreditato"),
+            "undersupervision" to t("sotto vigilanza"), "supervisionincessation" to t("vigilanza in cessazione"),
+            "supervisionceased" to t("vigilanza cessata"), "supervisionrevoked" to t("vigilanza revocata"),
+            "accreditationceased" to t("accreditamento cessato"), "accreditationrevoked" to t("accreditamento revocato"),
+            "recognisedatnationallevel" to t("riconosciuto a livello nazionale"),
+            "deprecatedatnationallevel" to t("dismesso a livello nazionale"),
         )
         private val DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy")
         private val DATE_TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")

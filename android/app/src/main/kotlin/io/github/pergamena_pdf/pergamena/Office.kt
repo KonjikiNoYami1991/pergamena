@@ -65,7 +65,7 @@ object Office {
     private const val LIMIT = 48 shl 20
     private const val ROWS = 2000
     private const val COLUMNS = 40
-    private const val OLD = "I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer."
+    private val OLD get() = t("I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.")
 
     /** Che cosa è il file, guardando dentro e non solo il nome. Null se non è un documento d'ufficio. */
     fun kind(f: File): Kind? {
@@ -140,7 +140,7 @@ object Office {
     }
 
     private fun bytes(z: ZipFile, name: String, limit: Int = LIMIT): ByteArray {
-        val e = z.getEntry(name) ?: throw IOException("Nel documento manca $name")
+        val e = z.getEntry(name) ?: throw IOException(t("Nel documento manca {0}", name))
         val out = ByteArrayOutputStream()
         val buf = ByteArray(65536)
         z.getInputStream(e).use { i ->
@@ -149,7 +149,7 @@ object Office {
                 if (k < 0) break
                 out.write(buf, 0, k)
                 // Un file compresso può gonfiarsi a dismisura: oltre il limite ci si ferma.
-                if (out.size() > limit) throw UnsupportedDocument("Il documento è troppo grande per essere letto qui.")
+                if (out.size() > limit) throw UnsupportedDocument(t("Il documento è troppo grande per essere letto qui."))
             }
         }
         return out.toByteArray()
@@ -348,7 +348,7 @@ object Office {
                 "sdt" -> k.kid("sdtContent")?.let { block(it, depth) }
             }
         }
-        (xml(z, part) ?: throw IOException("Documento Word non valido")).kid("body")?.let { block(it, 0) }
+        (xml(z, part) ?: throw IOException(t("Documento Word non valido"))).kid("body")?.let { block(it, 0) }
     }
 
     private fun table(t: Element, depth: Int, cell: (Element) -> String): List<List<String>> = t.kids.filter { it.n == "tr" }.map { r ->
@@ -389,11 +389,11 @@ object Office {
                 dates += id?.toIntOrNull()?.let { it in 14..22 || it in 45..47 } == true || code != null && Regex("[dmyhs]", RegexOption.IGNORE_CASE).containsMatchIn(code)
             }
         }
-        val book = xml(z, "xl/workbook.xml") ?: throw IOException("Foglio di calcolo non valido")
+        val book = xml(z, "xl/workbook.xml") ?: throw IOException(t("Foglio di calcolo non valido"))
         val rel = rels(z, "xl/workbook.xml")
         for (s in book.kid("sheets")?.kids.orEmpty()) {
             val sheet = rel[s.rid("id")]?.let { xml(z, it) } ?: continue
-            w.part(s.a("name") ?: "Foglio")
+            w.part(s.a("name") ?: t("Foglio"))
             val rows = ArrayList<List<String>>()
             for (r in sheet.kid("sheetData")?.kids.orEmpty()) {
                 val at = (r.a("r")?.toIntOrNull() ?: (rows.size + 1)) - 1
@@ -422,13 +422,13 @@ object Office {
     // ---- PowerPoint
 
     private fun pptx(z: ZipFile, w: Html) {
-        val pres = xml(z, "ppt/presentation.xml") ?: throw IOException("Presentazione non valida")
+        val pres = xml(z, "ppt/presentation.xml") ?: throw IOException(t("Presentazione non valida"))
         val rel = rels(z, "ppt/presentation.xml")
         pres.kid("sldIdLst")?.kids.orEmpty().forEachIndexed { n, s ->
             val path = rel[s.rid("id")] ?: return@forEachIndexed
             val slide = xml(z, path) ?: return@forEachIndexed
             val own = rels(z, path)
-            w.part("Diapositiva ${n + 1}", true)
+            w.part(t("Diapositiva {0}", n + 1), true)
             fun text(body: Element, tag: String, bullets: Boolean) {
                 for (p in body.kids.filter { it.n == "p" }) {
                     val s2 = StringBuilder()
@@ -478,7 +478,7 @@ object Office {
     }
 
     private fun odf(z: ZipFile, w: Html) {
-        val content = xml(z, "content.xml") ?: throw IOException("Documento non valido")
+        val content = xml(z, "content.xml") ?: throw IOException(t("Documento non valido"))
         val styles = HashMap<String, Style>()
         val numbered = HashMap<String, Set<Int>>()
         for (root in listOfNotNull(xml(z, "styles.xml"), content)) for (group in root.kids.filter { it.n == "styles" || it.n == "automatic-styles" }) for (s in group.kids) {
@@ -593,14 +593,14 @@ object Office {
             walk(t)
             if (sheet && rows.all { it.all(String::isBlank) }) w.para("p", "<span class=\"n\">Foglio vuoto</span>") else w.table(rows)
         }
-        val body = content.kid("body")?.kids?.firstOrNull() ?: throw IOException("Documento vuoto")
+        val body = content.kid("body")?.kids?.firstOrNull() ?: throw IOException(t("Documento vuoto"))
         when (body.n) {
             "spreadsheet" -> body.kids.filter { it.n == "table" }.forEach { t ->
-                w.part(t.a("name") ?: "Foglio")
+                w.part(t.a("name") ?: t("Foglio"))
                 table(t, true, 0)
             }
             "presentation", "drawing" -> body.kids.filter { it.n == "page" }.forEachIndexed { n, page ->
-                w.part("Diapositiva ${n + 1}", true)
+                w.part(t("Diapositiva {0}", n + 1), true)
                 for (f in page.kids) when {
                     f.n != "frame" -> Unit
                     f.a("class") == "notes" -> Unit
@@ -620,7 +620,7 @@ object Office {
         "themedata", "colorschememapping", "datastore", "latentstyles", "generator", "listtable", "listoverridetable", "rsidtbl", "xmlnstbl", "fldinst", "nonshppict", "shpinst")
 
     private fun rtf(f: File, w: Html) {
-        if (f.length() > LIMIT) throw UnsupportedDocument("Il documento è troppo grande per essere letto qui.")
+        if (f.length() > LIMIT) throw UnsupportedDocument(t("Il documento è troppo grande per essere letto qui."))
         val s = f.readBytes()
         val ansi = Charset.forName("windows-1252")
         class State(var bold: Boolean, var italic: Boolean, var skip: Boolean, var uc: Int)
@@ -727,7 +727,7 @@ object Office {
     // ---- CSV
 
     private fun csv(f: File, w: Html) {
-        if (f.length() > LIMIT) throw UnsupportedDocument("Il documento è troppo grande per essere letto qui.")
+        if (f.length() > LIMIT) throw UnsupportedDocument(t("Il documento è troppo grande per essere letto qui."))
         val raw = f.readBytes()
         val text = runCatching { Charsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(raw)).toString() }.getOrElse { String(raw, Charset.forName("windows-1252")) }.removePrefix("\uFEFF")
         val first = text.lineSequence().firstOrNull().orEmpty()

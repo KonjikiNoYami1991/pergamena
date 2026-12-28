@@ -16,7 +16,7 @@ import java.io.File
  * La barra in basso che accompagna ciò che si sta cambiando nella pagina. Tutto quello che si fa trascinando si può fare
  * anche con le frecce, un tocco alla volta.
  */
-abstract class Dock(protected val a: ReaderActivity, protected val ui: Ui, title: String, finish: String = "Fatto") {
+abstract class Dock(protected val a: ReaderActivity, protected val ui: Ui, title: String, finish: String = t("Fatto")) {
     protected val content: LinearLayout = ui.vbox()
     protected val status: TextView = ui.text("", 13.5f, ui.p.muted).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
@@ -29,7 +29,7 @@ abstract class Dock(protected val a: ReaderActivity, protected val ui: Ui, title
         addView(ui.hbox().apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(4), ui.dp(4), ui.dp(8), ui.dp(2))
-            addView(ui.iconButton(R.drawable.ic_x, "Annulla e chiudi") { a.closeDock(false) })
+            addView(ui.iconButton(R.drawable.ic_x, t("Annulla e chiudi")) { a.closeDock(false) })
             addView(ui.heading(title, 16f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(4) })
             addView(ui.button(finish, true, R.drawable.ic_check) { a.closeDock(true) })
         })
@@ -58,12 +58,12 @@ abstract class Dock(protected val a: ReaderActivity, protected val ui: Ui, title
     protected fun gap() = View(a).apply { setBackgroundColor(ui.p.border) }.lp(ui.dp(1), ui.dp(32)) { setMargins(ui.dp(6), 0, ui.dp(6), 0) }
 
     protected fun arrows(sizes: Boolean): List<View> = listOfNotNull(
-        ui.iconButton(R.drawable.ic_arrow_left, "Sposta a sinistra") { nudge(-STEP, 0f) },
-        ui.iconButton(R.drawable.ic_arrow_up, "Sposta in su") { nudge(0f, -STEP) },
-        ui.iconButton(R.drawable.ic_arrow_down, "Sposta in giù") { nudge(0f, STEP) },
-        ui.iconButton(R.drawable.ic_arrow_right, "Sposta a destra") { nudge(STEP, 0f) },
-        if (sizes) ui.iconButton(R.drawable.ic_zoom_out, "Rimpicciolisci") { scale(1 / 1.1f) } else null,
-        if (sizes) ui.iconButton(R.drawable.ic_zoom_in, "Ingrandisci") { scale(1.1f) } else null,
+        ui.iconButton(R.drawable.ic_arrow_left, t("Sposta a sinistra")) { nudge(-STEP, 0f) },
+        ui.iconButton(R.drawable.ic_arrow_up, t("Sposta in su")) { nudge(0f, -STEP) },
+        ui.iconButton(R.drawable.ic_arrow_down, t("Sposta in giù")) { nudge(0f, STEP) },
+        ui.iconButton(R.drawable.ic_arrow_right, t("Sposta a destra")) { nudge(STEP, 0f) },
+        if (sizes) ui.iconButton(R.drawable.ic_zoom_out, t("Rimpicciolisci")) { scale(1 / 1.1f) } else null,
+        if (sizes) ui.iconButton(R.drawable.ic_zoom_in, t("Ingrandisci")) { scale(1.1f) } else null,
     )
 
     companion object {
@@ -84,7 +84,7 @@ abstract class Dock(protected val a: ReaderActivity, protected val ui: Ui, title
  * modifica di prima si disfa e si rifà con tutto ciò che è cambiato, così alla fine resta un solo passo da annullare.
  */
 class TextDock(a: ReaderActivity, ui: Ui, private val page: Int, private val piece: TextPiece?, private val x: Float = 0f, private val y: Float = 0f) :
-    Dock(a, ui, if (piece == null) "Testo nuovo" else "Modifica testo") {
+    Dock(a, ui, if (piece == null) t("Testo nuovo") else t("Modifica testo")) {
 
     private class Want(val text: String, val color: Int?, val size: Float?, val dx: Float, val dy: Float, val bold: Boolean?)
 
@@ -102,7 +102,7 @@ class TextDock(a: ReaderActivity, ui: Ui, private val page: Int, private val pie
     private var turn = 0
     private var pending = false
 
-    val field: EditText = ui.field(piece?.text.orEmpty(), "Scrivi qui",
+    val field: EditText = ui.field(piece?.text.orEmpty(), t("Scrivi qui"),
         InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, 1).apply {
         maxLines = 4
         gravity = Gravity.TOP
@@ -123,25 +123,25 @@ class TextDock(a: ReaderActivity, ui: Ui, private val page: Int, private val pie
     init {
         content.addView(field, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { setMargins(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4)) })
         val thick = piece?.looks?.all { it.font.contains("bold", true) || it.font.contains("black", true) } == true
-        boldButton = ui.iconButton(R.drawable.ic_bold, "Grassetto") {
+        boldButton = ui.iconButton(R.drawable.ic_bold, t("Grassetto")) {
             bold = !(bold ?: thick)
             boldButton.isSelected = bold!!
             push()
         }.apply { isSelected = thick }
-        val swatches = ui.colors(listOfNotNull(piece?.let { it.color to "Colore di adesso" }) + COLORS.filter { it.first != piece?.color }, color ?: piece!!.color) {
+        val swatches = ui.colors(listOfNotNull(piece?.let { it.color to t("Colore di adesso") }) + COLORS.filter { it.first != piece?.color }, color ?: piece!!.color) {
             color = it.takeIf { c -> c != piece?.color }
             if (piece == null) ui.prefs.textColor = it
             push()
         }
-        content.addView(strip(ui.iconButton(R.drawable.ic_minus, "Carattere più piccolo") { grow(-1) }, value,
-            ui.iconButton(R.drawable.ic_plus, "Carattere più grande") { grow(1) }, boldButton, gap(), swatches, gap(), *arrows(false).toTypedArray(),
-            gap(), ui.iconButton(R.drawable.ic_trash_2, "Elimina il testo", ui.p.bad) { gone = true; push(); a.closeDock(true) }))
+        content.addView(strip(ui.iconButton(R.drawable.ic_minus, t("Carattere più piccolo")) { grow(-1) }, value,
+            ui.iconButton(R.drawable.ic_plus, t("Carattere più grande")) { grow(1) }, boldButton, gap(), swatches, gap(), *arrows(false).toTypedArray(),
+            gap(), ui.iconButton(R.drawable.ic_trash_2, t("Elimina il testo"), ui.p.bad) { gone = true; push(); a.closeDock(true) }))
         show()
     }
 
     private fun show() {
-        value.text = if (now % 1 < .05f || now % 1 > .95f) "${Math.round(now)}" else String.format(java.util.Locale.ITALY, "%.1f", now)
-        value.contentDescription = "Corpo ${value.text}"
+        value.text = if (now % 1 < .05f || now % 1 > .95f) "${Math.round(now)}" else String.format(Lang.locale, "%.1f", now)
+        value.contentDescription = t("Corpo {0}", value.text)
     }
 
     private fun grow(by: Int) {
@@ -177,8 +177,8 @@ class TextDock(a: ReaderActivity, ui: Ui, private val page: Int, private val pie
                 if (t != turn) return@onSuccess
                 if (a.dock === this) a.view.target = s.box?.let { Target(page, it, false, true) }
                 say(when {
-                    !s.same -> "Il carattere del documento non ha tutte queste lettere: quelle nuove ne usano uno simile."
-                    s.shrunk -> "Per non coprire ciò che c'è sotto ho stretto un poco il testo."
+                    !s.same -> t("Il carattere del documento non ha tutte queste lettere: quelle nuove ne usano uno simile.")
+                    s.shrunk -> t("Per non coprire ciò che c'è sotto ho stretto un poco il testo.")
                     else -> ""
                 })
             }.onFailure { say(it.readable()) }
@@ -214,25 +214,25 @@ class TextDock(a: ReaderActivity, ui: Ui, private val page: Int, private val pie
     }
 
     companion object {
-        val COLORS = listOf(0xff000000.toInt() to "Nero", 0xff5f6368.toInt() to "Grigio", 0xffc62828.toInt() to "Rosso", 0xff1565c0.toInt() to "Blu",
-            0xff2e7d32.toInt() to "Verde", 0xffef6c00.toInt() to "Arancio", 0xffffffff.toInt() to "Bianco")
+        val COLORS get() = listOf(0xff000000.toInt() to t("Nero"), 0xff5f6368.toInt() to t("Grigio"), 0xffc62828.toInt() to t("Rosso"), 0xff1565c0.toInt() to t("Blu"),
+            0xff2e7d32.toInt() to t("Verde"), 0xffef6c00.toInt() to t("Arancio"), 0xffffffff.toInt() to t("Bianco"))
     }
 }
 
 /** Sposta, ingrandisce, sostituisce o toglie un'immagine della pagina. Ogni gesto è un passo da annullare. */
-class PictureDock(a: ReaderActivity, ui: Ui, private var picture: PagePicture, private var front: Boolean? = null) : Dock(a, ui, "Immagine") {
+class PictureDock(a: ReaderActivity, ui: Ui, private var picture: PagePicture, private var front: Boolean? = null) : Dock(a, ui, t("Immagine")) {
     private var steps = 0
 
     init {
-        content.addView(strip(ui.tile(R.drawable.ic_replace, "Sostituisci", "Sostituisci l'immagine") { a.pickImage { change(picture.box, it) } },
-            ui.tile(R.drawable.ic_trash_2, "Elimina", "Elimina l'immagine") {
+        content.addView(strip(ui.tile(R.drawable.ic_replace, t("Sostituisci"), t("Sostituisci l'immagine")) { a.pickImage { change(picture.box, it) } },
+            ui.tile(R.drawable.ic_trash_2, t("Elimina"), t("Elimina l'immagine")) {
                 val p = picture
-                a.edit(false, { it.deletePicture(p) }) { ui.toast("Immagine tolta, si può annullare") }
+                a.edit(false, { it.deletePicture(p) }) { ui.toast(t("Immagine tolta, si può annullare")) }
                 a.closeDock(true)
-            }, ui.tile(R.drawable.ic_layers, "Davanti", "Metti davanti al testo") { front = true; change(picture.box) },
-            ui.tile(R.drawable.ic_layers, "Dietro", "Metti dietro al testo") { front = false; change(picture.box) },
+            }, ui.tile(R.drawable.ic_layers, t("Davanti"), t("Metti davanti al testo")) { front = true; change(picture.box) },
+            ui.tile(R.drawable.ic_layers, t("Dietro"), t("Metti dietro al testo")) { front = false; change(picture.box) },
             gap(), *arrows(true).toTypedArray()))
-        say("Trascinala per spostarla, tira un angolo per ingrandirla.")
+        say(t("Trascinala per spostarla, tira un angolo per ingrandirla."))
     }
 
     override fun frame(t: Target, to: Box) = change(to)
@@ -275,7 +275,7 @@ class PictureDock(a: ReaderActivity, ui: Ui, private var picture: PagePicture, p
 /** Le stesse mosse per annotazioni, timbri e firme disegnate. */
 class NoteDock(a: ReaderActivity, ui: Ui, private var note: Note) : Dock(a, ui, Engine.typeName(note.type)) {
     init {
-        content.addView(strip(*arrows(note.resizable).toTypedArray(), gap(), ui.iconButton(R.drawable.ic_trash_2, "Elimina", ui.p.bad) {
+        content.addView(strip(*arrows(note.resizable).toTypedArray(), gap(), ui.iconButton(R.drawable.ic_trash_2, t("Elimina"), ui.p.bad) {
             val n = note
             a.edit(false, { it.delete(n) })
             a.closeDock(true)

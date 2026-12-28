@@ -37,29 +37,29 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-class WrongPassword : Exception("La password del certificato non è giusta")
+class WrongPassword : Exception(t("La password del certificato non è giusta"))
 
 /** Un certificato con la sua chiave, letto da un file .p12 o .pfx. Resta in memoria solo per il tempo della firma. */
 class Signer private constructor(private val key: PrivateKey, private val chain: List<X509Certificate>) {
     private val own = JcaX509CertificateHolder(chain[0])
-    val name: String = Certs.name(own.subject).ifEmpty { "Certificato senza nome" }
+    val name: String = Certs.name(own.subject).ifEmpty { t("Certificato senza nome") }
     val issuer: String = Certs.name(own.issuer)
     val until: Instant = chain[0].notAfter.toInstant()
 
     /** Ciò che rende la firma inutile o discutibile, da dire prima di firmare. */
     fun doubts(now: Instant = Instant.now()): List<String> = listOfNotNull(
-        "Il certificato è scaduto: chi verifica vedrà la firma come non valida.".takeIf { now > until },
-        "Il certificato non è ancora valido.".takeIf { now < chain[0].notBefore.toInstant() },
-        "Il certificato non è fatto per firmare documenti.".takeIf {
+        t("Il certificato è scaduto: chi verifica vedrà la firma come non valida.").takeIf { now > until },
+        t("Il certificato non è ancora valido.").takeIf { now < chain[0].notBefore.toInstant() },
+        t("Il certificato non è fatto per firmare documenti.").takeIf {
             KeyUsage.fromExtensions(own.extensions)?.let { !it.hasUsages(KeyUsage.digitalSignature) && !it.hasUsages(KeyUsage.nonRepudiation) } == true
         },
-        "È un certificato fatto in casa: garantisce che il documento non è cambiato, ma non chi sei.".takeIf { Certs.selfIssued(own) },
+        t("È un certificato fatto in casa: garantisce che il documento non è cambiato, ma non chi sei.").takeIf { Certs.selfIssued(own) },
     )
 
     private fun algorithm() = when (key.algorithm.uppercase(Locale.ROOT)) {
         "RSA" -> "SHA256withRSA"
         "EC", "ECDSA" -> if ((key as? java.security.interfaces.ECKey)?.params?.curve?.field?.fieldSize ?: 256 > 256) "SHA384withECDSA" else "SHA256withECDSA"
-        else -> throw IllegalArgumentException("Il tipo di chiave ${key.algorithm} non è supportato")
+        else -> throw IllegalArgumentException(t("Il tipo di chiave {0} non è supportato", key.algorithm))
     }
 
     /** CMS secondo il profilo CAdES-B: con l'impronta del certificato fra gli attributi firmati. */
@@ -92,12 +92,12 @@ class Signer private constructor(private val key: PrivateKey, private val chain:
                 k.load(ByteArrayInputStream(p12), password.toCharArray())
             } catch (e: IOException) {
                 if (e.message.orEmpty().let { "mac" in it.lowercase() || "password" in it.lowercase() }) throw WrongPassword()
-                throw IllegalArgumentException("Il file non è un certificato .p12 o .pfx leggibile")
+                throw IllegalArgumentException(t("Il file non è un certificato .p12 o .pfx leggibile"))
             }
-            val name = k.aliases().toList().firstOrNull(k::isKeyEntry) ?: throw IllegalArgumentException("Nel file c'è un certificato ma non la chiave per firmare")
-            val key = k.getKey(name, password.toCharArray()) as? PrivateKey ?: throw IllegalArgumentException("La chiave non si riesce a leggere")
+            val name = k.aliases().toList().firstOrNull(k::isKeyEntry) ?: throw IllegalArgumentException(t("Nel file c'è un certificato ma non la chiave per firmare"))
+            val key = k.getKey(name, password.toCharArray()) as? PrivateKey ?: throw IllegalArgumentException(t("La chiave non si riesce a leggere"))
             val chain = k.getCertificateChain(name).orEmpty().map { it as X509Certificate }
-            require(chain.isNotEmpty()) { "Nel file manca il certificato" }
+            require(chain.isNotEmpty()) { t("Nel file manca il certificato") }
             return Signer(key, chain)
         }
     }
@@ -112,10 +112,10 @@ private const val HOLE = 2000000000
  * Firma il PDF [file] scrivendo in [out] l'originale più una revisione in coda (PAdES-B). [at] serve alle prove.
  */
 fun signPdf(file: File, out: File, signer: Signer, look: SignLook, password: String? = null, at: Instant = Instant.now()) {
-    val d = Document.openDocument(file.path) as? PDFDocument ?: throw IllegalArgumentException("Si possono firmare così solo i PDF")
+    val d = Document.openDocument(file.path) as? PDFDocument ?: throw IllegalArgumentException(t("Si possono firmare così solo i PDF"))
     try {
         if (d.needsPassword() && (password == null || !d.authenticatePassword(password))) throw PasswordNeeded(true)
-        require(d.canBeSavedIncrementally()) { "Questo documento è danneggiato: salvane prima una copia, poi firma quella" }
+        require(d.canBeSavedIncrementally()) { t("Questo documento è danneggiato: salvane prima una copia, poi firma quella") }
         val holder = fields(d).firstOrNull { it.first == look.field }?.second
         prepare(d, signer, look, holder, at)
         d.save(out.path, "incremental")
@@ -142,10 +142,10 @@ private fun fields(d: PDFDocument): List<Pair<String, PDFObject>> {
 private fun prepare(d: PDFDocument, signer: Signer, look: SignLook, holder: PDFObject?, at: Instant) {
     val root = d.trailer.get("Root")
     val first = d.countSignatures() == 0
-    require(!look.lock || first) { "Si può bloccare solo un documento che non ha ancora firme" }
+    require(!look.lock || first) { t("Si può bloccare solo un documento che non ha ancora firme") }
     val perms = root.get("Perms")?.takeIf { it.isDictionary }?.get("DocMDP")
     val level = perms?.get("Reference")?.get(0)?.get("TransformParams")?.get("P")?.takeIf { it.isNumber }?.asInteger()
-    require(perms == null || perms.isNull || level != 1) { "Chi ha firmato prima ha bloccato il documento: un'altra firma lo renderebbe non valido" }
+    require(perms == null || perms.isNull || level != 1) { t("Chi ha firmato prima ha bloccato il documento: un'altra firma lo renderebbe non valido") }
     val v = d.newDictionary()
     v.put("Type", d.newName("Sig"))
     v.put("Filter", d.newName("Adobe.PPKLite"))
@@ -186,7 +186,7 @@ private fun prepare(d: PDFDocument, signer: Signer, look: SignLook, holder: PDFO
             f.put("Type", d.newName("Annot"))
             f.put("Subtype", d.newName("Widget"))
             f.put("FT", d.newName("Sig"))
-            f.put("T", d.newString(generateSequence(1) { it + 1 }.map { "Firma $it" }.first { it !in used }))
+            f.put("T", d.newString(generateSequence(1) { it + 1 }.map { t("Firma {0}", it) }.first { it !in used }))
             f.put("F", 132)                                         // si stampa e non si sposta
             f.put("P", page)
             f.put("V", ref)
@@ -213,7 +213,7 @@ private fun list(d: PDFDocument, o: PDFObject, key: String): PDFObject =
 
 private fun appearance(d: PDFDocument, page: PDFObject, f: PDFObject, w: Float, h: Float, signer: Signer, look: SignLook, at: Instant) {
     val fonts = PdfFonts(d, page)
-    val lines = listOfNotNull("Firmato digitalmente da", signer.name, "il " + Verifier.dateTime(at), look.reason.trim().ifEmpty { null }, look.place.trim().ifEmpty { null })
+    val lines = listOfNotNull(t("Firmato digitalmente da"), signer.name, t("il ") + Verifier.dateTime(at), look.reason.trim().ifEmpty { null }, look.place.trim().ifEmpty { null })
     val res = d.newDictionary()
     val group = d.newDictionary()
     res.put("Font", group)
@@ -241,14 +241,14 @@ private fun fill(out: File, from: Long, signer: Signer, at: Instant) {
     val tail = String(all, from.toInt(), all.size - from.toInt(), Charsets.ISO_8859_1)
     val range = Regex("/ByteRange\\s*\\[\\s*$HOLE\\s+${HOLE + 1}\\s+${HOLE + 2}\\s+${HOLE + 3}\\s*]").find(tail)
     val hole = Regex("/Contents\\s*<(0{${signer.room * 2}})>").find(tail)
-    if (range == null || hole == null) throw IllegalStateException("Non riesco a preparare la firma. Se il documento ha una password, toglila e riprova")
+    if (range == null || hole == null) throw IllegalStateException(t("Non riesco a preparare la firma. Se il documento ha una password, toglila e riprova"))
     val a = from.toInt() + hole.groups[1]!!.range.first - 1
     val b = from.toInt() + hole.groups[1]!!.range.last + 2
     val text = "/ByteRange[0 $a $b ${all.size - b}]"
     check(text.length <= range.value.length)
     text.padEnd(range.value.length).toByteArray().copyInto(all, from.toInt() + range.range.first)
     val cms = signer.cms(all.copyOfRange(0, a) + all.copyOfRange(b, all.size), false, at)
-    check(cms.size <= signer.room) { "La firma occupa più spazio del previsto" }
+    check(cms.size <= signer.room) { t("La firma occupa più spazio del previsto") }
     cms.joinToString("") { "%02x".format(it) }.toByteArray().copyInto(all, a + 1)
     RandomAccessFile(out, "rw").use { it.write(all) }
 }

@@ -163,13 +163,13 @@ class Revocation(private val fetch: (url: String, body: ByteArray?) -> ByteArray
         private const val LIMIT = 40 shl 20
 
         private fun reason(n: Int) = when (n) {
-            1 -> "chiave compromessa"
-            2 -> "autorità compromessa"
-            3 -> "dati cambiati"
-            4 -> "sostituito"
-            5 -> "attività cessata"
-            6 -> "sospeso"
-            9 -> "privilegi ritirati"
+            1 -> t("chiave compromessa")
+            2 -> t("autorità compromessa")
+            3 -> t("dati cambiati")
+            4 -> t("sostituito")
+            5 -> t("attività cessata")
+            6 -> t("sospeso")
+            9 -> t("privilegi ritirati")
             else -> ""
         }
 

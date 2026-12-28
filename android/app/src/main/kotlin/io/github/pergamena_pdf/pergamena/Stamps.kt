@@ -55,7 +55,11 @@ class Autograph(val strokes: List<List<FloatArray>>, val width: Float) {
     }
 }
 
-enum class Symbol(val label: String) { CHECK("Segno di spunta"), CROSS("Crocetta"), DOT("Pallino"), LINE("Barra") }
+enum class Symbol(private val text: String) {
+    CHECK(k("Segno di spunta")), CROSS(k("Crocetta")), DOT(k("Pallino")), LINE(k("Barra"));
+
+    val label get() = t(text)
+}
 
 private fun PDFDocument.numbers(vararg v: Float): PDFObject = newArray().also { a -> v.forEach { a.push(it) } }
 
@@ -97,7 +101,7 @@ internal fun upright(d: PDFDocument, page: PDFObject, w: Float, h: Float, resour
 
 private fun ink(c: Int) = listOf(c shr 16 and 255, c shr 8 and 255, c and 255).joinToString(" ") { n(it / 255f) }
 
-fun Engine.stampAutograph(i: Int, b: Box, s: Autograph, color: Int) = stamp(i, b, "Firma", s.width * 100, 100f, autograph(s, 100f, color), "Firma")
+fun Engine.stampAutograph(i: Int, b: Box, s: Autograph, color: Int) = stamp(i, b, t("Firma"), s.width * 100, 100f, autograph(s, 100f, color), t("Firma"))
 
 internal fun autograph(s: Autograph, h: Float, color: Int): String {
     val body = StringBuilder("1 J 1 j ${ink(color)} RG\n")
@@ -123,7 +127,7 @@ fun Engine.stampSymbol(i: Int, b: Box, s: Symbol, color: Int) {
 }
 
 /** Timbro di testo con il bordo arrotondato, su una o due righe; restituisce il rapporto tra larghezza e altezza. */
-fun Engine.stampText(i: Int, x: Float, y: Float, title: String, sub: String, color: Int) = edit("Timbro", i) { d ->
+fun Engine.stampText(i: Int, x: Float, y: Float, title: String, sub: String, color: Int) = edit(t("Timbro"), i) { d ->
     val fonts = PdfFonts(d, d.findPage(i))
     val big = fonts.pick("Helvetica-Bold", title)
     val small = fonts.pick("Helvetica", sub)
@@ -153,18 +157,18 @@ fun Engine.stampText(i: Int, x: Float, y: Float, title: String, sub: String, col
     stamp(d, i, Box(x0, y0, x0 + w * fit, y0 + h * fit), w, h, res, body, title)
 }
 
-fun Engine.stampImage(i: Int, b: Box, f: File) = edit("Immagine", i) { d ->
+fun Engine.stampImage(i: Int, b: Box, f: File) = edit(t("Immagine"), i) { d ->
     val img = d.addImage(Image(f.path))
     val res = d.newDictionary()
     res.put("XObject", d.newDictionary().also { it.put("I0", img) })
-    stamp(d, i, b, 100f, 100f, res, "100 0 0 100 0 0 cm /I0 Do", "Immagine")
+    stamp(d, i, b, 100f, 100f, res, "100 0 0 100 0 0 cm /I0 Do", t("Immagine"))
 }
 
 /**
  * Fissa nella pagina annotazioni e campi compilati: chi riceve il file li vede ma non li può più spostare o cambiare.
  * I collegamenti restano; le aree da oscurare no, perché non sono ancora state oscurate.
  */
-fun Engine.flatten(): Int = edit("Fissa annotazioni", null) { d ->
+fun Engine.flatten(): Int = edit(t("Fissa annotazioni"), null) { d ->
     var done = 0
     for (i in 0 until pageCount) {
         val page = pdfPage(i)

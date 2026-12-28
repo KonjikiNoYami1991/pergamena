@@ -10,7 +10,9 @@ import java.io.File
 class Seen(val text: String, val box: Box, val confidence: Float)
 
 /** Una lingua in più per il riconoscimento, da scaricare una volta. */
-class Language(val code: String, val label: String, val size: Int, val sha256: String)
+class Language(val code: String, private val name: String, val size: Int, val sha256: String) {
+    val label get() = t(name)
+}
 
 /** Chi legge le immagini. Sul dispositivo è Tesseract; nelle prove può essere altro. */
 interface Recognizer : Closeable {
@@ -46,7 +48,7 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
     companion object {
         /** La libreria esiste solo per i processori ARM a 64 bit, cioè quasi tutti i dispositivi dal 2017 in poi. */
         val available get() = Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
-        val LANGUAGES = listOf("ita+eng" to "Italiano e inglese", "ita" to "Solo italiano", "eng" to "Solo inglese")
+        val LANGUAGES get() = listOf("ita+eng" to t("Italiano e inglese"), "ita" to t("Solo italiano"), "eng" to t("Solo inglese"))
         private val BUNDLED = setOf("ita", "eng")
 
         /**
@@ -54,18 +56,18 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
          * impronta SHA-256 sono scritte qui, così un file diverso da quello atteso viene rifiutato.
          */
         val EXTRA = listOf(
-            Language("fra", "Francese", 1130365, "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca"),
-            Language("deu", "Tedesco", 1525436, "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d"),
-            Language("spa", "Spagnolo", 2294433, "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464"),
-            Language("por", "Portoghese", 1982756, "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb"),
-            Language("lat", "Latino", 3187463, "3859d8ba60404f4b79830622625bbc76fb4ee2808eac1ad360ffa77f0a533328"),
-            Language("nld", "Olandese", 6050296, "ced0e5e046a84c908a6aa7accbef9a232c4a5d9a8276691b81c6ee64d02963f6"),
-            Language("pol", "Polacco", 4765518, "c4476cdbc0e33d898d32345122b7be1cbf85ace15f920f06c7714756e1ef79b2"),
-            Language("ron", "Romeno", 2376323, "9adfde6b51ba4b97efd10ea37c3070fd3fc2bad7815e81f5c3c198cd96216cc9"),
-            Language("slv", "Sloveno", 3003829, "b937632c17ce5fdf20535d25feec044da10a0c4c8234f4302d5606fd671cf60d"),
-            Language("hrv", "Croato", 4103348, "9e515d9832ce259dbab550b1cc6b998f8b929faf2edacaaca981b05adb130571"),
-            Language("sqi", "Albanese", 1874705, "1d89621d9afe8ddf35b403ecf8951edea52c3a960d241f287b1a7b2c5ba8daac"),
-            Language("ukr", "Ucraino", 3825102, "d59e53e2bded32f4445f124b4b00240fcac7e8044c003ab822ccb94f0b3db59b"),
+            Language("fra", k("Francese"), 1130365, "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca"),
+            Language("deu", k("Tedesco"), 1525436, "19d219bbb6672c869d20a9636c6816a81eb9a71796cb93ebe0cb1530e2cdb22d"),
+            Language("spa", k("Spagnolo"), 2294433, "6f2e04d02774a18f01bed44b1111f2cd7f3ba7ac9dc4373cd3f898a40ea6b464"),
+            Language("por", k("Portoghese"), 1982756, "c4932b937207a9514b7514d518b931a99938c02a28a5a5a553f8599ed58b7deb"),
+            Language("lat", k("Latino"), 3187463, "3859d8ba60404f4b79830622625bbc76fb4ee2808eac1ad360ffa77f0a533328"),
+            Language("nld", k("Olandese"), 6050296, "ced0e5e046a84c908a6aa7accbef9a232c4a5d9a8276691b81c6ee64d02963f6"),
+            Language("pol", k("Polacco"), 4765518, "c4476cdbc0e33d898d32345122b7be1cbf85ace15f920f06c7714756e1ef79b2"),
+            Language("ron", k("Romeno"), 2376323, "9adfde6b51ba4b97efd10ea37c3070fd3fc2bad7815e81f5c3c198cd96216cc9"),
+            Language("slv", k("Sloveno"), 3003829, "b937632c17ce5fdf20535d25feec044da10a0c4c8234f4302d5606fd671cf60d"),
+            Language("hrv", k("Croato"), 4103348, "9e515d9832ce259dbab550b1cc6b998f8b929faf2edacaaca981b05adb130571"),
+            Language("sqi", k("Albanese"), 1874705, "1d89621d9afe8ddf35b403ecf8951edea52c3a960d241f287b1a7b2c5ba8daac"),
+            Language("ukr", k("Ucraino"), 3825102, "d59e53e2bded32f4445f124b4b00240fcac7e8044c003ab822ccb94f0b3db59b"),
         )
         private const val SOURCE = "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/4.1.0/"
 
@@ -98,7 +100,7 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
                 c.readTimeout = 20_000
                 c.instanceFollowRedirects = false
                 c.setRequestProperty("User-Agent", "PDF")
-                if (c.responseCode != 200) throw java.io.IOException("Il deposito di Tesseract ha risposto ${c.responseCode}. Riprova più tardi.")
+                if (c.responseCode != 200) throw java.io.IOException(t("Il deposito di Tesseract ha risposto {0}. Riprova più tardi.", c.responseCode))
                 c.inputStream.use { i ->
                     part.outputStream().use { o ->
                         val buf = ByteArray(1 shl 16)
@@ -107,14 +109,14 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
                             val n = i.read(buf)
                             if (n < 0) break
                             got += n
-                            if (stop() || got > l.size) throw java.io.IOException(if (got > l.size) "Il file scaricato non è quello atteso." else "Scaricamento interrotto.")
+                            if (stop() || got > l.size) throw java.io.IOException(if (got > l.size) t("Il file scaricato non è quello atteso.") else t("Scaricamento interrotto."))
                             o.write(buf, 0, n)
                             progress((got * 100 / l.size).toInt())
                         }
                     }
                 }
-                if (!genuine(part, l)) throw java.io.IOException("Il file scaricato non è quello atteso: non lo uso.")
-                if (!part.renameTo(file(ctx, l))) throw java.io.IOException("Non riesco a salvare la lingua.")
+                if (!genuine(part, l)) throw java.io.IOException(t("Il file scaricato non è quello atteso: non lo uso."))
+                if (!part.renameTo(file(ctx, l))) throw java.io.IOException(t("Non riesco a salvare la lingua."))
             } finally {
                 c.disconnect()
                 part.delete()
@@ -165,7 +167,7 @@ fun Engine.recognize(i: Int, r: Recognizer): Int {
         if (same) lines.last() += s else lines += arrayListOf(s)
     }
     val turn = Math.hypot(m[0].toDouble(), m[1].toDouble()).toFloat()
-    write("Riconosci il testo", i) { p ->
+    write(t("Riconosci il testo"), i) { p ->
         for (l in lines) {
             val plain = l.filter { s -> s.text.none { it in "gjpqy,;Q" } }.ifEmpty { l }
             val base = plain.map { it.box.y1 }.sorted()[plain.size / 2]

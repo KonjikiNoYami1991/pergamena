@@ -1,0 +1,958 @@
+Come il dispositivo	Same as device
+Automatico	Automatic
+Una pagina per riga	One page per row
+Due pagine affiancate	Two pages side by side
+Aspetto	Appearance
+Lingua	Language
+Colori delle pagine	Page colors
+Disposizione	Layout
+Tieni acceso lo schermo mentre leggo	Keep the screen on while I read
+Controlla sempre la revoca delle firme su internet	Always check signature revocation online
+È l'unica cosa per cui l'app usa la rete, e solo se lo chiedi. Chi ha emesso il certificato vede il numero del certificato, mai il documento.	This is the only thing the app uses the network for, and only when you ask. The certificate issuer sees the certificate number, never the document.
+Impostazioni	Settings
+Collegamento non aperto	Link not opened
+Porta a: {0}	It leads to: {0}
+Aprire il collegamento?	Open the link?
+Apri	Open
+Nessuna app può aprire questo collegamento	No app can open this link
+La memoria del dispositivo non basta per questa operazione.	The device does not have enough memory for this.
+L'app da cui arriva il file non dà il permesso di usarlo.	The app the file comes from does not allow using it.
+Il file non c'è più o non è raggiungibile.	The file is gone or cannot be reached.
+Il testo ruotato o in verticale non si può modificare	Rotated or vertical text cannot be edited
+Sposta testo	Move text
+Modifica testo	Edit text
+Aggiungi testo	Add text
+L'immagine non c'è più	The image is no longer there
+Questa immagine è coperta per intero da un'altra e non si può separare	This image is fully covered by another one and cannot be separated
+Elimina immagine	Delete image
+Sposta immagine	Move image
+Sostituisci immagine	Replace image
+Aggiungi immagine	Add image
+Fatto	Done
+Annulla e chiudi	Cancel and close
+Sposta a sinistra	Move left
+Sposta in su	Move up
+Sposta in giù	Move down
+Sposta a destra	Move right
+Rimpicciolisci	Make smaller
+Ingrandisci	Make larger
+Testo nuovo	New text
+Scrivi qui	Type here
+Grassetto	Bold
+Colore di adesso	Current color
+Carattere più piccolo	Smaller font
+Carattere più grande	Larger font
+Elimina il testo	Delete the text
+Corpo {0}	Size {0}
+Il carattere del documento non ha tutte queste lettere: quelle nuove ne usano uno simile.	The document's font lacks some of these letters: the new ones use a similar font.
+Per non coprire ciò che c'è sotto ho stretto un poco il testo.	I narrowed the text slightly so it does not cover what is underneath.
+Nero	Black
+Grigio	Gray
+Rosso	Red
+Blu	Blue
+Verde	Green
+Arancio	Orange
+Bianco	White
+Immagine	Image
+Sostituisci	Replace
+Sostituisci l'immagine	Replace the image
+Elimina	Delete
+Elimina l'immagine	Delete the image
+Immagine tolta, si può annullare	Image removed, you can undo
+Davanti	In front
+Metti davanti al testo	Put in front of the text
+Dietro	Behind
+Metti dietro al testo	Put behind the text
+Trascinala per spostarla, tira un angolo per ingrandirla.	Drag it to move it, pull a corner to resize it.
+Preparo il testo…	Preparing the text…
+Leggi ad alta voce	Read aloud
+Pagina {0}	Page {0}
+Torna al documento	Back to the document
+Lettura facile	Easy reading
+Testo più piccolo	Smaller text
+Testo più grande	Larger text
+Spazio tra le righe	Line spacing
+Stretto	Tight
+Normale	Normal
+Ampio	Wide
+Molto ampio	Very wide
+Paragrafo precedente	Previous paragraph
+Paragrafo successivo	Next paragraph
+Velocità della voce	Voice speed
+Preparo il testo: pagina {0} di {1}	Preparing the text: page {0} of {1}
+Qui non c'è testo: forse le pagine sono scansioni. Il riconoscimento del testo c'è in Pergamena per computer.	There is no text here: the pages may be scans. Text recognition is available in Pergamena for computers.
+Tocca un paragrafo per cominciare da lì	Tap a paragraph to start from there
+Preparo la voce…	Preparing the voice…
+Su questo dispositivo manca una voce: si aggiunge in Impostazioni, Accessibilità, Sintesi vocale.	This device has no voice: add one in Settings, Accessibility, Text-to-speech.
+La voce si è interrotta. Tocca di nuovo per riprovare.	The voice stopped. Tap again to retry.
+Leggo la pagina {0}	Reading page {0}
+In pausa	Paused
+Metti in pausa	Pause
+Titolo	Title
+Autore	Author
+Argomento	Subject
+Programma	Application
+Formato	Format
+Protezione	Protection
+Senza titolo	Untitled
+Solo i PDF si possono modificare	Only PDFs can be edited
+Evidenzia	Highlight
+Sottolinea	Underline
+Barra	Strike through
+Segna da oscurare	Mark for redaction
+Disegna	Draw
+Forma	Shape
+Casella di testo	Text box
+Nota	Note
+Modifica nota	Edit note
+Cambia colore	Change color
+Sposta	Move
+Elimina annotazione	Delete annotation
+Cancella tratto	Erase stroke
+Compila modulo	Fill in form
+Ruota pagine	Rotate pages
+Almeno una pagina deve restare	At least one page must remain
+Elimina pagine	Delete pages
+Sposta pagine	Move pages
+Duplica pagine	Duplicate pages
+Pagina vuota	Blank page
+Inserisci file	Insert file
+Solo i PDF si possono dividere	Only PDFs can be split
+Solo i PDF	PDFs only
+La password del file scritto non corrisponde	The password of the written file does not match
+Il file scritto non è completo	The written file is incomplete
+Testo	Text
+Linea	Line
+Rettangolo	Rectangle
+Ellisse	Ellipse
+Evidenziazione	Highlight mark
+Sottolineatura	Underline mark
+Testo barrato	Struck-through text
+Da oscurare	To be redacted
+Timbro	Stamp
+Disegno	Drawing
+Allegato	Attachment
+Annotazione	Annotation
+La password non può contenere virgole	The password cannot contain commas
+La password è troppo lunga	The password is too long
+Il documento non ha pagine	The document has no pages
+Nessuna pagina da unire	No pages to merge
+Si possono unire solo PDF e immagini	Only PDFs and images can be merged
+Percorso non consentito	Path not allowed
+Indirizzo non riconosciuto	Address not recognized
+Il file è vuoto	The file is empty
+Destinazione non disponibile	Destination not available
+Condividi	Share
+Sola lettura	Read only
+Nessuno strumento con queste parole	No tool matches these words
+Un solo strumento trovato	One tool found
+{0} strumenti trovati	{0} tools found
+Cerca uno strumento	Search for a tool
+Cosa facciamo oggi?	What shall we do today?
+Informazioni	About
+Apri un documento	Open a document
+PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB	PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB
+Scansiona un foglio	Scan a sheet
+Converti in Word	Convert to Word
+Documento Word	Word document
+Leggi una scansione	Read a scan
+Unisci file	Merge files
+Firma un documento	Sign a document
+Da foto a PDF	Photos to PDF
+Leggi	Read
+Lettura facile e voce	Easy reading and voice
+Testo grande, colori riposanti e ascolto	Large text, restful colors and listening
+dislessia ascolta	dyslexia listen
+Riconosci il testo	Recognize text
+OCR in italiano e inglese, senza internet	OCR in Italian and English, offline
+tesseract scansione	tesseract scan
+Scansiona con la fotocamera	Scan with the camera
+Trova da sola i bordi del foglio	Finds the edges of the sheet by itself
+scanner foto	scanner photo
+Annota	Annotate
+Evidenzia, disegna e commenta	Highlight, draw and comment
+Con il dito o con la penna	With your finger or a stylus
+annota note sottolinea	annotate notes underline
+Compila e firma	Fill in and sign
+Moduli, firma col dito, data e timbri	Forms, finger signature, date and stamps
+spunta	check tick
+Firma digitale	Digital signature
+Con il tuo certificato .p12	With your .p12 certificate
+Firma in un .p7m	Sign into a .p7m
+Mette il documento in una busta firmata	Puts the document in a signed envelope
+cades	cades
+Modifica	Edit
+Modifica testo e immagini	Edit text and images
+Riscrivi, sposta e sostituisci nella pagina	Rewrite, move and replace on the page
+editor correggi	editor correct fix
+Pagine	Pages
+Unisci PDF e immagini	Merge PDFs and images
+Più file in uno solo	Several files into one
+aggiungi insieme	add together combine
+Organizza le pagine	Organize pages
+Sposta, ruota, elimina ed estrai	Move, rotate, delete and extract
+ordina	sort reorder
+Dividi il documento	Split the document
+Un file ogni tot pagine	One file every so many pages
+separa	separate split
+Numeri di pagina	Page numbers
+Con intestazione e piè di pagina	With header and footer
+numera	number
+Filigrana	Watermark
+Una scritta su ogni pagina	A text on every page
+bozza riservato	draft confidential
+Più pagine per foglio	Several pages per sheet
+Per risparmiare carta, anche a opuscolo	To save paper, also as a booklet
+libretto	booklet
+Converti ed esporta	Convert and export
+PDF in Word	PDF to Word
+Un documento .docx da modificare	A .docx document you can edit
+converti docx	convert docx
+PDF in immagini	PDF to images
+Una immagine PNG per pagina	One PNG image per page
+foto	photo
+Pagine come immagini	Pages as images
+Da immagini a PDF	Images to PDF
+Foto e scansioni in un documento	Photos and scans in one document
+galleria jpg png	gallery jpg png
+Da Word, Excel o LibreOffice a PDF	Word, Excel or LibreOffice to PDF
+Anche PowerPoint, RTF e CSV	Also PowerPoint, RTF and CSV
+docx xlsx pptx odt ods odp converti	docx xlsx pptx odt ods odp convert
+Salva come PDF	Save as PDF
+Riduci il peso	Reduce the size
+Per inviarlo per email o PEC	To send it by email
+comprimi leggero	compress lighter smaller
+Copia più leggera	Lighter copy
+Proteggi e verifica	Protect and verify
+Verifica le firme	Verify signatures
+Chi ha firmato, e se il file è cambiato dopo	Who signed, and whether the file changed afterwards
+controlla p7m	check p7m
+Metti o togli la password	Set or remove the password
+Cifra il file con AES a 256 bit	Encrypts the file with 256-bit AES
+proteggi	protect
+Confronta versioni	Compare versions
+Mostra che cosa è cambiato	Shows what changed
+differenze	differences
+Confronta con un altro	Compare with another
+Modifiche non salvate	Unsaved changes
+Da salvare: tocca per continuare	To be saved: tap to continue
+Butta le modifiche di {0}	Discard the changes to {0}
+Buttare le modifiche?	Discard the changes?
+Le modifiche non salvate di «{0}» andranno perse. Il documento originale resta com'è.	The unsaved changes to “{0}” will be lost. The original document stays as it is.
+Butta	Discard
+Riprendi da dove eri	Pick up where you left off
+Svuota l'elenco dei recenti	Clear the recent list
+Svuotare l'elenco?	Clear the list?
+I documenti non vengono toccati.	The documents are not touched.
+Svuota	Clear
+Qui compariranno i documenti che apri.	The documents you open will appear here.
+Pagina {0} di {1}	Page {0} of {1}
+Togli {0} dall'elenco	Remove {0} from the list
+Mostra tutti i {0}	Show all {0}
+Scelta dei file non disponibile	File picker not available
+Su questo dispositivo manca l'app che permette di scegliere i file.	This device lacks the app that lets you choose files.
+File non leggibile	Unreadable file
+Usciranno in quest'ordine. Ogni immagine diventa una pagina.	They will come out in this order. Each image becomes a page.
+Sposta su {0}	Move {0} up
+Sposta giù {0}	Move {0} down
+Togli {0}	Remove {0}
+Unisci	Merge
+Aggiungi	Add
+Aggiungi almeno un file	Add at least one file
+ unito.pdf	 merged.pdf
+Unisco i file…	Merging the files…
+Unione non riuscita	Merge failed
+Uno dei documenti è protetto da una password: toglila prima di unirlo.	One of the documents is protected by a password: remove it before merging.
+Versione {0}, software libero con licenza AGPL 3.0 o successiva. Senza pubblicità, account o raccolta di dati. La rete serve solo a controllare la revoca delle firme, quando lo chiedi.	Version {0}, free software under the AGPL 3.0 license or later. No ads, accounts or data collection. The network is used only to check signature revocation, when you ask.
+Con il lavoro di	With the work of
+MuPDF (Artifex, AGPL 3.0) disegna e modifica i PDF.\nBouncy Castle (licenza MIT) controlla e crea le firme.\n	MuPDF (Artifex, AGPL 3.0) draws and edits PDFs.\nBouncy Castle (MIT license) checks and creates signatures.\n
+Tesseract (Apache 2.0) e Leptonica (BSD) riconoscono il testo, con i dati tessdata_fast per italiano e inglese (Apache 2.0).\n	Tesseract (Apache 2.0) and Leptonica (BSD) recognize text, with tessdata_fast data for Italian and English (Apache 2.0).\n
+Regole di verifica portate da P7MReader (GPL 3.0).\nIcone Lucide (ISC), caratteri Inter e Atkinson Hyperlegible (SIL OFL 1.1).\n	Verification rules ported from P7MReader (GPL 3.0).\nLucide icons (ISC), Inter and Atkinson Hyperlegible fonts (SIL OFL 1.1).\n
+Trusted List italiana pubblicata da AgID.	Italian Trusted List published by AgID.
+Codice sorgente	Source code
+Italiano e inglese	Italian and English
+Solo italiano	Italian only
+Solo inglese	English only
+Francese	French
+Tedesco	German
+Spagnolo	Spanish
+Portoghese	Portuguese
+Latino	Latin
+Olandese	Dutch
+Polacco	Polish
+Romeno	Romanian
+Sloveno	Slovenian
+Croato	Croatian
+Albanese	Albanian
+Ucraino	Ukrainian
+Il deposito di Tesseract ha risposto {0}. Riprova più tardi.	The Tesseract repository answered {0}. Try again later.
+Il file scaricato non è quello atteso.	The downloaded file is not the expected one.
+Scaricamento interrotto.	Download interrupted.
+Il file scaricato non è quello atteso: non lo uso.	The downloaded file is not the expected one: I will not use it.
+Non riesco a salvare la lingua.	I cannot save the language.
+I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.	Old .doc, .xls and .ppt files cannot be read here. Save them as .docx or .odt, or open them with Pergamena on a computer.
+Nel documento manca {0}	The document is missing {0}
+Il documento è troppo grande per essere letto qui.	The document is too large to be read here.
+Documento Word non valido	Invalid Word document
+Foglio di calcolo non valido	Invalid spreadsheet
+Foglio	Sheet
+Presentazione non valida	Invalid presentation
+Diapositiva {0}	Slide {0}
+Documento non valido	Invalid document
+Documento vuoto	Empty document
+scelta	chosen
+Annulla l'ultima modifica	Undo the last change
+Seleziona tutte o nessuna	Select all or none
+Ruota	Rotate
+Indietro	Back
+Avanti	Forward
+Sposta a…	Move to…
+Sposta le pagine scelte	Move the chosen pages
+Numero	Number
+Prima di quale pagina? Scrivi {0} per metterle in fondo.	Before which page? Type {0} to put them at the end.
+Serve un numero da 1 a {0}	A number from 1 to {0} is needed
+Duplica	Duplicate
+Estrai	Extract
+Nel documento deve restare almeno una pagina	At least one page must remain in the document
+Pagina eliminata, si può annullare	Page deleted, you can undo
+{0} pagine eliminate, si può annullare	{0} pages deleted, you can undo
+Pagina bianca	Blank page
+Da un file	From a file
+Tocca le pagine da scegliere	Tap the pages to choose
+{0} pagine scelte	{0} pages chosen
+Ritaglia pagine	Crop pages
+I margini da tagliare sono più grandi della pagina {0}	The margins to cut are larger than page {0}
+Ripristina margini	Restore margins
+In basso al centro	Bottom center
+In basso a destra	Bottom right
+In basso a sinistra	Bottom left
+In alto al centro	Top center
+In alto a destra	Top right
+In alto a sinistra	Top left
+Numera pagine	Number pages
+Inizio	Start
+2 pagine per foglio	2 pages per sheet
+4 pagine per foglio	4 pages per sheet
+Opuscolo da piegare a metà	Booklet to fold in half
+Minimo: per la posta elettronica	Smallest: for email
+Medio: si legge bene a schermo	Medium: reads well on screen
+Leggero: adatto alla stampa	Light: suitable for printing
+Alleggerisci	Make lighter
+Parole chiave	Keywords
+Proprietà	Properties
+Il segnalibro non c'è più	The bookmark is no longer there
+Aggiungi segnalibro	Add bookmark
+Rinomina segnalibro	Rename bookmark
+Elimina segnalibro	Delete bookmark
+Per confrontare serve del testo: se è una scansione, prima riconoscilo con l'OCR	Comparing needs text: if it is a scan, recognize it with OCR first
+Qui c'era: 	Here there was: 
+Documento	Document
+Pagina {0}, caricamento	Page {0}, loading
+Pagina {0} di {1}, in modifica	Page {0} of {1}, being edited
+modifica	edit
+, senza testo leggibile	, no readable text
+Campo senza nome	Unnamed field
+nascosto	hidden
+vuoto	empty
+compila	fill in
+Vai a pagina {0}. {1}	Go to page {0}. {1}
+Collegamento: {0}	Link: {0}
+apri	open
+Originali	Original
+Seppia	Sepia
+Notte	Night
+Giallo su nero	Yellow on black
+L'immagine non si riesce a leggere	The image cannot be read
+Immagine non convertita	Image not converted
+Apro il documento…	Opening the document…
+Nessun documento da aprire	No document to open
+Non riesco ad aprire il documento.\n{0}	I cannot open the document.\n{0}
+Questa busta contiene solo le firme, non il documento: quello è in un file a parte.	This envelope contains only the signatures, not the document: that is in a separate file.
+Vedi le firme	See the signatures
+La busta contiene «{0}», che non è un documento da sfogliare.	The envelope contains “{0}”, which is not a document to browse.
+Salva il contenuto	Save the content
+Salvato	Saved
+Il documento è protetto da una password.	The document is protected by a password.
+Scrivi la password	Type the password
+Documento protetto	Protected document
+Password	Password
+La password non è giusta. Riprova.	The password is not right. Try again.
+Scrivi la password per aprirlo.	Type the password to open it.
+Modulo particolare	Special form
+Questo documento usa un modulo XFA, che si vede solo con Adobe Acrobat. Qui appare la pagina di riserva.	This document uses an XFA form, which only shows in Adobe Acrobat. Here you see the fallback page.
+Questo strumento non si può usare con questo documento	This tool cannot be used with this document
+Ripeti la modifica	Redo the change
+Salva	Save
+Cerca nel testo	Search the text
+Chiudi il documento	Close the document
+Firma	Sign
+Pagine, indice, note e firme	Pages, contents, notes and signatures
+Strumenti	Tools
+Tutti gli strumenti	All tools
+ · da salvare	 · to be saved
+Questo documento si può solo leggere. Per modificarlo apri Strumenti e scegli «Salva come PDF».	This document can only be read. To edit it, open Tools and choose “Save as PDF”.
+Il documento è firmato	The document is signed
+Le modifiche si aggiungono in fondo e la firma resta, ma chi la verifica vedrà che il documento 	Changes are added at the end and the signature stays, but whoever verifies it will see that the document 
+è cambiato dopo. Se ti serve intatto, salva con un altro nome.	changed afterwards. If you need it intact, save under another name.
+Modifica lo stesso	Edit anyway
+Documento chiuso	Document closed
+Qualcosa non ha funzionato	Something went wrong
+Aree non ancora oscurate	Areas not redacted yet
+C'è un'area segnata	There is one marked area
+Ci sono {0} aree segnate	There are {0} marked areas
+, ma il contenuto sotto è ancora leggibile.	, but the content underneath can still be read.
+Oscura e salva	Redact and save
+Salva così	Save as it is
+Qui non si può scrivere	You cannot write here
+La posizione del documento non accetta modifiche. Scegli dove salvarne una copia.	The document's location does not accept changes. Choose where to save a copy.
+Scegli dove	Choose where
+Salvato come {0}	Saved as {0}
+Preparo il file	Preparing the file
+Si possono proteggere solo i PDF	Only PDFs can be protected
+Togliere la password?	Remove the password?
+Salvo una copia che si apre senza password. Il documento di partenza resta com'è.	I will save a copy that opens without a password. The starting document stays as it is.
+Salva la copia	Save the copy
+{0} senza password.pdf	{0} without password.pdf
+Password per aprire	Password to open
+Ripeti la password	Repeat the password
+Permetti di stampare	Allow printing
+Permetti di copiare il testo	Allow copying text
+Permetti di modificare	Allow editing
+Salvo una copia cifrata con AES-256. Se perdi la password non si può recuperare.	I will save a copy encrypted with AES-256. If you lose the password it cannot be recovered.
+I tre permessi sono una richiesta: molti programmi la rispettano, non tutti.	The three permissions are a request: many programs respect it, not all.
+Proteggi con una password	Protect with a password
+Scrivi una password	Type a password
+Le due password sono diverse	The two passwords are different
+{0} protetto.pdf	{0} protected.pdf
+Non ci sono aree segnate	There are no marked areas
+Un'area oscurata	One area redacted
+{0} aree oscurate	{0} areas redacted
+Oscurare le aree segnate?	Redact the marked areas?
+Testo, immagini e disegni sotto le aree vengono tolti davvero e, dopo il salvataggio, non si recuperano. Se il documento è firmato, la firma non sarà più valida.	Text, images and drawings under the areas are really removed and, after saving, cannot be recovered. If the document is signed, the signature will no longer be valid.
+Oscura	Redact
+Si possono organizzare solo i PDF	Only PDFs can be organized
+{0} pagine scelte.pdf	{0} chosen pages.pdf
+Il documento da inserire è protetto da una password. Toglila prima di unirlo.	The document to insert is protected by a password. Remove it before merging.
+Una pagina inserita	One page inserted
+{0} pagine inserite	{0} pages inserted
+Cerca nel documento	Search the document
+Risultato precedente	Previous result
+Risultato successivo	Next result
+Chiudi la ricerca	Close search
+Nessuno	None
+{0} di {1}	{0} of {1}
+Scorri	Scroll
+Scorri e scegli	Scroll and select
+Penna	Pen
+Disegna a mano libera	Draw freehand
+Gomma	Eraser
+Scrivi sulla pagina	Write on the page
+Aggiungi una nota	Add a note
+Barra il testo	Strike through the text
+Freccia	Arrow
+Cambia	Change
+Cambia testo e immagini	Change text and images
+Tocca il punto dove scrivere.	Tap where you want to write.
+Aggiungi un'immagine	Add an image
+Scegli che cosa mettere, poi tocca la pagina. I campi del modulo si toccano e si compilano.	Choose what to place, then tap the page. Form fields can be tapped and filled in.
+Tocca un testo o un'immagine per cambiarli.	Tap a text or an image to change it.
+Oscura le aree segnate	Redact the marked areas
+Trascina sopra ciò che non si deve leggere.	Drag over what must not be read.
+Passa sopra le tue annotazioni per cancellarle.	Pass over your annotations to erase them.
+sottile	thin
+medio	medium
+spesso	thick
+molto spesso	very thick
+Tratto	Stroke
+Modifica in corso	Editing in progress
+Questo campo non si può cambiare	This field cannot be changed
+Compila il campo	Fill in the field
+Scrivi	Write
+Al massimo {0} caratteri	At most {0} characters
+Nuova nota	New note
+Scrivi qualcosa	Write something
+Questa pagina è una foto	This page is a photo
+Le parole fanno parte dell'immagine, quindi non si possono riscrivere. Puoi coprirle con «Oscura», aggiungere testo nuovo sopra, oppure usare 	The words are part of the image, so they cannot be rewritten. You can cover them with “Redact”, add new text on top, or use 
+«Riconosci il testo» negli strumenti per cercarle e copiarle.	“Recognize text” in the tools to search and copy them.
+Copia	Copy
+Cerca	Search
+Condividi il testo	Share the text
+Commenta	Comment
+Colore	Color
+Copia testo	Copy text
+Copiato	Copied
+Torna a pagina {0}	Back to page {0}
+Vai a pagina	Go to page
+Da 1 a {0}	From 1 to {0}
+Vai	Go
+Salvare le modifiche?	Save the changes?
+«{0}» ha modifiche non salvate.	“{0}” has unsaved changes.
+Continua	Continue
+Non salvare	Don't save
+Viola	Purple
+Giallo	Yellow
+Azzurro	Light blue
+Rosa	Pink
+Blu penna	Pen blue
+chiave compromessa	key compromised
+autorità compromessa	authority compromised
+dati cambiati	data changed
+sostituito	superseded
+attività cessata	activity ceased
+sospeso	on hold
+privilegi ritirati	privileges withdrawn
+Grigi	Grayscale
+Colori vivi	Vivid colors
+Originale	Original
+Scansione	Scan
+Chiudi la scansione	Close the scan
+Crea il PDF	Create the PDF
+Fotocamera non disponibile	Camera not available
+Su questo dispositivo manca un'app per fare le foto. Puoi scegliere immagini già pronte dalla galleria.	This device has no app for taking photos. You can choose existing images from the gallery.
+Su questo dispositivo manca l'app che permette di scegliere le immagini.	This device lacks the app that lets you choose images.
+La fotocamera non ha consegnato la foto	The camera did not deliver the photo
+Cerco i bordi del foglio	Looking for the edges of the sheet
+Foto non leggibile	Unreadable photo
+Foglio {0} di {1}	Sheet {0} of {1}
+Fotocamera	Camera
+Galleria	Gallery
+Foglio {0}, {1}	Sheet {0}, {1}
+Metti i quattro angoli sui bordi del foglio.	Put the four corners on the edges of the sheet.
+Tutta la foto	Whole photo
+Va bene così	That's fine
+Altro foglio	Another sheet
+Fotografa un altro foglio	Photograph another sheet
+Aggiungi foto dalla galleria	Add photos from the gallery
+Bordi	Edges
+Correggi i bordi	Adjust the edges
+Prima	Previous
+Foglio precedente	Previous sheet
+Dopo	Next
+Foglio successivo	Next sheet
+Elimina questo foglio	Delete this sheet
+Scansione {0}	Scan {0}
+Nome	Name
+Rendi il testo cercabile (riconoscimento sul dispositivo)	Make the text searchable (recognition on the device)
+Nome del documento	Document name
+Crea	Create
+Preparo il PDF	Preparing the PDF
+Non riuscito	Failed
+Buttare la scansione?	Discard the scan?
+Il foglio fotografato andrà perso.	The photographed sheet will be lost.
+I {0} fogli fotografati andranno persi.	The {0} photographed sheets will be lost.
+in alto a sinistra	top left
+in alto a destra	top right
+in basso a destra	bottom right
+in basso a sinistra	bottom left
+Angolo {0}	Corner {0}
+{0} per cento da sinistra, {1} dall'alto	{0} percent from the left, {1} from the top
+raddrizzata	straightened
+ombre tolte	shadows removed
+puntini tolti	specks removed
+capovolta	turned upright
+Indice	Contents
+Note	Notes
+Firme	Signatures
+Un momento…	One moment…
+in vista	in view
+Miniature delle pagine	Page thumbnails
+Nessun indice	No table of contents
+Chi ha creato il documento non ha aggiunto i segnalibri.	The author of the document did not add bookmarks.
+ Puoi metterne di tuoi.	 You can add your own.
+{0}, pagina {1}	{0}, page {1}
+Cambia {0}	Change {0}
+Rinomina	Rename
+Scrivi un titolo	Type a title
+Eliminare il segnalibro?	Delete the bookmark?
+Se ha dei sottotitoli spariscono anche quelli. Le pagine non cambiano.	If it has sub-entries they disappear too. The pages do not change.
+Segnalibro a pagina {0}	Bookmark on page {0}
+Nuovo segnalibro	New bookmark
+Nessuna annotazione	No annotations
+Tocca Annota per evidenziare, scrivere, disegnare o aggiungere una nota.	Tap Annotate to highlight, write, draw or add a note.
+{0}, pagina {1}. {2}	{0}, page {1}. {2}
+{0} · pagina {1}	{0} · page {1}
+Verifica non riuscita	Verification failed
+Il documento non si riesce a esaminare.	The document cannot be examined.
+Nessuna firma digitale	No digital signature
+Questo documento non contiene firme elettroniche da verificare.	This document contains no electronic signatures to verify.
+La verifica riguarda il file com'era all'ultimo salvataggio, non le modifiche in corso.	Verification covers the file as it was when last saved, not the changes in progress.
+Controlla la revoca su internet	Check revocation online
+Un certificato si può annullare prima della scadenza: per saperlo bisogna chiederlo a chi l'ha emesso, che vedrà il numero del certificato 	A certificate can be cancelled before it expires: to find out, the issuer must be asked, and it will see the certificate number 
+e il tuo indirizzo di rete, mai il documento.	and your network address, never the document.
+Stesse regole di P7MReader, con la Trusted List italiana inclusa nell'app.	Same rules as P7MReader, with the Italian Trusted List included in the app.
+Verificata	Verified
+Verificata, revoca non controllata	Verified, revocation not checked
+Da valutare	To be assessed
+Non valida	Not valid
+Non determinabile	Cannot be determined
+Marca temporale	Timestamp
+Emesso da {0}	Issued by {0}
+in regola	in order
+attenzione	warning
+errore	error
+informazione	information
+Motivo	Reason
+Luogo	Place
+Codice	Code
+Campo	Field
+Indicazione ETSI	ETSI indication
+Tutti i controlli	All checks
+Nascondi i controlli	Hide the checks
+Riquadro per firmare: disegna con il dito o con la penna	Signing box: draw with your finger or a stylus
+Tocca dove metterlo. Resta in mano per i prossimi.	Tap where to put it. It stays in hand for the next ones.
+Metti la tua firma a mano	Place your handwritten signature
+Scrivi un testo	Write a text
+Tocca dove scrivere.	Tap where to write.
+Spunta	Check
+Crocetta	Cross
+Data	Date
+Metti la data di oggi	Place today's date
+Tocca dove mettere la data di oggi.	Tap where to put today's date.
+Pallino	Dot
+Metti un timbro	Place a stamp
+Metti un'immagine, per esempio una firma già pronta	Place an image, for example a ready-made signature
+Tocca dove mettere l'immagine.	Tap where to put the image.
+Digitale	Digital
+Firma digitale con certificato	Digital signature with certificate
+Tocca dove mettere la firma.	Tap where to put the signature.
+Restano solo su questo dispositivo.	They stay on this device only.
+Firma {0}	Signature {0}
+Elimina la firma {0}	Delete signature {0}
+Eliminare questa firma?	Delete this signature?
+Quelle già messe nei documenti restano.	Those already placed in documents stay.
+Le tue firme	Your signatures
+Nuova firma	New signature
+Usa la firma	Use the signature
+Ricordala per la prossima volta	Remember it for next time
+Firma qui	Sign here
+È il disegno della tua firma: va bene per moduli e ricevute, ma non è una firma digitale con valore legale pieno. 	This is a drawing of your signature: fine for forms and receipts, but it is not a digital signature with full legal value. 
+Se disegnare è scomodo, «Testo» scrive il nome e «Immagine» usa la foto di una firma.	If drawing is awkward, “Text” writes the name and “Image” uses a photo of a signature.
+Cancella	Clear
+Tocca dove mettere il timbro.	Tap where to put the stamp.
+Un testo tuo	Your own text
+Aggiungi la data di oggi	Add today's date
+Timbro personale	Custom stamp
+Usa il testo	Use the text
+Scrivi il testo del timbro	Type the stamp text
+Il file scelto non è un certificato	The chosen file is not a certificate
+Password del certificato	Certificate password
+Serve solo per questa firma: Pergamena non la conserva.	It is needed only for this signature: Pergamena does not keep it.
+Emesso da {0}\nValido fino al {1}	Issued by {0}\nValid until {1}
+Si possono firmare così solo i PDF	Only PDFs can be signed this way
+Serve il file del certificato, con estensione .p12 o .pfx, e la sua password. 	You need the certificate file, with a .p12 or .pfx extension, and its password. 
+Le firme con smart card, chiavetta o a distanza (come quelle qualificate di Aruba, InfoCert o Poste) hanno bisogno dei programmi del fornitore: qui non funzionano.	Signatures with a smart card, token or remote service (such as the qualified ones from Aruba, InfoCert or Poste) need the provider's programs: they do not work here.
+Scegli il certificato	Choose the certificate
+Per esempio: approvazione	For example: approval
+Per esempio: Milano	For example: Milan
+Mostra la firma sulla pagina	Show the signature on the page
+Aggiungi la mia firma a mano	Add my handwritten signature
+Blocca il documento: dopo, ogni modifica risulterà non valida	Lock the document: afterwards, any change will make it invalid
+Motivo, se vuoi	Reason, if you like
+Luogo, se vuoi	Place, if you like
+Posto della firma	Signature position
+Trascina il riquadro, oppure tocca la pagina dove lo vuoi.	Drag the box, or tap the page where you want it.
+Firmo il documento	Signing the document
+da firmare-{0}.pdf	to sign-{0}.pdf
+Firmato	Signed
+La firma è nel documento, che va ancora salvato. Conviene salvarne una copia con un nuovo nome e tenere l'originale.	The signature is in the document, which still has to be saved. It is best to save a copy under a new name and keep the original.
+Salva una copia	Save a copy
+Più tardi	Later
+Firma in un file .p7m	Sign into a .p7m file
+Il documento finisce intero dentro la busta firmata. Per leggerlo serve un programma che apra i .p7m, come Pergamena.	The whole document goes inside the signed envelope. To read it you need a program that opens .p7m files, such as Pergamena.
+Crea il file	Create the file
+Lettura della firma	Reading the signature
+firma non leggibile ({0})	unreadable signature ({0})
+Sconosciuto	Unknown
+Il file non è una busta P7M valida	The file is not a valid P7M envelope
+la controfirma corrisponde alla firma	the countersignature matches the signature
+impronta o firma crittografica non valide	digest or cryptographic signature not valid
+l'impronta non corrisponde alla firma controfirmata	the digest does not match the countersigned signature
+firma detached: documento originale non incluso nel file	detached signature: original document not included in the file
+impronta e firma crittografica verificate: documento integro	digest and cryptographic signature verified: document intact
+firma crittografica non valida: documento alterato o firma corrotta	cryptographic signature not valid: document altered or signature corrupted
+l'impronta del contenuto non corrisponde: documento alterato dopo la firma	the content digest does not match: document altered after signing
+verifica non eseguibile ({0})	verification cannot be performed ({0})
+Integrità del documento	Document integrity
+Busta interna {0}	Inner envelope {0}
+dichiarata nella firma	declared in the signature
+Controfirma	Countersignature
+la firma lascia scoperta una parte del file	the signature leaves part of the file uncovered
+marca temporale	timestamp
+dichiarata nel PDF	declared in the PDF
+marca del documento: {0}	document timestamp: {0}
+marca del documento non valida: {0}	document timestamp not valid: {0}
+Marca temporale del documento	Document timestamp
+Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati	Valid, eIDAS-qualified signature: integrity, certificate, chain and qualification verified
+Firma valida: integrità, certificato e catena di fiducia verificati	Valid signature: integrity, certificate and chain of trust verified
+Certificato	Certificate
+non presente nella firma	not present in the signature
+impronta e firma crittografica verificate	digest and cryptographic signature verified
+impronta o firma crittografica non valide: documento alterato o firma corrotta	digest or cryptographic signature not valid: document altered or signature corrupted
+certificato del firmatario assente	signer's certificate missing
+Modifiche dopo la firma	Changes after signing
+La firma copre l'intero file: documento non modificato dopo la firma	The signature covers the whole file: document not changed after signing
+La firma non copre l'intero file	The signature does not cover the whole file
+Documento non modificato dopo la firma	Document not changed after signing
+Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)	Allowed changes were added after signing (long-term validation updates)
+Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)	Allowed changes were added after signing (form filling)
+Il documento contiene modifiche che il firmatario non ha ammesso	The document contains changes the signer did not allow
+Il documento risulta MODIFICATO dopo la firma	The document was CHANGED after signing
+Il file è cresciuto dopo la firma e le aggiunte non si riescono a esaminare	The file grew after signing and the additions cannot be examined
+Legame firma-certificato	Signature-certificate binding
+attributo signing-certificate assente	signing-certificate attribute missing
+l'attributo signing-certificate corrisponde al certificato usato	the signing-certificate attribute matches the certificate used
+l'attributo signing-certificate indica un certificato diverso da quello usato	the signing-certificate attribute points to a different certificate from the one used
+assente: la data di firma è solo dichiarata	missing: the signing date is only declared
+l'impronta della marca non corrisponde alla firma: marca non valida	the timestamp digest does not match the signature: timestamp not valid
+certificato della TSA non incluso nella marca	TSA certificate not included in the timestamp
+firma della marca non valida	timestamp signature not valid
+certificato TSA non attendibile: {0}	TSA certificate not trusted: {0}
+catena sconosciuta	unknown chain
+marca {0} emessa da {1} il {2}	{0} timestamp issued by {1} on {2}
+temporale qualificata eIDAS	eIDAS-qualified
+valida	valid
+marca non verificabile ({0})	timestamp cannot be verified ({0})
+Revoca	Revocation
+non controllata: il controllo in rete è spento	not checked: online checking is off
+certificato REVOCATO	certificate REVOKED
+certificato dell'autorità «{0}» REVOCATO	certificate of authority “{0}” REVOKED
+{0} il {1}	{0} on {1}
+stato non determinabile: server OCSP/CRL non raggiungibili o senza risposta utile	status cannot be determined: OCSP/CRL servers unreachable or without a useful answer
+nessuna revoca risultante da OCSP/CRL	no revocation found by OCSP/CRL
+dal {0} al {1}	from {0} to {1}
+Validità del certificato	Certificate validity
+valido al momento della marca ({0})	valid at the time of the timestamp ({0})
+valido alla data della marca temporale, {0} ({1})	valid on the date of the timestamp, {0} ({1})
+scaduto il {0}: valido solo alla data di firma dichiarata dal firmatario, senza marca temporale opponibile	expired on {0}: valid only on the signing date declared by the signer, with no enforceable timestamp
+in corso di validità ({0})	currently valid ({0})
+Catena di fiducia	Chain of trust
+il certificato «{0}» non era valido al {1}	certificate “{0}” was not valid on {1}
+«{0}» non è un'autorità di certificazione	“{0}” is not a certification authority
+la firma del certificato «{0}» non corrisponde all'emittente	the signature of certificate “{0}” does not match the issuer
+il certificato non è abilitato alle marche temporali	the certificate is not enabled for timestamps
+non ancora valido (dal {0})	not yet valid (from {0})
+scaduto il {0}, nessuna data utile per valutarlo	expired on {0}, no useful date to assess it
+certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità	self-signed certificate: no trusted certification authority vouches for the identity
+catena completa fino a «{0}», radice non presente tra quelle attendibili	chain complete up to “{0}”, root not among the trusted ones
+l'emittente «{0}» non è tra le autorità attendibili (Trusted List AgID, archivio di sistema)	issuer “{0}” is not among the trusted authorities (AgID Trusted List, system store)
+non verificata: {0}	not verified: {0}
+Trusted List AgID	AgID Trusted List
+verificata sull'archivio di sistema	verified against the system store
+certificatore non presente nella lista	certifier not present in the list
+verificata fino a «{0}»	verified up to “{0}”
+al {0} il servizio «{1}» non era ancora nella lista	on {0} the service “{1}” was not yet in the list
+«{0}»: servizio {1} {2} al {3}	“{0}”: {1} service {2} on {3}
+«{0}»: al {1} il servizio {2} risultava {3} (dal {4})	“{0}”: on {1} the {2} service was {3} (since {4})
+. Lista scaduta il {0}: aggiorna l'app	. List expired on {0}: update the app
+Qualificazione eIDAS	eIDAS qualification
+servizio di marca temporale qualificato (TSA/QTST) attivo al {0}	qualified timestamp service (TSA/QTST) active on {0}
+marca temporale non qualificata secondo la Trusted List	timestamp not qualified according to the Trusted List
+il certificato si dichiara qualificato, ma il certificatore non è tra i servizi qualificati della Trusted List	the certificate declares itself qualified, but the certifier is not among the qualified services of the Trusted List
+certificato non qualificato: firma elettronica avanzata	certificate not qualified: advanced electronic signature
+al {0} il servizio qualificato del certificatore non era attivo: la firma non è qualificata	on {0} the certifier's qualified service was not active: the signature is not qualified
+la Trusted List non conferma la qualificazione dichiarata dal certificato	the Trusted List does not confirm the qualification declared by the certificate
+certificato non qualificato secondo la Trusted List	certificate not qualified according to the Trusted List
+dispositivo qualificato gestito dal prestatore (firma remota)	qualified device managed by the provider (remote signature)
+dispositivo qualificato (QSCD)	qualified device (QSCD)
+firma elettronica qualificata (QES): certificato qualificato su {0}	qualified electronic signature (QES): qualified certificate on {0}
+firma elettronica avanzata con certificato qualificato (AdES/QC): nessun dispositivo qualificato	advanced electronic signature with qualified certificate (AdES/QC): no qualified device
+sigillo elettronico qualificato: certificato qualificato su {0}	qualified electronic seal: qualified certificate on {0}
+sigillo elettronico avanzato con certificato qualificato (AdES/QC): nessun dispositivo qualificato	advanced electronic seal with qualified certificate (AdES/QC): no qualified device
+certificato qualificato per siti web (QWAC): non è destinato alla firma di documenti	qualified certificate for websites (QWAC): not intended for signing documents
+certificato qualificato di tipo non determinabile dalla Trusted List	qualified certificate of a type the Trusted List cannot determine
+impronta {0}	digest {0}
+chiave RSA a {0} bit	{0}-bit RSA key
+Algoritmi	Algorithms
+algoritmi oggi considerati deboli: {0}	algorithms considered weak today: {0}
+Uso della chiave	Key usage
+estensione keyUsage assente	keyUsage extension missing
+chiave abilitata alla firma con non ripudio	key enabled for signing with non-repudiation
+chiave abilitata alla firma digitale (senza non ripudio)	key enabled for digital signature (without non-repudiation)
+il certificato non è abilitato alla firma	the certificate is not enabled for signing
+Data di firma	Signing date
+la data dichiarata ({0}) {1}	the declared date ({0}) {1}
+è nel futuro	is in the future
+precede l'inizio di validità del certificato	is before the start of the certificate's validity
+è successiva alla scadenza del certificato	is after the certificate's expiry
+firma crittografica	cryptographic signature
+non ancora valido	not yet valid
+non verificata	not verified
+qualificato	granted
+ritirato	withdrawn
+accreditato	accredited
+sotto vigilanza	under supervision
+vigilanza in cessazione	supervision in cessation
+vigilanza cessata	supervision ceased
+vigilanza revocata	supervision revoked
+accreditamento cessato	accreditation ceased
+accreditamento revocato	accreditation revoked
+riconosciuto a livello nazionale	recognized at national level
+dismesso a livello nazionale	deprecated at national level
+La password del certificato non è giusta	The certificate password is not right
+Certificato senza nome	Unnamed certificate
+Il certificato è scaduto: chi verifica vedrà la firma come non valida.	The certificate has expired: whoever verifies will see the signature as not valid.
+Il certificato non è ancora valido.	The certificate is not valid yet.
+Il certificato non è fatto per firmare documenti.	The certificate is not meant for signing documents.
+È un certificato fatto in casa: garantisce che il documento non è cambiato, ma non chi sei.	This is a home-made certificate: it guarantees the document has not changed, but not who you are.
+Il tipo di chiave {0} non è supportato	Key type {0} is not supported
+Il file non è un certificato .p12 o .pfx leggibile	The file is not a readable .p12 or .pfx certificate
+Nel file c'è un certificato ma non la chiave per firmare	The file has a certificate but not the key for signing
+La chiave non si riesce a leggere	The key cannot be read
+Nel file manca il certificato	The file has no certificate
+Questo documento è danneggiato: salvane prima una copia, poi firma quella	This document is damaged: save a copy first, then sign that
+Si può bloccare solo un documento che non ha ancora firme	Only a document with no signatures yet can be locked
+Chi ha firmato prima ha bloccato il documento: un'altra firma lo renderebbe non valido	An earlier signer locked the document: another signature would make it invalid
+Firmato digitalmente da	Digitally signed by
+il 	on 
+Non riesco a preparare la firma. Se il documento ha una password, toglila e riprova	I cannot prepare the signature. If the document has a password, remove it and try again
+La firma occupa più spazio del previsto	The signature takes more space than expected
+Segno di spunta	Check mark
+Fissa annotazioni	Flatten annotations
+Salva con nome	Save as
+copia	copy
+invia manda	send share
+Stampa	Print
+titolo autore metadati peso	title author metadata size
+ascolta dislessia	listen dyslexia
+trova	find
+Indice e segnalibri	Contents and bookmarks
+scuro notte seppia	dark night sepia
+Mostra i margini	Show the margins
+Nascondi i margini	Hide the margins
+bianchi ritaglia	white crop trim
+Tolgo i margini bianchi dallo schermo: il documento non cambia	I remove the white margins from the screen: the document does not change
+ocr scansione tesseract	ocr scan tesseract
+Elenco delle note	List of notes
+annotazioni commenti	annotations comments
+evidenzia disegna	highlight draw
+Fissa le annotazioni	Flatten the annotations
+appiattisci moduli	flatten forms
+modulo timbro data	form stamp date
+certificato p12 pades	certificate p12 pades
+cades busta	cades envelope
+editor riscrivi	editor rewrite
+sposta ruota elimina estrai	move rotate delete extract
+Aggiungi un PDF in fondo	Add a PDF at the end
+unisci inserisci	merge insert
+Ritaglia i margini	Crop the margins
+intestazione piè	header footer
+opuscolo libretto	booklet leaflet
+Solo testo	Text only
+png foto	png photo
+converti epub word excel writer	convert epub word excel writer
+comprimi riduci	compress reduce
+digitale	digital
+Togli la password	Remove the password
+Metti una password	Set a password
+proteggi cifra	protect encrypt
+differenze versioni	differences versions
+censura redazione	censor redaction
+Dalla pagina	From page
+Alla pagina	To page
+Per esempio 1-3, 8. Vuoto: tutte	For example 1-3, 8. Empty: all
+Elenco di pagine	List of pages
+Tutte	All
+Questa	This one
+Da… a…	From… to…
+Elenco	List
+Scrivi numeri da 1 a {0}, per esempio 1-3, 8	Type numbers from 1 to {0}, for example 1-3, 8
+Annulla	Cancel
+Peso	Size
+Cifrato	Encrypted
+sì	yes
+no	no
+Salva i dati	Save the data
+Da sinistra	From the left
+Da destra	From the right
+Dal basso	From the bottom
+Ritaglia	Crop
+Quanto togliere da ogni lato. Il contenuto tagliato resta nel file, nascosto: per cancellarlo davvero serve «Oscura».	How much to remove from each side. The cut content stays in the file, hidden: to really erase it use “Redact”.
+{0} mm	{0} mm
+Rimetti i margini originali	Put back the original margins
+Margini originali rimessi	Original margins restored
+Intensità	Strength
+In diagonale	Diagonal
+Dietro al contenuto	Behind the content
+Che cosa scrivere	What to write
+# diventa il numero della pagina e ## il totale, per esempio «Pagina # di ##».	# becomes the page number and ## the total, for example “Page # of ##”.
+Posizione	Position
+Primo numero	First number
+Corpo	Font size
+{0} {1}.pdf	{0} {1}.pdf
+opuscolo	booklet
+impaginato	imposed
+Fissare annotazioni e campi?	Flatten annotations and fields?
+Evidenziazioni, scritte, timbri e campi compilati diventano parte della pagina: si vedono ovunque allo stesso modo ma non si cambiano più.	Highlights, writing, stamps and filled-in fields become part of the page: they look the same everywhere but can no longer be changed.
+Fissa	Flatten
+Non c'era niente da fissare	There was nothing to flatten
+Fatto: {0} elementi fissati	Done: {0} items flattened
+Pagine per file	Pages per file
+Ogni tot pagine	Every so many pages
+Per capitoli ({0})	By chapter ({0})
+Scegli la cartella	Choose the folder
+Ogni parte diventa un nuovo PDF. Questo documento non cambia.	Each part becomes a new PDF. This document does not change.
+Modo	Mode
+{0} pagina {1}	{0} page {1}
+{0} pagine {1}-{2}	{0} pages {1}-{2}
+Divido il documento	Splitting the document
+Interrotto: {0} file già scritti	Interrupted: {0} files already written
+Un file scritto	One file written
+{0} file scritti	{0} files written
+File {0} di {1}	File {0} of {1}
+La cartella scelta non accetta nuovi file	The chosen folder does not accept new files
+Paragrafi interi con il loro carattere e colore, titoli, tabelle vere e immagini, in ordine di lettura. È il documento più comodo da correggere.	Whole paragraphs with their font and color, headings, real tables and images, in reading order. This is the easiest document to correct.
+Ogni riga resta dov'era nella pagina, dentro riquadri di testo. Somiglia di più all'originale ma si corregge peggio, e le tabelle non sono tabelle.	Each line stays where it was on the page, inside text boxes. It looks more like the original but is harder to correct, and tables are not tables.
+Esporta in Word	Export to Word
+Esporta	Export
+Da modificare	For editing
+Uguale alla pagina	Same as the page
+Tipo di documento	Document type
+Piccole	Small
+Medie	Medium
+Grandi	Large
+Grandezza	Size
+{0} pagina {1}.png	{0} page {1}.png
+Esporto le pagine	Exporting the pages
+{0} leggero.pdf	{0} lighter.pdf
+Da {0} a {1}	From {0} to {1}
+Confronta con un altro documento	Compare with another document
+Scegli la versione di prima. Qui sopra segno in verde le parole nuove e metto una nota rossa dove manca qualcosa. Sono annotazioni: si possono annullare.	Choose the earlier version. Here I mark new words in green and put a red note where something is missing. They are annotations: you can undo them.
+Scegli il file	Choose the file
+Confronto	Comparison
+L'altro documento è protetto da una password: toglila prima di confrontarlo.	The other document is protected by a password: remove it before comparing.
+Confronto finito	Comparison finished
+Il testo dei due documenti è uguale.	The text of the two documents is the same.
+Parole nuove: {0}\nParole tolte: {1}\n\nLe trovi una per una nell'elenco delle note.	New words: {0}\nRemoved words: {1}\n\nYou will find them one by one in the list of notes.
+Riconoscimento non disponibile	Recognition not available
+Il motore Tesseract incluso funziona sui processori ARM a 64 bit, cioè su quasi tutti i telefoni e tablet dal 2017 in poi. Questo dispositivo ne ha un altro.	The bundled Tesseract engine works on 64-bit ARM processors, that is on almost all phones and tablets since 2017. This device has a different one.
+Legge le parole nelle pagine scansionate, così si cercano, si copiano e si ascoltano. Lavora sul dispositivo, senza internet. Qualche secondo per pagina.	Reads the words in scanned pages, so you can search, copy and listen to them. It works on the device, offline. A few seconds per page.
+Altre lingue	Other languages
+Salta le pagine che hanno già il testo	Skip pages that already have text
+Comincia	Start
+Italiano e inglese sono già nell'app. Le altre lingue si scaricano dal deposito pubblico di Tesseract su GitHub: arriva solo il file della lingua, le tue pagine restano sul dispositivo.	Italian and English are already in the app. Other languages are downloaded from Tesseract's public repository on GitHub: only the language file comes in, your pages stay on the device.
+Già scaricata: tocca per toglierla	Already downloaded: tap to remove it
+Scarica, {0}	Download, {0}
+Scarico {0}	Downloading {0}
+{0} per cento	{0} percent
+Lingua non scaricata	Language not downloaded
+Non riesco a raggiungere internet.	I cannot reach the internet.
+Riconosco il testo	Recognizing the text
+Nessuna pagina da riconoscere: il testo c'è già	No pages to recognize: the text is already there
+Non ho trovato parole leggibili	I found no readable words
+{0} parole riconosciute in 	{0} words recognized in 
+una pagina	one page
+{0} pagine	{0} pages
+Pagina {0}, {1} di {2}	Page {0}, {1} of {2}
+Non è una Trusted List	Not a Trusted List
+Trusted List senza certificati	Trusted List without certificates
+Chiaro	Light
+Intermedio	Medium
+Scuro	Dark
+Alto contrasto	High contrast
+{0}, meno	{0}, less
+{0}, più	{0}, more
+{0}, da {1} a {2}	{0}, from {1} to {2}
+Interrompi	Stop
+Chiudi	Close
+Ho capito	Got it
+Conferma	Confirm

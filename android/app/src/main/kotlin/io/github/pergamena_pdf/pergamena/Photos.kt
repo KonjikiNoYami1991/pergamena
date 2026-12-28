@@ -23,7 +23,7 @@ object Photos {
         BitmapFactory.decodeFile(f.path, o)
         o.inSampleSize = Integer.highestOneBit(maxOf(1, maxOf(o.outWidth, o.outHeight) / limit))
         o.inJustDecodeBounds = false
-        val b = BitmapFactory.decodeFile(f.path, o) ?: throw IOException("L'immagine non si riesce a leggere")
+        val b = BitmapFactory.decodeFile(f.path, o) ?: throw IOException(t("L'immagine non si riesce a leggere"))
         val turn = when (runCatching { ExifInterface(f.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1) }.getOrDefault(1)) {
             ExifInterface.ORIENTATION_ROTATE_90 -> 90
             ExifInterface.ORIENTATION_ROTATE_180 -> 180
@@ -43,7 +43,7 @@ object Photos {
         val b = runCatching { load(f, 4000) }.getOrNull() ?: return f
         val out = File(f.path + if (b.hasAlpha()) ".png" else ".jpg")
         out.outputStream().use {
-            if (!b.compress(if (b.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)) throw IOException("Immagine non convertita")
+            if (!b.compress(if (b.hasAlpha()) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 92, it)) throw IOException(t("Immagine non convertita"))
         }
         b.recycle()
         return out

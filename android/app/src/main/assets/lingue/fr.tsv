@@ -1,0 +1,958 @@
+Come il dispositivo	Comme l'appareil
+Automatico	Automatique
+Una pagina per riga	Une page par ligne
+Due pagine affiancate	Deux pages côte à côte
+Aspetto	Apparence
+Lingua	Langue
+Colori delle pagine	Couleurs des pages
+Disposizione	Disposition
+Tieni acceso lo schermo mentre leggo	Garder l'écran allumé pendant la lecture
+Controlla sempre la revoca delle firme su internet	Toujours vérifier la révocation des signatures sur internet
+È l'unica cosa per cui l'app usa la rete, e solo se lo chiedi. Chi ha emesso il certificato vede il numero del certificato, mai il documento.	C'est la seule chose pour laquelle l'app utilise le réseau, et seulement si vous le demandez. L'émetteur du certificat voit le numéro du certificat, jamais le document.
+Impostazioni	Réglages
+Collegamento non aperto	Lien non ouvert
+Porta a: {0}	Il mène à : {0}
+Aprire il collegamento?	Ouvrir le lien ?
+Apri	Ouvrir
+Nessuna app può aprire questo collegamento	Aucune app ne peut ouvrir ce lien
+La memoria del dispositivo non basta per questa operazione.	La mémoire de l'appareil ne suffit pas pour cette opération.
+L'app da cui arriva il file non dà il permesso di usarlo.	L'app d'où vient le fichier ne permet pas de l'utiliser.
+Il file non c'è più o non è raggiungibile.	Le fichier n'existe plus ou n'est pas accessible.
+Il testo ruotato o in verticale non si può modificare	Le texte pivoté ou vertical ne peut pas être modifié
+Sposta testo	Déplacer le texte
+Modifica testo	Modifier le texte
+Aggiungi testo	Ajouter du texte
+L'immagine non c'è più	L'image n'existe plus
+Questa immagine è coperta per intero da un'altra e non si può separare	Cette image est entièrement couverte par une autre et ne peut pas être séparée
+Elimina immagine	Supprimer l'image
+Sposta immagine	Déplacer l'image
+Sostituisci immagine	Remplacer l'image
+Aggiungi immagine	Ajouter une image
+Fatto	Terminé
+Annulla e chiudi	Annuler et fermer
+Sposta a sinistra	Déplacer à gauche
+Sposta in su	Déplacer vers le haut
+Sposta in giù	Déplacer vers le bas
+Sposta a destra	Déplacer à droite
+Rimpicciolisci	Réduire
+Ingrandisci	Agrandir
+Testo nuovo	Nouveau texte
+Scrivi qui	Écrivez ici
+Grassetto	Gras
+Colore di adesso	Couleur actuelle
+Carattere più piccolo	Police plus petite
+Carattere più grande	Police plus grande
+Elimina il testo	Supprimer le texte
+Corpo {0}	Corps {0}
+Il carattere del documento non ha tutte queste lettere: quelle nuove ne usano uno simile.	La police du document n'a pas toutes ces lettres : les nouvelles en utilisent une semblable.
+Per non coprire ciò che c'è sotto ho stretto un poco il testo.	J'ai un peu resserré le texte pour ne pas couvrir ce qui est dessous.
+Nero	Noir
+Grigio	Gris
+Rosso	Rouge
+Blu	Bleu
+Verde	Vert
+Arancio	Orange
+Bianco	Blanc
+Immagine	Image
+Sostituisci	Remplacer
+Sostituisci l'immagine	Remplacer l'image
+Elimina	Supprimer
+Elimina l'immagine	Supprimer l'image
+Immagine tolta, si può annullare	Image retirée, annulation possible
+Davanti	Devant
+Metti davanti al testo	Mettre devant le texte
+Dietro	Derrière
+Metti dietro al testo	Mettre derrière le texte
+Trascinala per spostarla, tira un angolo per ingrandirla.	Faites-la glisser pour la déplacer, tirez un coin pour l'agrandir.
+Preparo il testo…	Préparation du texte…
+Leggi ad alta voce	Lire à voix haute
+Pagina {0}	Page {0}
+Torna al documento	Retour au document
+Lettura facile	Lecture facile
+Testo più piccolo	Texte plus petit
+Testo più grande	Texte plus grand
+Spazio tra le righe	Interligne
+Stretto	Serré
+Normale	Normal
+Ampio	Large
+Molto ampio	Très large
+Paragrafo precedente	Paragraphe précédent
+Paragrafo successivo	Paragraphe suivant
+Velocità della voce	Vitesse de la voix
+Preparo il testo: pagina {0} di {1}	Préparation du texte : page {0} sur {1}
+Qui non c'è testo: forse le pagine sono scansioni. Il riconoscimento del testo c'è in Pergamena per computer.	Il n'y a pas de texte ici : les pages sont peut-être des scans. La reconnaissance du texte existe dans Pergamena pour ordinateur.
+Tocca un paragrafo per cominciare da lì	Touchez un paragraphe pour commencer à cet endroit
+Preparo la voce…	Préparation de la voix…
+Su questo dispositivo manca una voce: si aggiunge in Impostazioni, Accessibilità, Sintesi vocale.	Cet appareil n'a pas de voix : ajoutez-en une dans Paramètres, Accessibilité, Synthèse vocale.
+La voce si è interrotta. Tocca di nuovo per riprovare.	La voix s'est interrompue. Touchez de nouveau pour réessayer.
+Leggo la pagina {0}	Lecture de la page {0}
+In pausa	En pause
+Metti in pausa	Mettre en pause
+Titolo	Titre
+Autore	Auteur
+Argomento	Sujet
+Programma	Application
+Formato	Format
+Protezione	Protection
+Senza titolo	Sans titre
+Solo i PDF si possono modificare	Seuls les PDF peuvent être modifiés
+Evidenzia	Surligner
+Sottolinea	Souligner
+Barra	Barrer
+Segna da oscurare	Marquer à caviarder
+Disegna	Dessiner
+Forma	Forme
+Casella di testo	Zone de texte
+Nota	Note
+Modifica nota	Modifier la note
+Cambia colore	Changer la couleur
+Sposta	Déplacer
+Elimina annotazione	Supprimer l'annotation
+Cancella tratto	Effacer le trait
+Compila modulo	Remplir le formulaire
+Ruota pagine	Pivoter les pages
+Almeno una pagina deve restare	Il doit rester au moins une page
+Elimina pagine	Supprimer les pages
+Sposta pagine	Déplacer les pages
+Duplica pagine	Dupliquer les pages
+Pagina vuota	Page vide
+Inserisci file	Insérer un fichier
+Solo i PDF si possono dividere	Seuls les PDF peuvent être divisés
+Solo i PDF	PDF uniquement
+La password del file scritto non corrisponde	Le mot de passe du fichier écrit ne correspond pas
+Il file scritto non è completo	Le fichier écrit est incomplet
+Testo	Texte
+Linea	Ligne
+Rettangolo	Rectangle
+Ellisse	Ellipse
+Evidenziazione	Surlignage
+Sottolineatura	Soulignement
+Testo barrato	Texte barré
+Da oscurare	À caviarder
+Timbro	Tampon
+Disegno	Dessin
+Allegato	Pièce jointe
+Annotazione	Annotation
+La password non può contenere virgole	Le mot de passe ne peut pas contenir de virgules
+La password è troppo lunga	Le mot de passe est trop long
+Il documento non ha pagine	Le document n'a pas de pages
+Nessuna pagina da unire	Aucune page à fusionner
+Si possono unire solo PDF e immagini	Seuls les PDF et les images peuvent être fusionnés
+Percorso non consentito	Chemin non autorisé
+Indirizzo non riconosciuto	Adresse non reconnue
+Il file è vuoto	Le fichier est vide
+Destinazione non disponibile	Destination indisponible
+Condividi	Partager
+Sola lettura	Lecture seule
+Nessuno strumento con queste parole	Aucun outil avec ces mots
+Un solo strumento trovato	Un seul outil trouvé
+{0} strumenti trovati	{0} outils trouvés
+Cerca uno strumento	Chercher un outil
+Cosa facciamo oggi?	Que faisons-nous aujourd'hui ?
+Informazioni	À propos
+Apri un documento	Ouvrir un document
+PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB	PDF, Word, Excel, PowerPoint, LibreOffice, .p7m, EPUB
+Scansiona un foglio	Scanner une feuille
+Converti in Word	Convertir en Word
+Documento Word	Document Word
+Leggi una scansione	Lire un scan
+Unisci file	Fusionner des fichiers
+Firma un documento	Signer un document
+Da foto a PDF	De photos à PDF
+Leggi	Lire
+Lettura facile e voce	Lecture facile et voix
+Testo grande, colori riposanti e ascolto	Grand texte, couleurs reposantes et écoute
+dislessia ascolta	dyslexie écouter
+Riconosci il testo	Reconnaître le texte
+OCR in italiano e inglese, senza internet	OCR en italien et en anglais, sans internet
+tesseract scansione	tesseract scan numérisation
+Scansiona con la fotocamera	Scanner avec l'appareil photo
+Trova da sola i bordi del foglio	Trouve seule les bords de la feuille
+scanner foto	scanner photo
+Annota	Annoter
+Evidenzia, disegna e commenta	Surligner, dessiner et commenter
+Con il dito o con la penna	Au doigt ou au stylet
+annota note sottolinea	annoter notes souligner
+Compila e firma	Remplir et signer
+Moduli, firma col dito, data e timbri	Formulaires, signature au doigt, date et tampons
+spunta	coche cocher
+Firma digitale	Signature numérique
+Con il tuo certificato .p12	Avec votre certificat .p12
+Firma in un .p7m	Signer dans un .p7m
+Mette il documento in una busta firmata	Met le document dans une enveloppe signée
+cades	cades
+Modifica	Modifier
+Modifica testo e immagini	Modifier le texte et les images
+Riscrivi, sposta e sostituisci nella pagina	Réécrire, déplacer et remplacer dans la page
+editor correggi	éditeur corriger
+Pagine	Pages
+Unisci PDF e immagini	Fusionner PDF et images
+Più file in uno solo	Plusieurs fichiers en un seul
+aggiungi insieme	ajouter ensemble combiner
+Organizza le pagine	Organiser les pages
+Sposta, ruota, elimina ed estrai	Déplacer, pivoter, supprimer et extraire
+ordina	trier ordonner
+Dividi il documento	Diviser le document
+Un file ogni tot pagine	Un fichier toutes les tant de pages
+separa	séparer scinder
+Numeri di pagina	Numéros de page
+Con intestazione e piè di pagina	Avec en-tête et pied de page
+numera	numéroter
+Filigrana	Filigrane
+Una scritta su ogni pagina	Un texte sur chaque page
+bozza riservato	brouillon confidentiel
+Più pagine per foglio	Plusieurs pages par feuille
+Per risparmiare carta, anche a opuscolo	Pour économiser le papier, aussi en livret
+libretto	livret
+Converti ed esporta	Convertir et exporter
+PDF in Word	PDF en Word
+Un documento .docx da modificare	Un document .docx à modifier
+converti docx	convertir docx
+PDF in immagini	PDF en images
+Una immagine PNG per pagina	Une image PNG par page
+foto	photo
+Pagine come immagini	Pages en images
+Da immagini a PDF	D'images à PDF
+Foto e scansioni in un documento	Photos et scans dans un document
+galleria jpg png	galerie jpg png
+Da Word, Excel o LibreOffice a PDF	De Word, Excel ou LibreOffice à PDF
+Anche PowerPoint, RTF e CSV	Aussi PowerPoint, RTF et CSV
+docx xlsx pptx odt ods odp converti	docx xlsx pptx odt ods odp convertir
+Salva come PDF	Enregistrer en PDF
+Riduci il peso	Réduire le poids
+Per inviarlo per email o PEC	Pour l'envoyer par e-mail
+comprimi leggero	compresser alléger
+Copia più leggera	Copie plus légère
+Proteggi e verifica	Protéger et vérifier
+Verifica le firme	Vérifier les signatures
+Chi ha firmato, e se il file è cambiato dopo	Qui a signé, et si le fichier a changé ensuite
+controlla p7m	contrôler p7m
+Metti o togli la password	Mettre ou retirer le mot de passe
+Cifra il file con AES a 256 bit	Chiffre le fichier en AES 256 bits
+proteggi	protéger
+Confronta versioni	Comparer des versions
+Mostra che cosa è cambiato	Montre ce qui a changé
+differenze	différences
+Confronta con un altro	Comparer avec un autre
+Modifiche non salvate	Modifications non enregistrées
+Da salvare: tocca per continuare	À enregistrer : touchez pour continuer
+Butta le modifiche di {0}	Abandonner les modifications de {0}
+Buttare le modifiche?	Abandonner les modifications ?
+Le modifiche non salvate di «{0}» andranno perse. Il documento originale resta com'è.	Les modifications non enregistrées de « {0} » seront perdues. Le document d'origine reste tel quel.
+Butta	Abandonner
+Riprendi da dove eri	Reprendre où vous en étiez
+Svuota l'elenco dei recenti	Vider la liste des récents
+Svuotare l'elenco?	Vider la liste ?
+I documenti non vengono toccati.	Les documents ne sont pas touchés.
+Svuota	Vider
+Qui compariranno i documenti che apri.	Les documents que vous ouvrez apparaîtront ici.
+Pagina {0} di {1}	Page {0} sur {1}
+Togli {0} dall'elenco	Retirer {0} de la liste
+Mostra tutti i {0}	Afficher tous les {0}
+Scelta dei file non disponibile	Choix des fichiers indisponible
+Su questo dispositivo manca l'app che permette di scegliere i file.	Il manque sur cet appareil l'app qui permet de choisir les fichiers.
+File non leggibile	Fichier illisible
+Usciranno in quest'ordine. Ogni immagine diventa una pagina.	Ils sortiront dans cet ordre. Chaque image devient une page.
+Sposta su {0}	Monter {0}
+Sposta giù {0}	Descendre {0}
+Togli {0}	Retirer {0}
+Unisci	Fusionner
+Aggiungi	Ajouter
+Aggiungi almeno un file	Ajoutez au moins un fichier
+ unito.pdf	 fusionné.pdf
+Unisco i file…	Fusion des fichiers…
+Unione non riuscita	Fusion échouée
+Uno dei documenti è protetto da una password: toglila prima di unirlo.	L'un des documents est protégé par un mot de passe : retirez-le avant de le fusionner.
+Versione {0}, software libero con licenza AGPL 3.0 o successiva. Senza pubblicità, account o raccolta di dati. La rete serve solo a controllare la revoca delle firme, quando lo chiedi.	Version {0}, logiciel libre sous licence AGPL 3.0 ou ultérieure. Sans publicité, compte ni collecte de données. Le réseau sert seulement à vérifier la révocation des signatures, quand vous le demandez.
+Con il lavoro di	Avec le travail de
+MuPDF (Artifex, AGPL 3.0) disegna e modifica i PDF.\nBouncy Castle (licenza MIT) controlla e crea le firme.\n	MuPDF (Artifex, AGPL 3.0) dessine et modifie les PDF.\nBouncy Castle (licence MIT) vérifie et crée les signatures.\n
+Tesseract (Apache 2.0) e Leptonica (BSD) riconoscono il testo, con i dati tessdata_fast per italiano e inglese (Apache 2.0).\n	Tesseract (Apache 2.0) et Leptonica (BSD) reconnaissent le texte, avec les données tessdata_fast pour l'italien et l'anglais (Apache 2.0).\n
+Regole di verifica portate da P7MReader (GPL 3.0).\nIcone Lucide (ISC), caratteri Inter e Atkinson Hyperlegible (SIL OFL 1.1).\n	Règles de vérification reprises de P7MReader (GPL 3.0).\nIcônes Lucide (ISC), polices Inter et Atkinson Hyperlegible (SIL OFL 1.1).\n
+Trusted List italiana pubblicata da AgID.	Trusted List italienne publiée par l'AgID.
+Codice sorgente	Code source
+Italiano e inglese	Italien et anglais
+Solo italiano	Italien seulement
+Solo inglese	Anglais seulement
+Francese	Français
+Tedesco	Allemand
+Spagnolo	Espagnol
+Portoghese	Portugais
+Latino	Latin
+Olandese	Néerlandais
+Polacco	Polonais
+Romeno	Roumain
+Sloveno	Slovène
+Croato	Croate
+Albanese	Albanais
+Ucraino	Ukrainien
+Il deposito di Tesseract ha risposto {0}. Riprova più tardi.	Le dépôt de Tesseract a répondu {0}. Réessayez plus tard.
+Il file scaricato non è quello atteso.	Le fichier téléchargé n'est pas celui attendu.
+Scaricamento interrotto.	Téléchargement interrompu.
+Il file scaricato non è quello atteso: non lo uso.	Le fichier téléchargé n'est pas celui attendu : je ne l'utilise pas.
+Non riesco a salvare la lingua.	Impossible d'enregistrer la langue.
+I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.	Les anciens fichiers .doc, .xls et .ppt ne peuvent pas être lus ici. Enregistrez-les en .docx ou .odt, ou ouvrez-les avec Pergamena sur ordinateur.
+Nel documento manca {0}	Il manque {0} dans le document
+Il documento è troppo grande per essere letto qui.	Le document est trop grand pour être lu ici.
+Documento Word non valido	Document Word non valide
+Foglio di calcolo non valido	Feuille de calcul non valide
+Foglio	Feuille
+Presentazione non valida	Présentation non valide
+Diapositiva {0}	Diapositive {0}
+Documento non valido	Document non valide
+Documento vuoto	Document vide
+scelta	choisie
+Annulla l'ultima modifica	Annuler la dernière modification
+Seleziona tutte o nessuna	Tout sélectionner ou rien
+Ruota	Pivoter
+Indietro	Reculer
+Avanti	Avancer
+Sposta a…	Déplacer vers…
+Sposta le pagine scelte	Déplacer les pages choisies
+Numero	Numéro
+Prima di quale pagina? Scrivi {0} per metterle in fondo.	Avant quelle page ? Écrivez {0} pour les mettre à la fin.
+Serve un numero da 1 a {0}	Il faut un nombre de 1 à {0}
+Duplica	Dupliquer
+Estrai	Extraire
+Nel documento deve restare almeno una pagina	Il doit rester au moins une page dans le document
+Pagina eliminata, si può annullare	Page supprimée, annulation possible
+{0} pagine eliminate, si può annullare	{0} pages supprimées, annulation possible
+Pagina bianca	Page blanche
+Da un file	Depuis un fichier
+Tocca le pagine da scegliere	Touchez les pages à choisir
+{0} pagine scelte	{0} pages choisies
+Ritaglia pagine	Rogner les pages
+I margini da tagliare sono più grandi della pagina {0}	Les marges à couper sont plus grandes que la page {0}
+Ripristina margini	Rétablir les marges
+In basso al centro	En bas au centre
+In basso a destra	En bas à droite
+In basso a sinistra	En bas à gauche
+In alto al centro	En haut au centre
+In alto a destra	En haut à droite
+In alto a sinistra	En haut à gauche
+Numera pagine	Numéroter les pages
+Inizio	Début
+2 pagine per foglio	2 pages par feuille
+4 pagine per foglio	4 pages par feuille
+Opuscolo da piegare a metà	Livret à plier en deux
+Minimo: per la posta elettronica	Minimum : pour l'e-mail
+Medio: si legge bene a schermo	Moyen : se lit bien à l'écran
+Leggero: adatto alla stampa	Léger : adapté à l'impression
+Alleggerisci	Alléger
+Parole chiave	Mots-clés
+Proprietà	Propriétés
+Il segnalibro non c'è più	Le signet n'existe plus
+Aggiungi segnalibro	Ajouter un signet
+Rinomina segnalibro	Renommer le signet
+Elimina segnalibro	Supprimer le signet
+Per confrontare serve del testo: se è una scansione, prima riconoscilo con l'OCR	Pour comparer il faut du texte : si c'est un scan, reconnaissez-le d'abord avec l'OCR
+Qui c'era: 	Ici il y avait : 
+Documento	Document
+Pagina {0}, caricamento	Page {0}, chargement
+Pagina {0} di {1}, in modifica	Page {0} sur {1}, en cours de modification
+modifica	modifier
+, senza testo leggibile	, sans texte lisible
+Campo senza nome	Champ sans nom
+nascosto	masqué
+vuoto	vide
+compila	remplir
+Vai a pagina {0}. {1}	Aller à la page {0}. {1}
+Collegamento: {0}	Lien : {0}
+apri	ouvrir
+Originali	D'origine
+Seppia	Sépia
+Notte	Nuit
+Giallo su nero	Jaune sur noir
+L'immagine non si riesce a leggere	L'image ne peut pas être lue
+Immagine non convertita	Image non convertie
+Apro il documento…	Ouverture du document…
+Nessun documento da aprire	Aucun document à ouvrir
+Non riesco ad aprire il documento.\n{0}	Impossible d'ouvrir le document.\n{0}
+Questa busta contiene solo le firme, non il documento: quello è in un file a parte.	Cette enveloppe ne contient que les signatures, pas le document : il est dans un fichier à part.
+Vedi le firme	Voir les signatures
+La busta contiene «{0}», che non è un documento da sfogliare.	L'enveloppe contient « {0} », qui n'est pas un document à feuilleter.
+Salva il contenuto	Enregistrer le contenu
+Salvato	Enregistré
+Il documento è protetto da una password.	Le document est protégé par un mot de passe.
+Scrivi la password	Saisissez le mot de passe
+Documento protetto	Document protégé
+Password	Mot de passe
+La password non è giusta. Riprova.	Le mot de passe n'est pas le bon. Réessayez.
+Scrivi la password per aprirlo.	Saisissez le mot de passe pour l'ouvrir.
+Modulo particolare	Formulaire particulier
+Questo documento usa un modulo XFA, che si vede solo con Adobe Acrobat. Qui appare la pagina di riserva.	Ce document utilise un formulaire XFA, visible seulement avec Adobe Acrobat. Ici apparaît la page de remplacement.
+Questo strumento non si può usare con questo documento	Cet outil ne peut pas être utilisé avec ce document
+Ripeti la modifica	Rétablir la modification
+Salva	Enregistrer
+Cerca nel testo	Chercher dans le texte
+Chiudi il documento	Fermer le document
+Firma	Signer
+Pagine, indice, note e firme	Pages, sommaire, notes et signatures
+Strumenti	Outils
+Tutti gli strumenti	Tous les outils
+ · da salvare	 · à enregistrer
+Questo documento si può solo leggere. Per modificarlo apri Strumenti e scegli «Salva come PDF».	Ce document peut seulement être lu. Pour le modifier, ouvrez Outils et choisissez « Enregistrer en PDF ».
+Il documento è firmato	Le document est signé
+Le modifiche si aggiungono in fondo e la firma resta, ma chi la verifica vedrà che il documento 	Les modifications s'ajoutent à la fin et la signature reste, mais qui la vérifie verra que le document 
+è cambiato dopo. Se ti serve intatto, salva con un altro nome.	a changé ensuite. S'il vous le faut intact, enregistrez sous un autre nom.
+Modifica lo stesso	Modifier quand même
+Documento chiuso	Document fermé
+Qualcosa non ha funzionato	Quelque chose n'a pas fonctionné
+Aree non ancora oscurate	Zones pas encore caviardées
+C'è un'area segnata	Il y a une zone marquée
+Ci sono {0} aree segnate	Il y a {0} zones marquées
+, ma il contenuto sotto è ancora leggibile.	, mais le contenu dessous est encore lisible.
+Oscura e salva	Caviarder et enregistrer
+Salva così	Enregistrer tel quel
+Qui non si può scrivere	On ne peut pas écrire ici
+La posizione del documento non accetta modifiche. Scegli dove salvarne una copia.	L'emplacement du document n'accepte pas les modifications. Choisissez où en enregistrer une copie.
+Scegli dove	Choisir où
+Salvato come {0}	Enregistré sous {0}
+Preparo il file	Préparation du fichier
+Si possono proteggere solo i PDF	Seuls les PDF peuvent être protégés
+Togliere la password?	Retirer le mot de passe ?
+Salvo una copia che si apre senza password. Il documento di partenza resta com'è.	J'enregistre une copie qui s'ouvre sans mot de passe. Le document de départ reste tel quel.
+Salva la copia	Enregistrer la copie
+{0} senza password.pdf	{0} sans mot de passe.pdf
+Password per aprire	Mot de passe pour ouvrir
+Ripeti la password	Répétez le mot de passe
+Permetti di stampare	Autoriser l'impression
+Permetti di copiare il testo	Autoriser la copie du texte
+Permetti di modificare	Autoriser la modification
+Salvo una copia cifrata con AES-256. Se perdi la password non si può recuperare.	J'enregistre une copie chiffrée en AES-256. Si vous perdez le mot de passe, il est impossible de le récupérer.
+I tre permessi sono una richiesta: molti programmi la rispettano, non tutti.	Les trois autorisations sont une demande : beaucoup de programmes la respectent, pas tous.
+Proteggi con una password	Protéger par un mot de passe
+Scrivi una password	Saisissez un mot de passe
+Le due password sono diverse	Les deux mots de passe sont différents
+{0} protetto.pdf	{0} protégé.pdf
+Non ci sono aree segnate	Il n'y a pas de zones marquées
+Un'area oscurata	Une zone caviardée
+{0} aree oscurate	{0} zones caviardées
+Oscurare le aree segnate?	Caviarder les zones marquées ?
+Testo, immagini e disegni sotto le aree vengono tolti davvero e, dopo il salvataggio, non si recuperano. Se il documento è firmato, la firma non sarà più valida.	Le texte, les images et les dessins sous les zones sont vraiment retirés et, après l'enregistrement, ne se récupèrent pas. Si le document est signé, la signature ne sera plus valide.
+Oscura	Caviarder
+Si possono organizzare solo i PDF	Seuls les PDF peuvent être organisés
+{0} pagine scelte.pdf	{0} pages choisies.pdf
+Il documento da inserire è protetto da una password. Toglila prima di unirlo.	Le document à insérer est protégé par un mot de passe. Retirez-le avant de le fusionner.
+Una pagina inserita	Une page insérée
+{0} pagine inserite	{0} pages insérées
+Cerca nel documento	Chercher dans le document
+Risultato precedente	Résultat précédent
+Risultato successivo	Résultat suivant
+Chiudi la ricerca	Fermer la recherche
+Nessuno	Aucun
+{0} di {1}	{0} sur {1}
+Scorri	Défiler
+Scorri e scegli	Défiler et sélectionner
+Penna	Stylo
+Disegna a mano libera	Dessiner à main levée
+Gomma	Gomme
+Scrivi sulla pagina	Écrire sur la page
+Aggiungi una nota	Ajouter une note
+Barra il testo	Barrer le texte
+Freccia	Flèche
+Cambia	Changer
+Cambia testo e immagini	Changer le texte et les images
+Tocca il punto dove scrivere.	Touchez l'endroit où écrire.
+Aggiungi un'immagine	Ajouter une image
+Scegli che cosa mettere, poi tocca la pagina. I campi del modulo si toccano e si compilano.	Choisissez quoi mettre, puis touchez la page. Les champs du formulaire se touchent et se remplissent.
+Tocca un testo o un'immagine per cambiarli.	Touchez un texte ou une image pour les changer.
+Oscura le aree segnate	Caviarder les zones marquées
+Trascina sopra ciò che non si deve leggere.	Faites glisser sur ce qui ne doit pas être lu.
+Passa sopra le tue annotazioni per cancellarle.	Passez sur vos annotations pour les effacer.
+sottile	fin
+medio	moyen
+spesso	épais
+molto spesso	très épais
+Tratto	Trait
+Modifica in corso	Modification en cours
+Questo campo non si può cambiare	Ce champ ne peut pas être changé
+Compila il campo	Remplir le champ
+Scrivi	Écrire
+Al massimo {0} caratteri	Au maximum {0} caractères
+Nuova nota	Nouvelle note
+Scrivi qualcosa	Écrivez quelque chose
+Questa pagina è una foto	Cette page est une photo
+Le parole fanno parte dell'immagine, quindi non si possono riscrivere. Puoi coprirle con «Oscura», aggiungere testo nuovo sopra, oppure usare 	Les mots font partie de l'image, donc ils ne peuvent pas être réécrits. Vous pouvez les couvrir avec « Caviarder », ajouter du nouveau texte par-dessus, ou utiliser 
+«Riconosci il testo» negli strumenti per cercarle e copiarle.	« Reconnaître le texte » dans les outils pour les chercher et les copier.
+Copia	Copier
+Cerca	Chercher
+Condividi il testo	Partager le texte
+Commenta	Commenter
+Colore	Couleur
+Copia testo	Copier le texte
+Copiato	Copié
+Torna a pagina {0}	Retour à la page {0}
+Vai a pagina	Aller à la page
+Da 1 a {0}	De 1 à {0}
+Vai	Aller
+Salvare le modifiche?	Enregistrer les modifications ?
+«{0}» ha modifiche non salvate.	« {0} » a des modifications non enregistrées.
+Continua	Continuer
+Non salvare	Ne pas enregistrer
+Viola	Violet
+Giallo	Jaune
+Azzurro	Bleu clair
+Rosa	Rose
+Blu penna	Bleu stylo
+chiave compromessa	clé compromise
+autorità compromessa	autorité compromise
+dati cambiati	données modifiées
+sostituito	remplacé
+attività cessata	activité cessée
+sospeso	suspendu
+privilegi ritirati	privilèges retirés
+Grigi	Gris
+Colori vivi	Couleurs vives
+Originale	Original
+Scansione	Numérisation
+Chiudi la scansione	Fermer la numérisation
+Crea il PDF	Créer le PDF
+Fotocamera non disponibile	Appareil photo indisponible
+Su questo dispositivo manca un'app per fare le foto. Puoi scegliere immagini già pronte dalla galleria.	Il manque sur cet appareil une app pour prendre des photos. Vous pouvez choisir des images déjà prêtes dans la galerie.
+Su questo dispositivo manca l'app che permette di scegliere le immagini.	Il manque sur cet appareil l'app qui permet de choisir les images.
+La fotocamera non ha consegnato la foto	L'appareil photo n'a pas remis la photo
+Cerco i bordi del foglio	Recherche des bords de la feuille
+Foto non leggibile	Photo illisible
+Foglio {0} di {1}	Feuille {0} sur {1}
+Fotocamera	Appareil photo
+Galleria	Galerie
+Foglio {0}, {1}	Feuille {0}, {1}
+Metti i quattro angoli sui bordi del foglio.	Placez les quatre coins sur les bords de la feuille.
+Tutta la foto	Toute la photo
+Va bene così	C'est bon ainsi
+Altro foglio	Autre feuille
+Fotografa un altro foglio	Photographier une autre feuille
+Aggiungi foto dalla galleria	Ajouter des photos de la galerie
+Bordi	Bords
+Correggi i bordi	Corriger les bords
+Prima	Précédent
+Foglio precedente	Feuille précédente
+Dopo	Suivant
+Foglio successivo	Feuille suivante
+Elimina questo foglio	Supprimer cette feuille
+Scansione {0}	Numérisation {0}
+Nome	Nom
+Rendi il testo cercabile (riconoscimento sul dispositivo)	Rendre le texte interrogeable (reconnaissance sur l'appareil)
+Nome del documento	Nom du document
+Crea	Créer
+Preparo il PDF	Préparation du PDF
+Non riuscito	Échec
+Buttare la scansione?	Abandonner la numérisation ?
+Il foglio fotografato andrà perso.	La feuille photographiée sera perdue.
+I {0} fogli fotografati andranno persi.	Les {0} feuilles photographiées seront perdues.
+in alto a sinistra	en haut à gauche
+in alto a destra	en haut à droite
+in basso a destra	en bas à droite
+in basso a sinistra	en bas à gauche
+Angolo {0}	Coin {0}
+{0} per cento da sinistra, {1} dall'alto	{0} pour cent depuis la gauche, {1} depuis le haut
+raddrizzata	redressée
+ombre tolte	ombres retirées
+puntini tolti	points retirés
+capovolta	retournée
+Indice	Sommaire
+Note	Notes
+Firme	Signatures
+Un momento…	Un instant…
+in vista	à l'écran
+Miniature delle pagine	Miniatures des pages
+Nessun indice	Pas de sommaire
+Chi ha creato il documento non ha aggiunto i segnalibri.	L'auteur du document n'a pas ajouté de signets.
+ Puoi metterne di tuoi.	 Vous pouvez ajouter les vôtres.
+{0}, pagina {1}	{0}, page {1}
+Cambia {0}	Changer {0}
+Rinomina	Renommer
+Scrivi un titolo	Saisissez un titre
+Eliminare il segnalibro?	Supprimer le signet ?
+Se ha dei sottotitoli spariscono anche quelli. Le pagine non cambiano.	S'il a des sous-titres, ils disparaissent aussi. Les pages ne changent pas.
+Segnalibro a pagina {0}	Signet à la page {0}
+Nuovo segnalibro	Nouveau signet
+Nessuna annotazione	Aucune annotation
+Tocca Annota per evidenziare, scrivere, disegnare o aggiungere una nota.	Touchez Annoter pour surligner, écrire, dessiner ou ajouter une note.
+{0}, pagina {1}. {2}	{0}, page {1}. {2}
+{0} · pagina {1}	{0} · page {1}
+Verifica non riuscita	Vérification échouée
+Il documento non si riesce a esaminare.	Le document ne peut pas être examiné.
+Nessuna firma digitale	Aucune signature numérique
+Questo documento non contiene firme elettroniche da verificare.	Ce document ne contient pas de signatures électroniques à vérifier.
+La verifica riguarda il file com'era all'ultimo salvataggio, non le modifiche in corso.	La vérification porte sur le fichier tel qu'il était au dernier enregistrement, pas sur les modifications en cours.
+Controlla la revoca su internet	Vérifier la révocation sur internet
+Un certificato si può annullare prima della scadenza: per saperlo bisogna chiederlo a chi l'ha emesso, che vedrà il numero del certificato 	Un certificat peut être annulé avant son expiration : pour le savoir il faut le demander à son émetteur, qui verra le numéro du certificat 
+e il tuo indirizzo di rete, mai il documento.	et votre adresse réseau, jamais le document.
+Stesse regole di P7MReader, con la Trusted List italiana inclusa nell'app.	Mêmes règles que P7MReader, avec la Trusted List italienne incluse dans l'app.
+Verificata	Vérifiée
+Verificata, revoca non controllata	Vérifiée, révocation non contrôlée
+Da valutare	À évaluer
+Non valida	Non valide
+Non determinabile	Indéterminable
+Marca temporale	Horodatage
+Emesso da {0}	Émis par {0}
+in regola	en règle
+attenzione	attention
+errore	erreur
+informazione	information
+Motivo	Motif
+Luogo	Lieu
+Codice	Code
+Campo	Champ
+Indicazione ETSI	Indication ETSI
+Tutti i controlli	Tous les contrôles
+Nascondi i controlli	Masquer les contrôles
+Riquadro per firmare: disegna con il dito o con la penna	Cadre pour signer : dessinez au doigt ou au stylet
+Tocca dove metterlo. Resta in mano per i prossimi.	Touchez où le mettre. Il reste en main pour les suivants.
+Metti la tua firma a mano	Mettre votre signature manuscrite
+Scrivi un testo	Écrire un texte
+Tocca dove scrivere.	Touchez où écrire.
+Spunta	Coche
+Crocetta	Croix
+Data	Date
+Metti la data di oggi	Mettre la date du jour
+Tocca dove mettere la data di oggi.	Touchez où mettre la date du jour.
+Pallino	Point
+Metti un timbro	Mettre un tampon
+Metti un'immagine, per esempio una firma già pronta	Mettre une image, par exemple une signature déjà prête
+Tocca dove mettere l'immagine.	Touchez où mettre l'image.
+Digitale	Numérique
+Firma digitale con certificato	Signature numérique avec certificat
+Tocca dove mettere la firma.	Touchez où mettre la signature.
+Restano solo su questo dispositivo.	Elles restent seulement sur cet appareil.
+Firma {0}	Signature {0}
+Elimina la firma {0}	Supprimer la signature {0}
+Eliminare questa firma?	Supprimer cette signature ?
+Quelle già messe nei documenti restano.	Celles déjà mises dans les documents restent.
+Le tue firme	Vos signatures
+Nuova firma	Nouvelle signature
+Usa la firma	Utiliser la signature
+Ricordala per la prossima volta	La retenir pour la prochaine fois
+Firma qui	Signez ici
+È il disegno della tua firma: va bene per moduli e ricevute, ma non è una firma digitale con valore legale pieno. 	C'est le dessin de votre signature : il convient aux formulaires et aux reçus, mais ce n'est pas une signature numérique à pleine valeur légale. 
+Se disegnare è scomodo, «Testo» scrive il nome e «Immagine» usa la foto di una firma.	Si dessiner est malcommode, « Texte » écrit le nom et « Image » utilise la photo d'une signature.
+Cancella	Effacer
+Tocca dove mettere il timbro.	Touchez où mettre le tampon.
+Un testo tuo	Un texte à vous
+Aggiungi la data di oggi	Ajouter la date du jour
+Timbro personale	Tampon personnel
+Usa il testo	Utiliser le texte
+Scrivi il testo del timbro	Saisissez le texte du tampon
+Il file scelto non è un certificato	Le fichier choisi n'est pas un certificat
+Password del certificato	Mot de passe du certificat
+Serve solo per questa firma: Pergamena non la conserva.	Il sert seulement pour cette signature : Pergamena ne le conserve pas.
+Emesso da {0}\nValido fino al {1}	Émis par {0}\nValide jusqu'au {1}
+Si possono firmare così solo i PDF	Seuls les PDF peuvent être signés ainsi
+Serve il file del certificato, con estensione .p12 o .pfx, e la sua password. 	Il faut le fichier du certificat, avec l'extension .p12 ou .pfx, et son mot de passe. 
+Le firme con smart card, chiavetta o a distanza (come quelle qualificate di Aruba, InfoCert o Poste) hanno bisogno dei programmi del fornitore: qui non funzionano.	Les signatures par carte à puce, clé ou à distance (comme les signatures qualifiées d'Aruba, InfoCert ou Poste) ont besoin des programmes du fournisseur : elles ne fonctionnent pas ici.
+Scegli il certificato	Choisir le certificat
+Per esempio: approvazione	Par exemple : approbation
+Per esempio: Milano	Par exemple : Milan
+Mostra la firma sulla pagina	Montrer la signature sur la page
+Aggiungi la mia firma a mano	Ajouter ma signature manuscrite
+Blocca il documento: dopo, ogni modifica risulterà non valida	Verrouiller le document : ensuite, toute modification le rendra non valide
+Motivo, se vuoi	Motif, si vous voulez
+Luogo, se vuoi	Lieu, si vous voulez
+Posto della firma	Emplacement de la signature
+Trascina il riquadro, oppure tocca la pagina dove lo vuoi.	Faites glisser le cadre, ou touchez la page où vous le voulez.
+Firmo il documento	Signature du document
+da firmare-{0}.pdf	à signer-{0}.pdf
+Firmato	Signé
+La firma è nel documento, che va ancora salvato. Conviene salvarne una copia con un nuovo nome e tenere l'originale.	La signature est dans le document, qui doit encore être enregistré. Mieux vaut en enregistrer une copie sous un nouveau nom et garder l'original.
+Salva una copia	Enregistrer une copie
+Più tardi	Plus tard
+Firma in un file .p7m	Signer dans un fichier .p7m
+Il documento finisce intero dentro la busta firmata. Per leggerlo serve un programma che apra i .p7m, come Pergamena.	Le document entier va dans l'enveloppe signée. Pour le lire il faut un programme qui ouvre les .p7m, comme Pergamena.
+Crea il file	Créer le fichier
+Lettura della firma	Lecture de la signature
+firma non leggibile ({0})	signature illisible ({0})
+Sconosciuto	Inconnu
+Il file non è una busta P7M valida	Le fichier n'est pas une enveloppe P7M valide
+la controfirma corrisponde alla firma	la contre-signature correspond à la signature
+impronta o firma crittografica non valide	empreinte ou signature cryptographique non valides
+l'impronta non corrisponde alla firma controfirmata	l'empreinte ne correspond pas à la signature contresignée
+firma detached: documento originale non incluso nel file	signature détachée : document d'origine non inclus dans le fichier
+impronta e firma crittografica verificate: documento integro	empreinte et signature cryptographique vérifiées : document intègre
+firma crittografica non valida: documento alterato o firma corrotta	signature cryptographique non valide : document altéré ou signature corrompue
+l'impronta del contenuto non corrisponde: documento alterato dopo la firma	l'empreinte du contenu ne correspond pas : document altéré après la signature
+verifica non eseguibile ({0})	vérification impossible ({0})
+Integrità del documento	Intégrité du document
+Busta interna {0}	Enveloppe interne {0}
+dichiarata nella firma	déclarée dans la signature
+Controfirma	Contre-signature
+la firma lascia scoperta una parte del file	la signature laisse une partie du fichier à découvert
+marca temporale	horodatage
+dichiarata nel PDF	déclarée dans le PDF
+marca del documento: {0}	horodatage du document : {0}
+marca del documento non valida: {0}	horodatage du document non valide : {0}
+Marca temporale del documento	Horodatage du document
+Firma valida e qualificata eIDAS: integrità, certificato, catena e qualificazione verificati	Signature valide et qualifiée eIDAS : intégrité, certificat, chaîne et qualification vérifiés
+Firma valida: integrità, certificato e catena di fiducia verificati	Signature valide : intégrité, certificat et chaîne de confiance vérifiés
+Certificato	Certificat
+non presente nella firma	absent de la signature
+impronta e firma crittografica verificate	empreinte et signature cryptographique vérifiées
+impronta o firma crittografica non valide: documento alterato o firma corrotta	empreinte ou signature cryptographique non valides : document altéré ou signature corrompue
+certificato del firmatario assente	certificat du signataire absent
+Modifiche dopo la firma	Modifications après la signature
+La firma copre l'intero file: documento non modificato dopo la firma	La signature couvre tout le fichier : document non modifié après la signature
+La firma non copre l'intero file	La signature ne couvre pas tout le fichier
+Documento non modificato dopo la firma	Document non modifié après la signature
+Dopo la firma sono state aggiunte modifiche consentite (aggiornamenti di validazione a lungo termine)	Des modifications autorisées ont été ajoutées après la signature (mises à jour de validation à long terme)
+Dopo la firma sono state aggiunte modifiche consentite (compilazione di moduli)	Des modifications autorisées ont été ajoutées après la signature (remplissage de formulaires)
+Il documento contiene modifiche che il firmatario non ha ammesso	Le document contient des modifications que le signataire n'a pas admises
+Il documento risulta MODIFICATO dopo la firma	Le document a été MODIFIÉ après la signature
+Il file è cresciuto dopo la firma e le aggiunte non si riescono a esaminare	Le fichier a grossi après la signature et les ajouts ne peuvent pas être examinés
+Legame firma-certificato	Lien signature-certificat
+attributo signing-certificate assente	attribut signing-certificate absent
+l'attributo signing-certificate corrisponde al certificato usato	l'attribut signing-certificate correspond au certificat utilisé
+l'attributo signing-certificate indica un certificato diverso da quello usato	l'attribut signing-certificate indique un certificat différent de celui utilisé
+assente: la data di firma è solo dichiarata	absent : la date de signature est seulement déclarée
+l'impronta della marca non corrisponde alla firma: marca non valida	l'empreinte de l'horodatage ne correspond pas à la signature : horodatage non valide
+certificato della TSA non incluso nella marca	certificat de la TSA non inclus dans l'horodatage
+firma della marca non valida	signature de l'horodatage non valide
+certificato TSA non attendibile: {0}	certificat TSA non fiable : {0}
+catena sconosciuta	chaîne inconnue
+marca {0} emessa da {1} il {2}	horodatage {0} émis par {1} le {2}
+temporale qualificata eIDAS	qualifié eIDAS
+valida	valide
+marca non verificabile ({0})	horodatage non vérifiable ({0})
+Revoca	Révocation
+non controllata: il controllo in rete è spento	non contrôlée : le contrôle en ligne est désactivé
+certificato REVOCATO	certificat RÉVOQUÉ
+certificato dell'autorità «{0}» REVOCATO	certificat de l'autorité « {0} » RÉVOQUÉ
+{0} il {1}	{0} le {1}
+stato non determinabile: server OCSP/CRL non raggiungibili o senza risposta utile	état indéterminable : serveurs OCSP/CRL injoignables ou sans réponse utile
+nessuna revoca risultante da OCSP/CRL	aucune révocation selon OCSP/CRL
+dal {0} al {1}	du {0} au {1}
+Validità del certificato	Validité du certificat
+valido al momento della marca ({0})	valide au moment de l'horodatage ({0})
+valido alla data della marca temporale, {0} ({1})	valide à la date de l'horodatage, {0} ({1})
+scaduto il {0}: valido solo alla data di firma dichiarata dal firmatario, senza marca temporale opponibile	expiré le {0} : valide seulement à la date de signature déclarée par le signataire, sans horodatage opposable
+in corso di validità ({0})	en cours de validité ({0})
+Catena di fiducia	Chaîne de confiance
+il certificato «{0}» non era valido al {1}	le certificat « {0} » n'était pas valide au {1}
+«{0}» non è un'autorità di certificazione	« {0} » n'est pas une autorité de certification
+la firma del certificato «{0}» non corrisponde all'emittente	la signature du certificat « {0} » ne correspond pas à l'émetteur
+il certificato non è abilitato alle marche temporali	le certificat n'est pas habilité aux horodatages
+non ancora valido (dal {0})	pas encore valide (à partir du {0})
+scaduto il {0}, nessuna data utile per valutarlo	expiré le {0}, aucune date utile pour l'évaluer
+certificato autofirmato: nessuna autorità di certificazione attendibile ne garantisce l'identità	certificat auto-signé : aucune autorité de certification fiable n'en garantit l'identité
+catena completa fino a «{0}», radice non presente tra quelle attendibili	chaîne complète jusqu'à « {0} », racine absente des racines fiables
+l'emittente «{0}» non è tra le autorità attendibili (Trusted List AgID, archivio di sistema)	l'émetteur « {0} » n'est pas parmi les autorités fiables (Trusted List AgID, magasin du système)
+non verificata: {0}	non vérifiée : {0}
+Trusted List AgID	Trusted List AgID
+verificata sull'archivio di sistema	vérifiée sur le magasin du système
+certificatore non presente nella lista	certificateur absent de la liste
+verificata fino a «{0}»	vérifiée jusqu'à « {0} »
+al {0} il servizio «{1}» non era ancora nella lista	au {0} le service « {1} » n'était pas encore dans la liste
+«{0}»: servizio {1} {2} al {3}	« {0} » : service {1} {2} au {3}
+«{0}»: al {1} il servizio {2} risultava {3} (dal {4})	« {0} » : au {1} le service {2} était {3} (depuis le {4})
+. Lista scaduta il {0}: aggiorna l'app	. Liste expirée le {0} : mettez l'app à jour
+Qualificazione eIDAS	Qualification eIDAS
+servizio di marca temporale qualificato (TSA/QTST) attivo al {0}	service d'horodatage qualifié (TSA/QTST) actif au {0}
+marca temporale non qualificata secondo la Trusted List	horodatage non qualifié selon la Trusted List
+il certificato si dichiara qualificato, ma il certificatore non è tra i servizi qualificati della Trusted List	le certificat se déclare qualifié, mais le certificateur n'est pas parmi les services qualifiés de la Trusted List
+certificato non qualificato: firma elettronica avanzata	certificat non qualifié : signature électronique avancée
+al {0} il servizio qualificato del certificatore non era attivo: la firma non è qualificata	au {0} le service qualifié du certificateur n'était pas actif : la signature n'est pas qualifiée
+la Trusted List non conferma la qualificazione dichiarata dal certificato	la Trusted List ne confirme pas la qualification déclarée par le certificat
+certificato non qualificato secondo la Trusted List	certificat non qualifié selon la Trusted List
+dispositivo qualificato gestito dal prestatore (firma remota)	dispositif qualifié géré par le prestataire (signature à distance)
+dispositivo qualificato (QSCD)	dispositif qualifié (QSCD)
+firma elettronica qualificata (QES): certificato qualificato su {0}	signature électronique qualifiée (QES) : certificat qualifié sur {0}
+firma elettronica avanzata con certificato qualificato (AdES/QC): nessun dispositivo qualificato	signature électronique avancée avec certificat qualifié (AdES/QC) : aucun dispositif qualifié
+sigillo elettronico qualificato: certificato qualificato su {0}	cachet électronique qualifié : certificat qualifié sur {0}
+sigillo elettronico avanzato con certificato qualificato (AdES/QC): nessun dispositivo qualificato	cachet électronique avancé avec certificat qualifié (AdES/QC) : aucun dispositif qualifié
+certificato qualificato per siti web (QWAC): non è destinato alla firma di documenti	certificat qualifié pour sites web (QWAC) : il n'est pas destiné à la signature de documents
+certificato qualificato di tipo non determinabile dalla Trusted List	certificat qualifié d'un type que la Trusted List ne permet pas de déterminer
+impronta {0}	empreinte {0}
+chiave RSA a {0} bit	clé RSA de {0} bits
+Algoritmi	Algorithmes
+algoritmi oggi considerati deboli: {0}	algorithmes aujourd'hui considérés comme faibles : {0}
+Uso della chiave	Usage de la clé
+estensione keyUsage assente	extension keyUsage absente
+chiave abilitata alla firma con non ripudio	clé habilitée à la signature avec non-répudiation
+chiave abilitata alla firma digitale (senza non ripudio)	clé habilitée à la signature numérique (sans non-répudiation)
+il certificato non è abilitato alla firma	le certificat n'est pas habilité à la signature
+Data di firma	Date de signature
+la data dichiarata ({0}) {1}	la date déclarée ({0}) {1}
+è nel futuro	est dans le futur
+precede l'inizio di validità del certificato	précède le début de validité du certificat
+è successiva alla scadenza del certificato	est postérieure à l'expiration du certificat
+firma crittografica	signature cryptographique
+non ancora valido	pas encore valide
+non verificata	non vérifiée
+qualificato	qualifié
+ritirato	retiré
+accreditato	accrédité
+sotto vigilanza	sous supervision
+vigilanza in cessazione	supervision en cessation
+vigilanza cessata	supervision cessée
+vigilanza revocata	supervision révoquée
+accreditamento cessato	accréditation cessée
+accreditamento revocato	accréditation révoquée
+riconosciuto a livello nazionale	reconnu au niveau national
+dismesso a livello nazionale	abandonné au niveau national
+La password del certificato non è giusta	Le mot de passe du certificat n'est pas le bon
+Certificato senza nome	Certificat sans nom
+Il certificato è scaduto: chi verifica vedrà la firma come non valida.	Le certificat a expiré : qui vérifie verra la signature comme non valide.
+Il certificato non è ancora valido.	Le certificat n'est pas encore valide.
+Il certificato non è fatto per firmare documenti.	Le certificat n'est pas fait pour signer des documents.
+È un certificato fatto in casa: garantisce che il documento non è cambiato, ma non chi sei.	C'est un certificat fait maison : il garantit que le document n'a pas changé, mais pas qui vous êtes.
+Il tipo di chiave {0} non è supportato	Le type de clé {0} n'est pas pris en charge
+Il file non è un certificato .p12 o .pfx leggibile	Le fichier n'est pas un certificat .p12 ou .pfx lisible
+Nel file c'è un certificato ma non la chiave per firmare	Le fichier contient un certificat mais pas la clé pour signer
+La chiave non si riesce a leggere	La clé ne peut pas être lue
+Nel file manca il certificato	Il manque le certificat dans le fichier
+Questo documento è danneggiato: salvane prima una copia, poi firma quella	Ce document est endommagé : enregistrez-en d'abord une copie, puis signez celle-ci
+Si può bloccare solo un documento che non ha ancora firme	On ne peut verrouiller qu'un document qui n'a pas encore de signatures
+Chi ha firmato prima ha bloccato il documento: un'altra firma lo renderebbe non valido	Un signataire précédent a verrouillé le document : une autre signature le rendrait non valide
+Firmato digitalmente da	Signé numériquement par
+il 	le 
+Non riesco a preparare la firma. Se il documento ha una password, toglila e riprova	Impossible de préparer la signature. Si le document a un mot de passe, retirez-le et réessayez
+La firma occupa più spazio del previsto	La signature occupe plus de place que prévu
+Segno di spunta	Coche
+Fissa annotazioni	Aplatir les annotations
+Salva con nome	Enregistrer sous
+copia	copie
+invia manda	envoyer partager
+Stampa	Imprimer
+titolo autore metadati peso	titre auteur métadonnées poids
+ascolta dislessia	écouter dyslexie
+trova	trouver
+Indice e segnalibri	Sommaire et signets
+scuro notte seppia	sombre nuit sépia
+Mostra i margini	Afficher les marges
+Nascondi i margini	Masquer les marges
+bianchi ritaglia	blancs rogner
+Tolgo i margini bianchi dallo schermo: il documento non cambia	Je retire les marges blanches de l'écran : le document ne change pas
+ocr scansione tesseract	ocr scan numérisation tesseract
+Elenco delle note	Liste des notes
+annotazioni commenti	annotations commentaires
+evidenzia disegna	surligner dessiner
+Fissa le annotazioni	Aplatir les annotations
+appiattisci moduli	aplatir formulaires
+modulo timbro data	formulaire tampon date
+certificato p12 pades	certificat p12 pades
+cades busta	cades enveloppe
+editor riscrivi	éditeur réécrire
+sposta ruota elimina estrai	déplacer pivoter supprimer extraire
+Aggiungi un PDF in fondo	Ajouter un PDF à la fin
+unisci inserisci	fusionner insérer
+Ritaglia i margini	Rogner les marges
+intestazione piè	en-tête pied
+opuscolo libretto	livret brochure
+Solo testo	Texte seul
+png foto	png photo
+converti epub word excel writer	convertir epub word excel writer
+comprimi riduci	compresser réduire
+digitale	numérique
+Togli la password	Retirer le mot de passe
+Metti una password	Mettre un mot de passe
+proteggi cifra	protéger chiffrer
+differenze versioni	différences versions
+censura redazione	censure caviardage
+Dalla pagina	De la page
+Alla pagina	À la page
+Per esempio 1-3, 8. Vuoto: tutte	Par exemple 1-3, 8. Vide : toutes
+Elenco di pagine	Liste de pages
+Tutte	Toutes
+Questa	Celle-ci
+Da… a…	De… à…
+Elenco	Liste
+Scrivi numeri da 1 a {0}, per esempio 1-3, 8	Écrivez des nombres de 1 à {0}, par exemple 1-3, 8
+Annulla	Annuler
+Peso	Poids
+Cifrato	Chiffré
+sì	oui
+no	non
+Salva i dati	Enregistrer les données
+Da sinistra	Depuis la gauche
+Da destra	Depuis la droite
+Dal basso	Depuis le bas
+Ritaglia	Rogner
+Quanto togliere da ogni lato. Il contenuto tagliato resta nel file, nascosto: per cancellarlo davvero serve «Oscura».	Combien retirer de chaque côté. Le contenu coupé reste dans le fichier, caché : pour l'effacer vraiment il faut « Caviarder ».
+{0} mm	{0} mm
+Rimetti i margini originali	Remettre les marges d'origine
+Margini originali rimessi	Marges d'origine remises
+Intensità	Intensité
+In diagonale	En diagonale
+Dietro al contenuto	Derrière le contenu
+Che cosa scrivere	Quoi écrire
+# diventa il numero della pagina e ## il totale, per esempio «Pagina # di ##».	# devient le numéro de la page et ## le total, par exemple « Page # sur ## ».
+Posizione	Position
+Primo numero	Premier numéro
+Corpo	Corps
+{0} {1}.pdf	{0} {1}.pdf
+opuscolo	livret
+impaginato	imposé
+Fissare annotazioni e campi?	Aplatir annotations et champs ?
+Evidenziazioni, scritte, timbri e campi compilati diventano parte della pagina: si vedono ovunque allo stesso modo ma non si cambiano più.	Surlignages, écritures, tampons et champs remplis deviennent une partie de la page : ils se voient partout de la même façon mais ne se changent plus.
+Fissa	Aplatir
+Non c'era niente da fissare	Il n'y avait rien à aplatir
+Fatto: {0} elementi fissati	Terminé : {0} éléments aplatis
+Pagine per file	Pages par fichier
+Ogni tot pagine	Toutes les tant de pages
+Per capitoli ({0})	Par chapitres ({0})
+Scegli la cartella	Choisir le dossier
+Ogni parte diventa un nuovo PDF. Questo documento non cambia.	Chaque partie devient un nouveau PDF. Ce document ne change pas.
+Modo	Mode
+{0} pagina {1}	{0} page {1}
+{0} pagine {1}-{2}	{0} pages {1}-{2}
+Divido il documento	Division du document
+Interrotto: {0} file già scritti	Interrompu : {0} fichiers déjà écrits
+Un file scritto	Un fichier écrit
+{0} file scritti	{0} fichiers écrits
+File {0} di {1}	Fichier {0} sur {1}
+La cartella scelta non accetta nuovi file	Le dossier choisi n'accepte pas de nouveaux fichiers
+Paragrafi interi con il loro carattere e colore, titoli, tabelle vere e immagini, in ordine di lettura. È il documento più comodo da correggere.	Paragraphes entiers avec leur police et leur couleur, titres, vrais tableaux et images, dans l'ordre de lecture. C'est le document le plus commode à corriger.
+Ogni riga resta dov'era nella pagina, dentro riquadri di testo. Somiglia di più all'originale ma si corregge peggio, e le tabelle non sono tabelle.	Chaque ligne reste où elle était dans la page, dans des zones de texte. Cela ressemble davantage à l'original mais se corrige moins bien, et les tableaux ne sont pas des tableaux.
+Esporta in Word	Exporter vers Word
+Esporta	Exporter
+Da modificare	À modifier
+Uguale alla pagina	Identique à la page
+Tipo di documento	Type de document
+Piccole	Petites
+Medie	Moyennes
+Grandi	Grandes
+Grandezza	Taille
+{0} pagina {1}.png	{0} page {1}.png
+Esporto le pagine	Exportation des pages
+{0} leggero.pdf	{0} léger.pdf
+Da {0} a {1}	De {0} à {1}
+Confronta con un altro documento	Comparer avec un autre document
+Scegli la versione di prima. Qui sopra segno in verde le parole nuove e metto una nota rossa dove manca qualcosa. Sono annotazioni: si possono annullare.	Choisissez la version d'avant. Ici je marque en vert les mots nouveaux et je mets une note rouge là où il manque quelque chose. Ce sont des annotations : elles peuvent être annulées.
+Scegli il file	Choisir le fichier
+Confronto	Comparaison
+L'altro documento è protetto da una password: toglila prima di confrontarlo.	L'autre document est protégé par un mot de passe : retirez-le avant de le comparer.
+Confronto finito	Comparaison terminée
+Il testo dei due documenti è uguale.	Le texte des deux documents est identique.
+Parole nuove: {0}\nParole tolte: {1}\n\nLe trovi una per una nell'elenco delle note.	Mots nouveaux : {0}\nMots retirés : {1}\n\nVous les trouverez un par un dans la liste des notes.
+Riconoscimento non disponibile	Reconnaissance indisponible
+Il motore Tesseract incluso funziona sui processori ARM a 64 bit, cioè su quasi tutti i telefoni e tablet dal 2017 in poi. Questo dispositivo ne ha un altro.	Le moteur Tesseract inclus fonctionne sur les processeurs ARM 64 bits, c'est-à-dire sur presque tous les téléphones et tablettes depuis 2017. Cet appareil en a un autre.
+Legge le parole nelle pagine scansionate, così si cercano, si copiano e si ascoltano. Lavora sul dispositivo, senza internet. Qualche secondo per pagina.	Lit les mots dans les pages numérisées, pour pouvoir les chercher, les copier et les écouter. Fonctionne sur l'appareil, sans internet. Quelques secondes par page.
+Altre lingue	Autres langues
+Salta le pagine che hanno già il testo	Sauter les pages qui ont déjà du texte
+Comincia	Commencer
+Italiano e inglese sono già nell'app. Le altre lingue si scaricano dal deposito pubblico di Tesseract su GitHub: arriva solo il file della lingua, le tue pagine restano sul dispositivo.	L'italien et l'anglais sont déjà dans l'app. Les autres langues se téléchargent depuis le dépôt public de Tesseract sur GitHub : seul le fichier de la langue arrive, vos pages restent sur l'appareil.
+Già scaricata: tocca per toglierla	Déjà téléchargée : touchez pour la retirer
+Scarica, {0}	Télécharger, {0}
+Scarico {0}	Téléchargement de {0}
+{0} per cento	{0} pour cent
+Lingua non scaricata	Langue non téléchargée
+Non riesco a raggiungere internet.	Impossible de joindre internet.
+Riconosco il testo	Reconnaissance du texte
+Nessuna pagina da riconoscere: il testo c'è già	Aucune page à reconnaître : le texte est déjà là
+Non ho trovato parole leggibili	Je n'ai pas trouvé de mots lisibles
+{0} parole riconosciute in 	{0} mots reconnus sur 
+una pagina	une page
+{0} pagine	{0} pages
+Pagina {0}, {1} di {2}	Page {0}, {1} sur {2}
+Non è una Trusted List	Ce n'est pas une Trusted List
+Trusted List senza certificati	Trusted List sans certificats
+Chiaro	Clair
+Intermedio	Intermédiaire
+Scuro	Sombre
+Alto contrasto	Contraste élevé
+{0}, meno	{0}, moins
+{0}, più	{0}, plus
+{0}, da {1} a {2}	{0}, de {1} à {2}
+Interrompi	Interrompre
+Chiudi	Fermer
+Ho capito	J'ai compris
+Conferma	Confirmer

@@ -145,9 +145,9 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
     fun title(): String = doc.getMetaData(Document.META_INFO_TITLE)?.trim().orEmpty()
 
     fun info(): List<Pair<String, String>> = listOf(
-        "Titolo" to Document.META_INFO_TITLE, "Autore" to Document.META_INFO_AUTHOR,
-        "Argomento" to Document.META_INFO_SUBJECT, "Programma" to Document.META_INFO_CREATOR,
-        "Formato" to Document.META_FORMAT, "Protezione" to Document.META_ENCRYPTION,
+        t("Titolo") to Document.META_INFO_TITLE, t("Autore") to Document.META_INFO_AUTHOR,
+        t("Argomento") to Document.META_INFO_SUBJECT, t("Programma") to Document.META_INFO_CREATOR,
+        t("Formato") to Document.META_FORMAT, t("Protezione") to Document.META_ENCRYPTION,
     ).mapNotNull { (name, key) -> doc.getMetaData(key)?.trim()?.takeIf(String::isNotEmpty)?.let { name to it } }
 
     val encrypted get() = pdf != null && doc.getMetaData(Document.META_ENCRYPTION).let { it != null && it != "None" }
@@ -257,7 +257,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             for (e in items.orEmpty()) {
                 val uri = e.uri.orEmpty()
                 val (page, y) = if (uri.isEmpty() || external(uri)) -1 to 0f else target(uri)
-                out += Entry(e.title?.trim().orEmpty().ifEmpty { "Senza titolo" }, level, page, y, uri)
+                out += Entry(e.title?.trim().orEmpty().ifEmpty { t("Senza titolo") }, level, page, y, uri)
                 if (level < 12) walk(e.down, level + 1)
             }
         }
@@ -314,7 +314,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
 
     /** Una modifica annullabile per intero; se fallisce il documento resta com'era. */
     internal fun <T> edit(name: String, page: Int?, block: (PDFDocument) -> T): T {
-        val d = pdf ?: throw IllegalStateException("Solo i PDF si possono modificare")
+        val d = pdf ?: throw IllegalStateException(t("Solo i PDF si possono modificare"))
         d.beginOperation(name)
         val out = try {
             block(d)
@@ -340,10 +340,10 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
     }
 
     fun mark(sel: Selection, kind: Mark, color: Int) = when (kind) {
-        Mark.HIGHLIGHT -> markup(sel, PDFAnnotation.TYPE_HIGHLIGHT, "Evidenzia", color)
-        Mark.UNDERLINE -> markup(sel, PDFAnnotation.TYPE_UNDERLINE, "Sottolinea", color)
-        Mark.STRIKE -> markup(sel, PDFAnnotation.TYPE_STRIKE_OUT, "Barra", color)
-        Mark.REDACT -> markup(sel, PDFAnnotation.TYPE_REDACT, "Segna da oscurare", null)
+        Mark.HIGHLIGHT -> markup(sel, PDFAnnotation.TYPE_HIGHLIGHT, t("Evidenzia"), color)
+        Mark.UNDERLINE -> markup(sel, PDFAnnotation.TYPE_UNDERLINE, t("Sottolinea"), color)
+        Mark.STRIKE -> markup(sel, PDFAnnotation.TYPE_STRIKE_OUT, t("Barra"), color)
+        Mark.REDACT -> markup(sel, PDFAnnotation.TYPE_REDACT, t("Segna da oscurare"), null)
     }
 
     private fun markup(sel: Selection, type: Int, name: String, color: Int?) = create(sel.page, type, name) { a, o ->
@@ -351,12 +351,12 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         a.quadPoints = sel.boxes.map { Quad(Rect(it.x0 + o.x0, it.y0 + o.y0, it.x1 + o.x0, it.y1 + o.y0)) }.toTypedArray()
     }
 
-    fun redactArea(i: Int, b: Box) = create(i, PDFAnnotation.TYPE_REDACT, "Segna da oscurare") { a, o ->
+    fun redactArea(i: Int, b: Box) = create(i, PDFAnnotation.TYPE_REDACT, t("Segna da oscurare")) { a, o ->
         a.rect = Rect(b.x0 + o.x0, b.y0 + o.y0, b.x1 + o.x0, b.y1 + o.y0)
     }
 
     fun ink(i: Int, strokes: List<List<Pair<Float, Float>>>, color: Int, width: Float) =
-        create(i, PDFAnnotation.TYPE_INK, "Disegna") { a, o ->
+        create(i, PDFAnnotation.TYPE_INK, t("Disegna")) { a, o ->
             a.color = rgb(color)
             a.borderWidth = width
             a.inkList = strokes.map { s -> s.map { Point(it.first + o.x0, it.second + o.y0) }.toTypedArray() }.toTypedArray()
@@ -368,7 +368,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             Shape.ELLIPSE -> PDFAnnotation.TYPE_CIRCLE
             else -> PDFAnnotation.TYPE_LINE
         }
-        create(i, type, "Forma") { a, o ->
+        create(i, type, t("Forma")) { a, o ->
             a.color = rgb(color)
             a.borderWidth = width
             if (type == PDFAnnotation.TYPE_LINE) {
@@ -382,7 +382,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
     }
 
     fun textBox(i: Int, x: Float, y: Float, text: String, color: Int, size: Float) =
-        create(i, PDFAnnotation.TYPE_FREE_TEXT, "Casella di testo") { a, o ->
+        create(i, PDFAnnotation.TYPE_FREE_TEXT, t("Casella di testo")) { a, o ->
             a.setDefaultAppearance("Helv", size, rgb(color))
             a.borderWidth = 0f
             a.rect = textRect(text, size, x + o.x0, y + o.y0, o)
@@ -399,7 +399,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
     }
 
     fun stickyNote(i: Int, x: Float, y: Float, text: String, color: Int) =
-        create(i, PDFAnnotation.TYPE_TEXT, "Nota") { a, o ->
+        create(i, PDFAnnotation.TYPE_TEXT, t("Nota")) { a, o ->
             a.color = rgb(color)
             a.rect = Rect(x + o.x0, y + o.y0, x + o.x0 + 20, y + o.y0 + 20)
             a.contents = text
@@ -412,7 +412,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         pdfPage(n.page).update()
     }
 
-    fun setText(n: Note, text: String) = change(n, "Modifica nota") { a ->
+    fun setText(n: Note, text: String) = change(n, t("Modifica nota")) { a ->
         if (a.type == PDFAnnotation.TYPE_FREE_TEXT) {
             val r = a.rect
             val size = a.defaultAppearance.size.let { if (it > 0) it else 12f }
@@ -422,7 +422,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         a.contents = text
     }
 
-    fun setColor(n: Note, color: Int) = change(n, "Cambia colore") { a ->
+    fun setColor(n: Note, color: Int) = change(n, t("Cambia colore")) { a ->
         if (a.type == PDFAnnotation.TYPE_FREE_TEXT) {
             val da = a.defaultAppearance
             a.setDefaultAppearance(da.font, da.size, rgb(color))
@@ -432,7 +432,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
     }
 
     /** Sposta e ridimensiona: i punti dei disegni si riportano nel nuovo riquadro. */
-    fun place(n: Note, to: Box) = change(n, "Sposta") { a ->
+    fun place(n: Note, to: Box) = change(n, t("Sposta")) { a ->
         val o = pdfPage(n.page).bounds
         val from = n.box
         val fx = if (from.width > 1) to.width / from.width else 1f
@@ -455,7 +455,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         a.`object`.put("Rect", list)
     }
 
-    fun delete(n: Note) = edit("Elimina annotazione", n.page) {
+    fun delete(n: Note) = edit(t("Elimina annotazione"), n.page) {
         pdfPage(n.page).deleteAnnotation(annots(n.page)[n.index])
     }
 
@@ -476,7 +476,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             val strokes = a.inkList
             val hit = strokes.indexOfFirst { s -> near(s, x + o.x0, y + o.y0, slack + a.border / 2) }
             if (hit < 0) continue
-            if (strokes.size == 1) delete(Note(i, k, a.type, a.bounds.box(o), "", 0, false)) else edit("Cancella tratto", i) {
+            if (strokes.size == 1) delete(Note(i, k, a.type, a.bounds.box(o), "", 0, false)) else edit(t("Cancella tratto"), i) {
                 a.inkList = strokes.filterIndexed { n, _ -> n != hit }.toTypedArray()
                 a.update()
                 pdfPage(i).update()
@@ -543,20 +543,20 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         }
     }
 
-    fun fill(f: Field, value: String) = edit("Compila modulo", null) {
+    fun fill(f: Field, value: String) = edit(t("Compila modulo"), null) {
         val w = widgets(f.page)[f.index]
         if (w.isChoice) w.setChoiceValue(value) else w.setTextValue(value)
         pdfPage(f.page).update()
     }
 
-    fun toggle(f: Field) = edit("Compila modulo", null) {
+    fun toggle(f: Field) = edit(t("Compila modulo"), null) {
         widgets(f.page)[f.index].toggle()
         pdfPage(f.page).update()
     }
 
     // ---- pagine
 
-    fun rotate(list: Collection<Int>, by: Int) = edit("Ruota pagine", null) { d ->
+    fun rotate(list: Collection<Int>, by: Int) = edit(t("Ruota pagine"), null) { d ->
         for (i in list) {
             val p = d.findPage(i)
             val now = p.getInheritable("Rotate")?.takeIf { it.isNumber }?.asInteger() ?: 0
@@ -567,8 +567,8 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
     fun deletePages(list: Collection<Int>) {
         val gone = list.toSet()
         val keep = (0 until pageCount).filter { it !in gone }
-        require(keep.isNotEmpty()) { "Almeno una pagina deve restare" }
-        arrange(keep, "Elimina pagine")
+        require(keep.isNotEmpty()) { t("Almeno una pagina deve restare") }
+        arrange(keep, t("Elimina pagine"))
     }
 
     /** Sposta le pagine scelte, in ordine, prima della pagina [before] (contata prima dello spostamento). */
@@ -576,7 +576,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         val moving = list.sorted()
         val rest = (0 until pageCount).filter { it !in moving }
         val at = rest.count { it < before }
-        arrange(rest.take(at) + moving + rest.drop(at), "Sposta pagine")
+        arrange(rest.take(at) + moving + rest.drop(at), t("Sposta pagine"))
         return at
     }
 
@@ -585,7 +585,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         it.rearrangePages(order.toIntArray())
     }
 
-    fun duplicate(list: Collection<Int>) = edit("Duplica pagine", null) { d ->
+    fun duplicate(list: Collection<Int>) = edit(t("Duplica pagine"), null) { d ->
         for (i in list.sortedDescending()) d.place(i + 1, d.register(copyPage(d, d.findPage(i))))
     }
 
@@ -599,17 +599,17 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
 
     fun insertBlank(at: Int) {
         val (w, h) = size((at - 1).coerceIn(0, pageCount - 1))
-        edit("Pagina vuota", null) { d -> d.place(at, d.addPage(Rect(0f, 0f, w, h), 0, d.newDictionary(), "")) }
+        edit(t("Pagina vuota"), null) { d -> d.place(at, d.addPage(Rect(0f, 0f, w, h), 0, d.newDictionary(), "")) }
     }
 
     /** Inserisce un PDF o un'immagine prima della pagina [at]; restituisce quante pagine sono state aggiunte. */
     fun insertFile(at: Int, src: File, password: String? = null): Int = open(src, password).use { other ->
-        edit("Inserisci file", null) { d -> append(d, other, at) }
+        edit(t("Inserisci file"), null) { d -> append(d, other, at) }
     }
 
     /** Copia le pagine scelte in un nuovo file. */
     fun extract(list: Collection<Int>, out: File) {
-        val d = pdf ?: throw IllegalStateException("Solo i PDF si possono dividere")
+        val d = pdf ?: throw IllegalStateException(t("Solo i PDF si possono dividere"))
         val target = PDFDocument()
         try {
             val map = target.newPDFGraftMap()
@@ -710,13 +710,13 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
 
     /** Copia riscritta per intero, più leggera e senza residui delle versioni precedenti. */
     fun saveClean(out: File, password: String? = null) {
-        compact(pdf ?: throw IllegalStateException("Solo i PDF"), out, CLEAN)
+        compact(pdf ?: throw IllegalStateException(t("Solo i PDF")), out, CLEAN)
         verify(out, password)
     }
 
     /** Copia protetta con AES-256, oppure senza password se [user] è vuota. */
     fun saveProtected(out: File, user: String, owner: String, allowPrint: Boolean, allowCopy: Boolean, allowEdit: Boolean) {
-        val d = pdf ?: throw IllegalStateException("Solo i PDF")
+        val d = pdf ?: throw IllegalStateException(t("Solo i PDF"))
         if (user.isEmpty()) {
             compact(d, out, "$CLEAN,decrypt")
             verify(out, null)
@@ -752,9 +752,9 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             // needsPassword() prova la password vuota e fa dimenticare quella giusta: si chiama una volta sola.
             if (d.needsPassword()) {
                 if (password == null) return
-                check(d.authenticatePassword(password)) { "La password del file scritto non corrisponde" }
+                check(d.authenticatePassword(password)) { t("La password del file scritto non corrisponde") }
             }
-            check(d.countPages() == pageCount) { "Il file scritto non è completo" }
+            check(d.countPages() == pageCount) { t("Il file scritto non è completo") }
         } finally {
             d.destroy()
         }
@@ -778,25 +778,25 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             PDFAnnotation.TYPE_LINE)
 
         fun typeName(type: Int) = when (type) {
-            PDFAnnotation.TYPE_TEXT -> "Nota"
-            PDFAnnotation.TYPE_FREE_TEXT -> "Testo"
-            PDFAnnotation.TYPE_LINE -> "Linea"
-            PDFAnnotation.TYPE_SQUARE -> "Rettangolo"
-            PDFAnnotation.TYPE_CIRCLE -> "Ellisse"
-            PDFAnnotation.TYPE_HIGHLIGHT -> "Evidenziazione"
-            PDFAnnotation.TYPE_UNDERLINE, PDFAnnotation.TYPE_SQUIGGLY -> "Sottolineatura"
-            PDFAnnotation.TYPE_STRIKE_OUT -> "Testo barrato"
-            PDFAnnotation.TYPE_REDACT -> "Da oscurare"
-            PDFAnnotation.TYPE_STAMP -> "Timbro"
-            PDFAnnotation.TYPE_INK -> "Disegno"
-            PDFAnnotation.TYPE_FILE_ATTACHMENT -> "Allegato"
-            else -> "Annotazione"
+            PDFAnnotation.TYPE_TEXT -> t("Nota")
+            PDFAnnotation.TYPE_FREE_TEXT -> t("Testo")
+            PDFAnnotation.TYPE_LINE -> t("Linea")
+            PDFAnnotation.TYPE_SQUARE -> t("Rettangolo")
+            PDFAnnotation.TYPE_CIRCLE -> t("Ellisse")
+            PDFAnnotation.TYPE_HIGHLIGHT -> t("Evidenziazione")
+            PDFAnnotation.TYPE_UNDERLINE, PDFAnnotation.TYPE_SQUIGGLY -> t("Sottolineatura")
+            PDFAnnotation.TYPE_STRIKE_OUT -> t("Testo barrato")
+            PDFAnnotation.TYPE_REDACT -> t("Da oscurare")
+            PDFAnnotation.TYPE_STAMP -> t("Timbro")
+            PDFAnnotation.TYPE_INK -> t("Disegno")
+            PDFAnnotation.TYPE_FILE_ATTACHMENT -> t("Allegato")
+            else -> t("Annotazione")
         }
 
         /** MuPDF separa le opzioni con la virgola e usa al massimo 127 byte: meglio dirlo che salvare un'altra password. */
         fun checkPassword(p: String): String? = when {
-            ',' in p -> "La password non può contenere virgole"
-            p.toByteArray().size > 120 -> "La password è troppo lunga"
+            ',' in p -> t("La password non può contenere virgole")
+            p.toByteArray().size > 120 -> t("La password è troppo lunga")
             else -> null
         }
 
@@ -809,7 +809,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
                     throw PasswordNeeded(password != null)
                 }
                 if (doc.isReflowable) if (office?.sheet == true) doc.layout(842f, 595f, 10f) else doc.layout(420f, 595f, 11f)
-                check(doc.countPages() > 0) { "Il documento non ha pagine" }
+                check(doc.countPages() > 0) { t("Il documento non ha pagine") }
                 return Engine(doc, file)
             } catch (e: Throwable) {
                 doc.destroy()
@@ -824,7 +824,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
                 for (f in files) {
                     if (isImage(f)) addImage(d, f) else open(f).use { append(d, it, d.countPages()) }
                 }
-                check(d.countPages() > 0) { "Nessuna pagina da unire" }
+                check(d.countPages() > 0) { t("Nessuna pagina da unire") }
                 d.save(out.path, CLEAN)
             } finally {
                 d.destroy()
@@ -832,7 +832,7 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
         }
 
         private fun append(d: PDFDocument, other: Engine, at: Int): Int {
-            val src = other.pdf ?: throw IllegalArgumentException("Si possono unire solo PDF e immagini")
+            val src = other.pdf ?: throw IllegalArgumentException(t("Si possono unire solo PDF e immagini"))
             val map = d.newPDFGraftMap()
             for (i in 0 until other.pageCount) map.graftPage(at + i, src, i)
             map.destroy()

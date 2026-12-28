@@ -41,11 +41,12 @@ enum class Hue { READ, CONVERT, PAGES, SIGN, EDIT, PROTECT }
 
 /** Le stesse quattro tavolozze della versione per computer. */
 class Palette(
-    val key: String, val label: String, val dark: Boolean, bg: String, surface: String, raised: String, canvas: String, border: String,
+    val key: String, private val name: String, val dark: Boolean, bg: String, surface: String, raised: String, canvas: String, border: String,
     control: String, text: String, muted: String, accent: String, fill: String, onFill: String, tint: String,
     ok: String, warn: String, bad: String, focus: String,
     vararg hues: String,
 ) {
+    val label get() = t(name)
     val bg = Color.parseColor(bg)
     val surface = Color.parseColor(surface)
     val raised = Color.parseColor(raised)
@@ -70,19 +71,19 @@ class Palette(
     companion object {
         val ALL by lazy {
             listOf(
-                Palette("light", "Chiaro", false, "#ede8df", "#fffdf9", "#f5f1e9", "#dcd6ca", "#ded6c8", "#867b6a", "#241e17", "#5e5447",
+                Palette("light", k("Chiaro"), false, "#ede8df", "#fffdf9", "#f5f1e9", "#dcd6ca", "#ded6c8", "#867b6a", "#241e17", "#5e5447",
                     "#a3341f", "#b23a22", "#ffffff", "#fae3db", "#1d6b3d", "#855000", "#b3261e", "#1c5fd1",
                     "#a3341f", "#fae3db", "#1d5a9e", "#dfeaf7", "#1d6b45", "#dcefe3",
                     "#6b3fa0", "#ece3f7", "#865000", "#f8e8cb", "#2f5d66", "#dcecee"),
-                Palette("medium", "Intermedio", true, "#403c38", "#4b4641", "#59534d", "#34302d", "#655e57", "#b4aa9e", "#f8f5f0", "#ded7cd",
+                Palette("medium", k("Intermedio"), true, "#403c38", "#4b4641", "#59534d", "#34302d", "#655e57", "#b4aa9e", "#f8f5f0", "#ded7cd",
                     "#ffcdba", "#ffb39a", "#33150c", "#6a5349", "#a5e3ba", "#ffd890", "#ffc2bb", "#a9ccff",
                     "#ffcdba", "#69503f", "#c3dcff", "#40536d", "#b5ecc8", "#3d5a48",
                     "#e3d0ff", "#574a6d", "#ffe0a3", "#62532f", "#c2eaf1", "#3c585e"),
-                Palette("dark", "Scuro", true, "#141210", "#1e1b18", "#2b2723", "#0e0c0b", "#38332d", "#857b6f", "#f1ece5", "#b3a99c",
+                Palette("dark", k("Scuro"), true, "#141210", "#1e1b18", "#2b2723", "#0e0c0b", "#38332d", "#857b6f", "#f1ece5", "#b3a99c",
                     "#ff9d82", "#ff8a6b", "#2c0f07", "#43271f", "#74d397", "#f2bf62", "#ff938a", "#7db4ff",
                     "#ff9d82", "#43271f", "#8fc1ff", "#1d2f47", "#7fd6a2", "#1c3527",
                     "#cdaaff", "#33264a", "#f2bf62", "#3d2f16", "#8fd3df", "#1a343a"),
-                Palette("contrast", "Alto contrasto", true, "#000000", "#000000", "#000000", "#000000", "#ffffff", "#ffffff", "#ffffff", "#ffffff",
+                Palette("contrast", k("Alto contrasto"), true, "#000000", "#000000", "#000000", "#000000", "#ffffff", "#ffffff", "#ffffff", "#ffffff",
                     "#ffff00", "#ffff00", "#000000", "#3d3d00", "#00ff6a", "#ffff00", "#ff9c9c", "#00ffff",
                     "#ffff00", "#000000", "#ffff00", "#000000", "#ffff00", "#000000",
                     "#ffff00", "#000000", "#ffff00", "#000000", "#ffff00", "#000000"),
@@ -409,11 +410,49 @@ class Ui(val ctx: Activity) {
             more.isEnabled = now < range.last
             change(now)
         }
-        less = iconButton(R.drawable.ic_minus, "$name, meno") { set(now - step) }
-        more = iconButton(R.drawable.ic_plus, "$name, più") { set(now + step) }
+        less = iconButton(R.drawable.ic_minus, t("{0}, meno", name)) { set(now - step) }
+        more = iconButton(R.drawable.ic_plus, t("{0}, più", name)) { set(now + step) }
         less.isEnabled = now > range.first
         more.isEnabled = now < range.last
         add(less, label, more)
+    }
+
+    /** Un numero che si scrive o si cambia di uno alla volta. Vuoto o fuori misura torna dentro i limiti, senza errori. */
+    fun number(name: String, value: Int, range: IntRange, change: (Int) -> Unit): LinearLayout = hbox().apply {
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(0, dp(6), 0, 0)
+        var now = value
+        val box = field("$value", "", InputType.TYPE_CLASS_NUMBER).apply {
+            gravity = Gravity.CENTER
+            contentDescription = t("{0}, da {1} a {2}", name, range.first, range.last)
+            setSelectAllOnFocus(true)
+        }
+        lateinit var less: View
+        lateinit var more: View
+        fun set(v: Int, write: Boolean) {
+            now = v.coerceIn(range)
+            if (write) box.setText("$now")
+            less.isEnabled = now > range.first
+            more.isEnabled = now < range.last
+            change(now)
+        }
+        less = iconButton(R.drawable.ic_minus, t("{0}, meno", name)) { set(now - 1, true) }
+        more = iconButton(R.drawable.ic_plus, t("{0}, più", name)) { set(now + 1, true) }
+        box.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val v = s?.toString()?.toIntOrNull()
+                if (v != now) set(v ?: value, false)
+            }
+        })
+        box.setOnFocusChangeListener { _, has -> if (!has && box.text.toString() != "$now") box.setText("$now") }
+        less.isEnabled = now > range.first
+        more.isEnabled = now < range.last
+        addView(text(name, 15.5f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = dp(4) })
+        addView(less)
+        addView(box, LinearLayout.LayoutParams(dp(84), WRAP_CONTENT))
+        addView(more)
     }
 
     fun labeled(name: String, field: View): LinearLayout = vbox().apply {
@@ -469,7 +508,7 @@ class Ui(val ctx: Activity) {
 
     /** Finestra per i lavori lunghi. [stop] è null se non si possono interrompere. */
     fun progress(title: String, stop: (() -> Unit)?): Progress {
-        val label = text("Un momento…", 16f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val label = text(t("Un momento…"), 16f).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         val bar = android.widget.ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             progressTintList = ColorStateList.valueOf(p.accent)
@@ -479,7 +518,7 @@ class Ui(val ctx: Activity) {
         d = sheet(title, vbox().apply {
             addView(label)
             addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, dp(24)))
-        }, if (stop == null) emptyList() else listOf(button("Interrompi") { stop(); d.dismiss() }), closes = false)
+        }, if (stop == null) emptyList() else listOf(button(t("Interrompi")) { stop(); d.dismiss() }), closes = false)
         d.setCancelable(false)
         return Progress(d, label, bar)
     }
@@ -538,7 +577,7 @@ class Ui(val ctx: Activity) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), dp(12), dp(8), dp(4))
             addView(heading(title, 19f), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            if (closes) addView(iconButton(R.drawable.ic_x, "Chiudi") { d.dismiss() }) else minimumHeight = dp(56)
+            if (closes) addView(iconButton(R.drawable.ic_x, t("Chiudi")) { d.dismiss() }) else minimumHeight = dp(56)
         }
         body.addView(head)
         val inner = FrameLayout(ctx).apply {
@@ -579,7 +618,7 @@ class Ui(val ctx: Activity) {
         return d
     }
 
-    fun confirm(title: String, message: String, yes: String, no: String = "Annulla", other: Pair<String, () -> Unit>? = null, action: () -> Unit) {
+    fun confirm(title: String, message: String, yes: String, no: String = t("Annulla"), other: Pair<String, () -> Unit>? = null, action: () -> Unit) {
         lateinit var d: Dialog
         val list = ArrayList<View>()
         list += button(no) { d.dismiss() }
@@ -590,10 +629,10 @@ class Ui(val ctx: Activity) {
 
     fun message(title: String, message: String) {
         lateinit var d: Dialog
-        d = sheet(title, text(message, 16f).apply { setTextIsSelectable(true) }, listOf(button("Ho capito", true) { d.dismiss() }))
+        d = sheet(title, text(message, 16f).apply { setTextIsSelectable(true) }, listOf(button(t("Ho capito"), true) { d.dismiss() }))
     }
 
-    fun ask(title: String, value: String, hint: String, type: Int = InputType.TYPE_CLASS_TEXT, lines: Int = 1, ok: String = "Conferma", note: String = "",
+    fun ask(title: String, value: String, hint: String, type: Int = InputType.TYPE_CLASS_TEXT, lines: Int = 1, ok: String = t("Conferma"), note: String = "",
         done: (String) -> String?) {
         lateinit var d: Dialog
         val f = field(value, hint, type, lines)
@@ -614,7 +653,7 @@ class Ui(val ctx: Activity) {
             addView(error)
         }
         if (lines == 1) f.setOnEditorActionListener { _, _, _ -> submit(); true }
-        d = sheet(title, box, listOf(button("Annulla") { d.dismiss() }, button(ok, true, click = submit)))
+        d = sheet(title, box, listOf(button(t("Annulla")) { d.dismiss() }, button(ok, true, click = submit)))
         d.window!!.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         f.requestFocus()
     }

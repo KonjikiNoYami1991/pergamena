@@ -296,14 +296,14 @@ object ScanPrep {
             val (turnedImage, matrix) = rotate(g, degrees)
             now = turnedImage
             m = matrix
-            notes += "raddrizzata"
+            notes += t("raddrizzata")
         }
         val flat = flatten(now)
         var change = 0L
         for (i in flat.px.indices step 7) change += abs((flat.px[i].toInt() and 255) - (now.px[i].toInt() and 255))
-        if (change / (flat.px.size / 7 + 1) >= 6) notes += "ombre tolte"
+        if (change / (flat.px.size / 7 + 1) >= 6) notes += t("ombre tolte")
         var clean = despeckle(flat)
-        if (clean !== flat) notes += "puntini tolti"
+        if (clean !== flat) notes += t("puntini tolti")
         if (confidence != null) {
             val crop = probe(clean)
             val upright = confidence(crop)
@@ -311,7 +311,7 @@ object ScanPrep {
                 // Un punto (u, v) dell'immagine capovolta era in (w-1-u, h-1-v).
                 m = floatArrayOf(-m[0], -m[1], -m[2], -m[3], m[0] * (clean.w - 1) + m[2] * (clean.h - 1) + m[4], m[1] * (clean.w - 1) + m[3] * (clean.h - 1) + m[5])
                 clean = turned(clean)
-                notes += "capovolta"
+                notes += t("capovolta")
             }
         }
         return Prepared(clean, m, notes)

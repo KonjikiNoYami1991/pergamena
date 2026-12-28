@@ -1,6 +1,8 @@
 package io.github.pergamena_pdf.pergamena
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
@@ -14,12 +16,37 @@ import java.util.concurrent.atomic.AtomicLong
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        Lang.use(this)
+        // Ogni schermata nasce nella lingua giusta, e se la lingua cambia mentre è in secondo piano si ridisegna al ritorno.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private val built = java.util.WeakHashMap<Activity, String>()
+            override fun onActivityCreated(a: Activity, saved: Bundle?) {
+                Lang.use(a)
+                built[a] = Lang.code
+            }
+
+            override fun onActivityResumed(a: Activity) {
+                Lang.use(a)
+                if (built[a] != Lang.code) a.recreate()
+            }
+
+            override fun onActivityStarted(a: Activity) = Unit
+            override fun onActivityPaused(a: Activity) = Unit
+            override fun onActivityStopped(a: Activity) = Unit
+            override fun onActivitySaveInstanceState(a: Activity, out: Bundle) = Unit
+            override fun onActivityDestroyed(a: Activity) = Unit
+        })
         // A processo appena nato nessun documento è aperto: le copie di lavoro rimaste non servono più.
         Files.workDir(this).deleteRecursively()
         Files.shareDir(this).deleteRecursively()
         val yesterday = System.currentTimeMillis() - 86_400_000
         listOf(Files.scanDir(this), File(cacheDir, ShareProvider.PHOTOS)).flatMap { it.listFiles().orEmpty().toList() }
             .filter { it.lastModified() < yesterday }.forEach { it.deleteRecursively() }
+    }
+
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        Lang.use(this)
     }
 }
 

@@ -31,8 +31,8 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
     private var ready = false
     private var turn = 0
     private val font = ui.ctx.resources.getFont(R.font.atkinson)
-    private val status = ui.text("Preparo il testo…", 14f, ui.p.muted).apply { gravity = Gravity.CENTER }
-    private val play = ui.iconButton(R.drawable.ic_play, "Leggi ad alta voce", ui.p.onFill) { toggle() }.apply {
+    private val status = ui.text(t("Preparo il testo…"), 14f, ui.p.muted).apply { gravity = Gravity.CENTER }
+    private val play = ui.iconButton(R.drawable.ic_play, t("Leggi ad alta voce"), ui.p.onFill) { toggle() }.apply {
         background = ui.touch(ui.p.fill, 28)
         layoutParams = LayoutParams(ui.dp(56), ui.dp(56))
     }
@@ -54,7 +54,7 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
             (v.getChildAt(0) as TextView).apply {
                 val first = i == 0 || texts[i - 1].page != t.page
                 visibility = if (first) View.VISIBLE else View.GONE
-                text = "Pagina ${t.page + 1}"
+                text = t("Pagina {0}", t.page + 1)
             }
             (v.getChildAt(1) as TextView).apply {
                 text = t.text
@@ -89,13 +89,13 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
         addView(ui.hbox().apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4))
-            addView(ui.iconButton(R.drawable.ic_arrow_left, "Torna al documento") { onClose() })
-            addView(ui.heading("Lettura facile", 18f), LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(8) })
-            addView(ui.iconButton(R.drawable.ic_minus, "Testo più piccolo") { size(-2) })
-            addView(ui.iconButton(R.drawable.ic_plus, "Testo più grande") { size(2) })
-            addView(ui.iconButton(R.drawable.ic_pilcrow, "Spazio tra le righe") {
+            addView(ui.iconButton(R.drawable.ic_arrow_left, t("Torna al documento")) { onClose() })
+            addView(ui.heading(t("Lettura facile"), 18f), LayoutParams(0, WRAP_CONTENT, 1f).apply { marginStart = ui.dp(8) })
+            addView(ui.iconButton(R.drawable.ic_minus, t("Testo più piccolo")) { size(-2) })
+            addView(ui.iconButton(R.drawable.ic_plus, t("Testo più grande")) { size(2) })
+            addView(ui.iconButton(R.drawable.ic_pilcrow, t("Spazio tra le righe")) {
                 val steps = listOf(130, 150, 180, 210)
-                ui.choose("Spazio tra le righe", listOf("Stretto", "Normale", "Ampio", "Molto ampio"), steps.indexOf(ui.prefs.readerSpacing)) {
+                ui.choose(t("Spazio tra le righe"), listOf(t("Stretto"), t("Normale"), t("Ampio"), t("Molto ampio")), steps.indexOf(ui.prefs.readerSpacing)) {
                     ui.prefs.readerSpacing = steps[it]
                     rows.notifyDataSetChanged()
                 }
@@ -108,12 +108,12 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
         addView(ui.hbox().apply {
             gravity = Gravity.CENTER
             setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(10))
-            addView(ui.iconButton(R.drawable.ic_skip_back, "Paragrafo precedente") { step(-1) })
+            addView(ui.iconButton(R.drawable.ic_skip_back, t("Paragrafo precedente")) { step(-1) })
             addView(play.lp(ui.dp(56), ui.dp(56)) { setMargins(ui.dp(16), 0, ui.dp(16), 0) })
-            addView(ui.iconButton(R.drawable.ic_skip_forward, "Paragrafo successivo") { step(1) })
-            addView(ui.iconButton(R.drawable.ic_gauge, "Velocità della voce") {
+            addView(ui.iconButton(R.drawable.ic_skip_forward, t("Paragrafo successivo")) { step(1) })
+            addView(ui.iconButton(R.drawable.ic_gauge, t("Velocità della voce")) {
                 val steps = listOf(60, 80, 100, 125, 150, 200)
-                ui.choose("Velocità della voce", steps.map { "${it / 100},${"%02d".format(it % 100)}×".replace(",00", "") }, steps.indexOf(ui.prefs.speechRate)) {
+                ui.choose(t("Velocità della voce"), steps.map { "${it / 100},${"%02d".format(it % 100)}×".replace(",00", "") }, steps.indexOf(ui.prefs.speechRate)) {
                     ui.prefs.speechRate = steps[it]
                     if (playing) speak(current)
                 }
@@ -136,9 +136,9 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
             list.setSelection(it)
         }
         if (!playing) status.text = when {
-            done < total -> "Preparo il testo: pagina $done di $total"
-            texts.isEmpty() -> "Qui non c'è testo: forse le pagine sono scansioni. Il riconoscimento del testo c'è in Pergamena per computer."
-            else -> "Tocca un paragrafo per cominciare da lì"
+            done < total -> t("Preparo il testo: pagina {0} di {1}", done, total)
+            texts.isEmpty() -> t("Qui non c'è testo: forse le pagine sono scansioni. Il riconoscimento del testo c'è in Pergamena per computer.")
+            else -> t("Tocca un paragrafo per cominciare da lì")
         }
         if (done == total && !placed && texts.isNotEmpty()) {
             placed = true
@@ -172,7 +172,7 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
         if (texts.isEmpty()) return
         val e = engine
         if (e != null && ready) return speak(maxOf(current, 0))
-        status.text = "Preparo la voce…"
+        status.text = t("Preparo la voce…")
         e?.shutdown()
         engine = TextToSpeech(ui.ctx) { s ->
             post {
@@ -181,7 +181,7 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
                     engine?.setOnUtteranceProgressListener(progress)
                     speak(maxOf(current, 0))
                 } else {
-                    status.text = "Su questo dispositivo manca una voce: si aggiunge in Impostazioni, Accessibilità, Sintesi vocale."
+                    status.text = t("Su questo dispositivo manca una voce: si aggiunge in Impostazioni, Accessibilità, Sintesi vocale.")
                 }
             }
         }
@@ -205,7 +205,7 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
 
     private fun problem() {
         pause()
-        status.text = "La voce si è interrotta. Tocca di nuovo per riprovare."
+        status.text = t("La voce si è interrotta. Tocca di nuovo per riprovare.")
     }
 
     private fun speak(i: Int) {
@@ -223,7 +223,7 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
         e.stop()
         val parts = sentences(text, lang)
         parts.forEachIndexed { n, s -> e.speak(s, TextToSpeech.QUEUE_ADD, null, "$turn/" + if (n == parts.size - 1) "fine" else "$n") }
-        status.text = "Leggo la pagina ${texts[i].page + 1}"
+        status.text = t("Leggo la pagina {0}", texts[i].page + 1)
     }
 
     fun pause() {
@@ -233,12 +233,12 @@ class EasyReading(private val ui: Ui, private val start: Int, private val onClos
         engine?.stop()
         audio.abandonAudioFocusRequest(focus)
         button()
-        status.text = "In pausa"
+        status.text = t("In pausa")
     }
 
     private fun button() {
         play.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
-        play.contentDescription = if (playing) "Metti in pausa" else "Leggi ad alta voce"
+        play.contentDescription = if (playing) t("Metti in pausa") else t("Leggi ad alta voce")
         keepScreenOn = playing
     }
 
