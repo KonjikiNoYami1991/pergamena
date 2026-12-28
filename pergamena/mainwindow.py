@@ -1335,10 +1335,12 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------ lavori su molti file
     def batch(self) -> None:
-        d = BatchDialog(self, self.settings.get("ocr_langs"))
+        d = BatchDialog(self, self.settings.get("ocr_langs"), self.settings)
         if self.tab and self.pdf.path:
             d.add([self.pdf.path])
         d.exec()
+        if d.sign_files:
+            self._sign(d.sign_files)
 
     def find_folder(self) -> None:
         def show(path: str, page: int, words: str) -> None:

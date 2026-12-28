@@ -160,6 +160,38 @@ def _signature(job: str, source: str, secret: dict) -> int:
     return 0
 
 
+def _stamp(source: str, password: str, out: str, kind: str, text: str, size: str, color: str, place: str) -> None:
+    """Filigrana (kind «mark») o numeri e intestazioni su tutte le pagine."""
+    from .engine import PdfDoc
+    pdf = PdfDoc.open(source, password)
+    rgb = tuple(int(color[k:k + 2], 16) / 255 for k in (1, 3, 5))
+    pdf.stamp_pages(list(range(pdf.count)), text, watermark=kind == "mark", size=float(size), color=rgb,
+                    opacity=.22 if kind == "mark" else 1, place=place)
+    Path(out).write_bytes(pdf.export_bytes())
+
+
+def _split(doc, folder: str, stem: str, every: str) -> dict:
+    step, digits = max(1, int(every)), len(str(doc.page_count))
+    for n, a in enumerate(range(0, doc.page_count, step)):
+        b = min(a + step, doc.page_count) - 1
+        part = pymupdf.open()
+        part.insert_pdf(doc, from_page=a, to_page=b)
+        name = f"{stem}_{a + 1:0{digits}d}" + (f"-{b + 1:0{digits}d}" if b > a else "")
+        part.save(str(Path(folder) / f"{name}.pdf"), garbage=3, deflate=1)
+        part.close()
+        progress(n + 1, -(-doc.page_count // step))
+    return {"count": -(-doc.page_count // step)}
+
+
+def _verify(source: str, password: str, listing: str) -> dict:
+    """Esito delle firme di un file, in parole."""
+    from . import verifica
+    asked = json.loads(Path(listing).read_text(encoding="utf-8"))
+    report = verifica.verify(source, password, asked["trusted"], asked["online"])
+    return {"level": report.level if report.signatures else "none", "summary": report.summary,
+            "signers": [f.firmatario for f in report.signatures if f.tipo == "Firma"]}
+
+
 def main(args: list[str]) -> int:
     """LAVORO IN ARGOMENTI…; la password arriva su stdin, l'esito in info.json accanto a IN."""
     from .engine import PdfError
@@ -179,12 +211,24 @@ def main(args: list[str]) -> int:
         if job == "to_pdf":
             _to_pdf(Path(source), Path(rest[0]))
             return 0
+        if job == "verify":
+            (here / "info.json").write_text(json.dumps(_verify(source, password, rest[0])), encoding="utf-8")
+            return 0
+        if job == "merge":
+            from .engine import atomic_write, merge_files
+            atomic_write(rest[0], merge_files(json.loads(Path(source).read_text(encoding="utf-8"))))
+            return 0
+        if job == "stamp":
+            _stamp(source, password, *rest)
+            return 0
         if job == "find":
             (here / "info.json").write_text(json.dumps(_find(*rest)))
             return 0
         doc = _open(source, password)
         if job == "compress":
             _compress(doc, *rest)
+        elif job == "split":
+            info = _split(doc, *rest)
         elif job == "images":
             _images(doc, *rest)
         elif job == "document":

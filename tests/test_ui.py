@@ -793,9 +793,9 @@ def test_batch_and_folder_search(win, tmp_path):
     d.add([str(tmp_path / "rotto.pdf"), str(tmp_path / "uno.pdf"), str(tmp_path / "no.txt")])
     assert d.list.count() == 2
     d.begin(str(out))
-    wait(lambda: d.ok.text() == "Chiudi")
-    assert d.bad == 1 and "✕ rotto.pdf" in d.list.item(0).text()
-    locked = pymupdf.open(out / "uno.pdf")
+    wait(lambda: d.stage != "run")
+    assert d.bad == 1 and d.ok.text() == "Riprova 1 file" and "✕ rotto.pdf" in d.list.item(0).text()
+    locked = pymupdf.open(out / "uno_protetto.pdf")
     assert locked.needs_pass and locked.authenticate("segreto")
     d.close()
     word = pymupdf.open(tmp_path / "uno.pdf")[0].get_text().split()[0]
@@ -805,6 +805,122 @@ def test_batch_and_folder_search(win, tmp_path):
     wait(lambda: f.proc is None)
     assert f.list.count() >= 1 and "2 file non" in f.state.text()
     f.close()
+
+
+def test_many_files_every_job(win, tmp_path, p12, monkeypatch):
+    from pergamena import signing
+    from pergamena.batch import BatchDialog
+    root = tmp_path / "pratiche"
+    (root / "vecchie" / "2024").mkdir(parents=True)
+    (root / ".nascosta").mkdir()
+    build_pdf(str(root / "uno.pdf"))
+    build_pdf(str(root / "vecchie" / "due.pdf"), pages=5)
+    build_pdf(str(root / "vecchie" / "2024" / "tre.pdf"))
+    build_pdf(str(root / ".nascosta" / "no.pdf"))
+    (root / "appunti.txt").write_text("non è un PDF")
+    assert len(BatchDialog.inside(str(root), False)) == 2
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *a, **k: str(root))
+
+    def run(key, **fields):
+        d = BatchDialog(win, "ita", win.settings)
+        d.job.setCurrentIndex(d.job.findData(key))
+        d._add_folder()                                         # sottocartelle comprese, niente cartelle nascoste
+        assert d.paths() and not any(".nascosta" in p for p in d.paths())
+        for name, value in fields.items():
+            w = getattr(d, name)
+            w.setText(value) if hasattr(w, "setText") else w.setValue(value) if hasattr(w, "setValue") \
+                else w.setCurrentIndex(w.findData(value))
+        return d
+
+    def go(d, folder=None):
+        d.begin(folder)
+        wait(lambda: d.stage != "run")
+        return [d.list.item(k).text() for k in range(d.list.count())]
+
+    # numeri di pagina accanto agli originali, con il suffisso: niente viene sovrascritto, nemmeno la seconda volta
+    d = run("numbers", place="same")
+    assert [Path(p).name for p in d.paths()] == ["uno.pdf", "due.pdf", "tre.pdf"]
+    assert d.suffix.text() == "_numerato" and d.corner.isVisibleTo(d) and not d.password.isVisibleTo(d)
+    before = (root / "uno.pdf").read_bytes()
+    assert all(t.startswith("✓") for t in go(d)) and d.stage == "done"
+    made = root / "vecchie" / "due_numerato.pdf"
+    assert "5 di 5" in pymupdf.open(made)[4].get_text() and (root / "uno.pdf").read_bytes() == before
+    d.close()
+    for extra in (root / "uno_numerato.pdf", root / "vecchie" / "2024" / "tre_numerato.pdf"):
+        extra.unlink()
+    d = run("mark", place="same", suffix="_numerato", text="RISERVATO")
+    d.list.takeItem(2)                                          # il file numerato di prima resta dov'è
+    assert "✓ due.pdf: due_numerato (2).pdf" in go(d)
+    assert "RISERVATO" in pymupdf.open(root / "vecchie" / "due_numerato (2).pdf")[0].get_text()
+    d.close()
+    for extra in root.rglob("*_numerato*.pdf"):
+        extra.unlink()
+    # dividere: ogni file nelle sue parti
+    out = tmp_path / "esito"
+    out.mkdir()
+    d = run("split", every=2)
+    assert "✓ due.pdf: 3 file" in go(d, out)
+    assert sorted(p.name for p in out.glob("due_*")) == ["due_1-2.pdf", "due_3-4.pdf", "due_5.pdf"]
+    d.close()
+    # unire nell'ordine dell'elenco
+    d = run("merge", name="Tutto")
+    d.list.setCurrentRow(2)
+    d._move(-2)
+    d._move(-1)
+    assert [Path(p).name for p in d.paths()] == ["tre.pdf", "uno.pdf", "due.pdf"]
+    go(d, out)
+    assert len(pymupdf.open(out / "Tutto.pdf")) == 11 and "Uniti 3 file in Tutto.pdf" in d.state.text()
+    d.close()
+    # un file rotto non ferma gli altri; poi si riprova solo quello
+    d = run("gray")
+    (root / "rotto.pdf").write_bytes(b"niente")
+    d.add([str(root / "rotto.pdf")])
+    said = go(d, out)
+    assert said[3].startswith("✕ rotto.pdf") and d.stage == "retry" and d.ok.text() == "Riprova 1 file"
+    assert "3 riusciti, 1 no" in d.state.text() and "rotto.pdf" in d.summary() and d.summary().count("\r\n") == 5
+    build_pdf(str(root / "rotto.pdf"))
+    d._submit()
+    wait(lambda: d.stage != "run")
+    assert d.stage == "done" and d.total == 1 and len(list(out.glob("*_grigio.pdf"))) == 4
+    d.close()
+    (root / "rotto.pdf").unlink()
+    # controllo delle firme: un esito in parole per ogni file
+    signing.sign_file(str(root / "uno.pdf"), str(tmp_path / "firmato.pdf"), p12[0], "segreta")
+    win.settings.set_trusted_certs([p12[1]])
+    d = run("verify")
+    assert not d.place.isVisibleTo(d)
+    d.add([str(tmp_path / "firmato.pdf")])
+    said = go(d)
+    assert said[0].startswith("– uno.pdf: nessuna firma") and "Persona di Prova" in said[3], said
+    assert said[3].startswith("✓ firmato.pdf: firme valide")
+    d.close()
+    # firmare: l'elenco passa alla finestra della firma
+    d = run("sign")
+    d._submit()
+    assert len(d.sign_files) == 4 and d.result() == QDialog.DialogCode.Accepted
+
+
+def test_many_files_print(win, tmp_path, monkeypatch):
+    from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+
+    from pergamena.batch import BatchDialog
+    build_pdf(str(tmp_path / "a.pdf"))
+    (tmp_path / "b.pdf").write_bytes(b"niente")
+    target = tmp_path / "stampa.pdf"
+
+    def chosen(dialog):
+        dialog.printer().setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+        dialog.printer().setOutputFileName(str(target))
+        return True
+    monkeypatch.setattr(QPrintDialog, "exec", chosen)
+    d = BatchDialog(win, "ita", win.settings)
+    d.job.setCurrentIndex(d.job.findData("print"))
+    d.add([str(tmp_path / "a.pdf"), str(tmp_path / "b.pdf")])
+    d._submit()
+    wait(lambda: d.stage != "run")
+    assert d.list.item(0).text() == "✓ a.pdf: inviato alla stampante" and d.list.item(1).text().startswith("✕ b.pdf")
+    assert len(pymupdf.open(target)) == 3
+    d.close()
 
 
 def test_bookmarks_from_titles(win):

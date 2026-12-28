@@ -65,23 +65,23 @@ Oppure scarica e installa a mano:
 
 ```bash
 # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.5.0/pergamena_0.5.0_amd64.deb
-sudo apt install ./pergamena_0.5.0_amd64.deb
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.6.0/pergamena_0.6.0_amd64.deb
+sudo apt install ./pergamena_0.6.0_amd64.deb
 
 # Fedora 43 e successive
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.5.0/pergamena-0.5.0-1.x86_64.rpm
-sudo dnf install ./pergamena-0.5.0-1.x86_64.rpm
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.6.0/pergamena-0.6.0-1.x86_64.rpm
+sudo dnf install ./pergamena-0.6.0-1.x86_64.rpm
 
 # Arch, Manjaro, EndeavourOS
-curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.5.0/pergamena-0.5.0-1-x86_64.pkg.tar.zst
-sudo pacman -U ./pergamena-0.5.0-1-x86_64.pkg.tar.zst
+curl -fLO https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.6.0/pergamena-0.6.0-1-x86_64.pkg.tar.zst
+sudo pacman -U ./pergamena-0.6.0-1-x86_64.pkg.tar.zst
 ```
 
 Serve un sistema a 64 bit (x86_64) con glibc 2.39 o successiva. Per aggiornare ripeti il comando.
 Per togliere il programma: `sudo apt remove pergamena`, `sudo dnf remove pergamena` oppure `sudo pacman -R pergamena`.
 
 Il pacchetto Fedora non è firmato. Se il sistema lo rifiuta (controllo previsto di serie da Fedora 45), usa
-`sudo rpm -i --nosignature pergamena-0.5.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
+`sudo rpm -i --nosignature pergamena-0.6.0-1.x86_64.rpm` dopo aver confrontato `SHA256SUMS`.
 
 ### Android (telefoni e tablet, da Android 8)
 
@@ -125,9 +125,14 @@ Su Arch voce e PDF/A si aggiungono con:
   pagine vuote o peso.
 - **Converti**: da PDF a Word, ODT, RTF, Excel, HTML, Markdown, testo e immagini rispettando lo stile; da Word, Excel,
   PowerPoint, immagini, testo e Markdown a PDF; OCR, raddrizzamento, scala di grigi, PDF/A-2b, riduzione del peso.
-  La stessa operazione si può fare su molti file insieme. Per Word e LibreOffice scegli l'impaginazione: *scorrevole*
+  Per Word e LibreOffice scegli l'impaginazione: *scorrevole*
   (testo continuo, comodo da riscrivere), *fedele* (ogni riquadro al suo posto in caselle di testo, per manuali,
   cataloghi e volantini) oppure *automatica*, che guarda le pagine e decide.
+- **Molti file insieme**: conversioni nei due sensi, OCR, riduzione del peso, PDF/A, password, filigrana, numeri di
+  pagina, dividere, unire, controllo delle firme, firma e stampa. Aggiungi file o cartelle intere con le
+  sottocartelle, scegli una volta le opzioni, la cartella dei risultati e come chiamarli. Un file che non va non
+  ferma gli altri: ognuno ha il suo esito, c'è un riepilogo da salvare e si riprovano solo quelli non riusciti.
+  Nessun file viene mai sovrascritto.
 - **Fatture elettroniche**: apre XML e `.p7m` della FatturaPA in forma leggibile, con gli allegati.
 - **Proteggi**: oscuramento reale, pulizia dei dati nascosti, AES-256.
 - **Verifica le firme** di PDF, `.p7m`, `.p7s` e XML con il motore di
