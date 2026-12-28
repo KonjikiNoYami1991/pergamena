@@ -140,7 +140,8 @@ jobs:
             ditto -c -k --keepParent dist/Pergamena.app "$file"
           else
             dist/pergamena/pergamena.exe --selftest
-            mv dist/pergamena dist/Pergamena
+            # due passi: su Windows maiuscole e minuscole sono lo stesso nome
+            mv dist/pergamena dist/tmp-pergamena && mv dist/tmp-pergamena dist/Pergamena
             (cd dist && 7z a -tzip -mx=7 "../$file" Pergamena)
           fi
           gh release upload "$tag" --clobber "$file"
