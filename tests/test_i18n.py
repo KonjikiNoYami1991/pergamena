@@ -59,6 +59,7 @@ def test_language_comes_from_setting_then_system(monkeypatch, tmp_path):
 
 def test_system_language_unknown_means_english(monkeypatch):
     from PySide6.QtCore import QLocale
+    monkeypatch.setattr(i18n, "_mac_languages", lambda: [])       # su un Mac vero risponderebbero le sue preferenze
     for name, code in (("ja_JP", "en"), ("pt_BR", "pt"), ("de_AT", "de"), ("it_CH", "it")):
         monkeypatch.setattr(QLocale, "system", staticmethod(lambda name=name: QLocale(name)))
         for key in ("LC_ALL", "LC_MESSAGES", "LANG"):
