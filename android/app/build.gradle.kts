@@ -42,6 +42,8 @@ android {
 
     packaging {
         resources.excludes += listOf("META-INF/versions/**", "META-INF/*.SF", "META-INF/*.RSA")
+        // Le tre librerie di BouncyCastle portano lo stesso testo di licenza: ne resta una copia.
+        resources.pickFirsts += listOf("META-INF/LICENSE.md", "META-INF/NOTICE.md")
     }
 
     testOptions {
