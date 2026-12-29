@@ -5,6 +5,7 @@ name: Prove e pacchetti
 on:
   push:
     branches: [main]
+    paths-ignore: ["android/**", ".github/workflows/android.yml"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -62,13 +63,18 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           app=$(find "$HOME/Applications" /Applications -maxdepth 1 -name Pergamena.app 2>/dev/null | head -n1)
+          defaults read -g AppleLanguages || true
           for wanted in it de en; do
+            # le lingue preferite, per tutto il Mac e per la sola app: una nuova apertura le deve leggere
             defaults write -g AppleLanguages -array "$wanted-IT" ja-JP
+            defaults write io.github.pergamena_pdf.Pergamena AppleLanguages -array "$wanted-IT" ja-JP
             killall cfprefsd 2>/dev/null || true
+            sleep 2
             from_app=$("$app/Contents/MacOS/pergamena" --selftest)
             from_source=$(QT_QPA_PLATFORM=offscreen python -m pergamena --selftest)
-            printf '%s\n%s\n' "$from_app" "$from_source"
-            [[ $from_app == *"lingua: $wanted "* && $from_source == *"lingua: $wanted "* ]]
+            printf '%s: app %s\n%s: sorgenti %s\n' "$wanted" "${from_app##*; }" "$wanted" "${from_source##*; }"
+            [[ $from_app == *"lingua: $wanted "* ]] || exit 1
+            [[ $from_source == *"lingua: $wanted "* ]] || exit 1
           done
   # Da qui in giù solo con «Run workflow». I file vanno in una bozza; pubblicarla è una scelta a parte.
   draft:
