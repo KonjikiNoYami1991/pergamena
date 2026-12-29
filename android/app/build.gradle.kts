@@ -13,6 +13,8 @@ android {
         targetSdk = 36
         versionCode = 8
         versionName = "0.5.0"
+        // Solo per le prove sull'emulatore: nell'app non entra nessuna libreria AndroidX.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -29,6 +31,8 @@ android {
 
     // I dati di Tesseract sono gli stessi della versione per computer: nel deposito stanno una volta sola.
     sourceSets["main"].assets.srcDirs("src/main/assets", "../../pergamena/assets/tessdata")
+    // Le prove sull'emulatore usano gli stessi documenti di quelle sul computer.
+    sourceSets["androidTest"].resources.srcDirs("src/test/resources")
 
     // Telefoni da un lato, processori diversi dall'altro: un APK per architettura pesa circa un quarto.
     splits {
@@ -77,4 +81,7 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
+
+    androidTestImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
 }

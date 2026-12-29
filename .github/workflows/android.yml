@@ -61,3 +61,41 @@ jobs:
           name: apk-di-prova
           path: android/app/build/outputs/apk/debug/*.apk
           retention-days: 14
+  # L'app su un Android vero, anche se emulato: la versione più vecchia che accetta e una recente. L'emulatore ha un processore
+  # x86_64, quindi il riconoscimento del testo (solo ARM a 64 bit) qui non si può provare.
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: 26
+            target: default
+          - api: 35
+            target: google_apis
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Accelerazione per l'emulatore
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          working-directory: android
+          disable-animations: true
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulatore-${{ matrix.api }}
+          path: android/app/build/reports/androidTests
+          retention-days: 14

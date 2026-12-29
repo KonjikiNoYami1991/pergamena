@@ -37,7 +37,8 @@ Where a tool asks for pages, the default is all pages. "From… to…" shows two
 
 ### Install
 
-There is no published release yet and the app is not in any store. For now the way to get it is to build it:
+There is no published release yet and the app is not in any store. For now the way to get it is to build it, or to take the
+debug APK that GitHub Actions attaches to each run of the "Android" workflow (visible to those who can sign in to the repository):
 
 ```sh
 cd android
@@ -46,7 +47,7 @@ cd android
 ```
 
 You need JDK 21, the Android 36 SDK and a connection to download the libraries. The tests that open PDFs need MuPDF built for
-the computer (`libmupdf_java64.so` on `java.library.path`); without it they are skipped.
+the computer: `tools/mupdf-host.sh <folder>` builds it, then add `-Pmupdf=<folder>/build/java/release`. Without it they are skipped.
 
 ### Limits
 
@@ -73,7 +74,7 @@ the computer (`libmupdf_java64.so` on `java.library.path`); without it they are 
 | Languages | every screen and dialog opened in each language on a narrow phone with enlarged fonts, checking for clipped text and text left in Italian |
 | Text recognition | with desktop Tesseract; the Android library has **not** been run |
 | Test APK | built and signed with alternative tools, because Google's SDK was not available where the app is developed |
-| Build with Gradle and the official plugin | the debug APK is built on GitHub Actions at every change to `android/` |
+| Build with Gradle and the official plugin | on GitHub Actions at every change to `android/`: the debug APK is built and the tests above are run (six are skipped there: they need desktop Tesseract, a sample file or the network) |
 | Real phone, tablet or emulator; Android older than 16 | **not tested** |
 | Camera, voice, printing, stylus, TalkBack in use, revocation with real authorities | **not tested** |
 
@@ -107,7 +108,8 @@ Dove uno strumento chiede le pagine, senza indicazioni valgono tutte. «Da… a�
 
 ### Installare
 
-Non c'è ancora una versione pubblicata e l'app non è in nessun negozio. Per ora si ottiene compilandola:
+Non c'è ancora una versione pubblicata e l'app non è in nessun negozio. Per ora si ottiene compilandola, oppure prendendo l'APK
+di prova che GitHub Actions allega a ogni esecuzione del workflow «Android» (visibile a chi può accedere al repository):
 
 ```sh
 cd android
@@ -116,7 +118,7 @@ cd android
 ```
 
 Servono JDK 21, l'SDK di Android 36 e una connessione per scaricare le librerie. Le prove che aprono PDF hanno bisogno di MuPDF
-compilato per il computer (`libmupdf_java64.so` in `java.library.path`); senza, vengono saltate.
+compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>`, poi si aggiunge `-Pmupdf=<cartella>/build/java/release`. Senza, vengono saltate.
 
 ### Limiti
 
@@ -143,7 +145,7 @@ compilato per il computer (`libmupdf_java64.so` in `java.library.path`); senza, 
 | Lingue | ogni schermata e finestra aperta in ogni lingua su un telefono stretto con i caratteri ingranditi, cercando testi tagliati o rimasti in italiano |
 | Riconoscimento del testo | con Tesseract per computer; la libreria per Android **non** è stata eseguita |
 | APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile dove l'app viene sviluppata |
-| Costruzione con Gradle e il plugin ufficiale | l'APK di prova viene costruito su GitHub Actions a ogni modifica di `android/` |
+| Costruzione con Gradle e il plugin ufficiale | su GitHub Actions a ogni modifica di `android/`: si costruisce l'APK di prova e si eseguono le prove qui sopra (sei lì vengono saltate: richiedono Tesseract per computer, un file d'esempio o la rete) |
 | Telefono, tablet o emulatore veri; Android precedenti al 16 | **non provati** |
 | Fotocamera, voce, stampa, penna, TalkBack in uso, revoca con autorità vere | **non provati** |
 
