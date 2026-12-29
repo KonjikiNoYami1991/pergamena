@@ -1,0 +1,60 @@
+# Android: a ogni modifica di android/ si costruisce l'app con Gradle e si eseguono le prove. Nessuna pubblicazione:
+# l'APK di prova resta fra gli artefatti dell'esecuzione, visibile a chi gestisce il repository.
+name: Android
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", "pergamena/assets/tessdata/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", "pergamena/assets/tessdata/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: MuPDF per le prove (conservato fra un'esecuzione e l'altra)
+        uses: actions/cache@v5
+        with:
+          path: ~/mupdf/build/java/release
+          key: mupdf-host-1.24.9-${{ runner.os }}-${{ hashFiles('android/tools/mupdf-host.sh') }}
+      - run: tools/mupdf-host.sh ~/mupdf
+      - name: Costruzione
+        run: ./gradlew --no-daemon assembleDebug
+      - name: Prove
+        run: ./gradlew --no-daemon testDebugUnitTest -Pmupdf=$HOME/mupdf/build/java/release
+      - name: Riepilogo delle prove
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import glob, xml.etree.ElementTree as E
+          t = f = s = 0
+          for p in glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = E.parse(p).getroot()
+              t += int(r.get("tests")); f += int(r.get("failures")) + int(r.get("errors")); s += int(r.get("skipped"))
+          print(f"Prove: {t}, fallite: {f}, saltate: {s}")
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: prove
+          path: android/app/build/reports/tests
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-di-prova
+          path: android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14

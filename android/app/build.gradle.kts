@@ -47,7 +47,20 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Le prove cercano i comandi per nome, in italiano; quelle sulle lingue la cambiano da sole.
-        unitTests.all { it.systemProperty("pergamena.lingua", "it") }
+        unitTests.all {
+            it.systemProperty("pergamena.lingua", "it")
+            it.systemProperty("tsl", "src/main/assets/TSL-IT.xml")
+            it.systemProperty("sorgenti", "src/main/kotlin")
+            // Le schermate si disegnano davvero, per misurare contrasto e testi tagliati.
+            it.systemProperty("robolectric.graphicsMode", "NATIVE")
+            it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            // MuPDF compilato per il computer (tools/mupdf-host.sh): senza, le prove che aprono PDF vengono saltate.
+            (project.findProperty("mupdf") as String?)?.let { dir -> it.systemProperty("java.library.path", dir) }
+            it.jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/java.io=ALL-UNNAMED")
+            it.maxHeapSize = "3g"
+            it.setForkEvery(1)
+            it.testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+        }
     }
 }
 
