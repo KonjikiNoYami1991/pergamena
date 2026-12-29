@@ -33,8 +33,9 @@ def test_texts_change_and_fall_back(back_to_italian):
         i18n.use(code)
         assert i18n.tr("Salva") == word and i18n.language() == code
         assert i18n.tr("Un testo che non esiste") == "Un testo che non esiste"
-    i18n.use("de")          # i dettagli della verifica delle firme sono solo in inglese: il tedesco ripiega lì
-    assert i18n.tr("Catena di fiducia") == "Chain of trust"
+    i18n.use("de")          # le novità delle versioni sono solo in inglese: il tedesco ripiega lì
+    assert i18n.tr("Catena di fiducia") == "Vertrauenskette"
+    assert i18n.tr("Pacchetti Linux anche per processori ARM a 64 bit").startswith("Linux packages")
     assert i18n.decimal("2.4") == "2,4"
     i18n.use("en")
     assert i18n.decimal("2.4") == "2.4" and squeeze.human(2_400_000) == "2.4 MB"
@@ -122,3 +123,20 @@ def test_text_size_and_contrast_follow_the_system(app, monkeypatch):
     monkeypatch.setattr(hints, "contrastPreference", lambda _self: Qt.ContrastPreference.HighContrast)
     assert theme.resolve("system") == "contrast" and theme.resolve("light") == "light"
     theme.apply(app, "light", 100)
+
+
+def test_mac_preferred_languages_come_first(monkeypatch):
+    """Su macOS valgono le «Lingue preferite», lette dalle preferenze: prima quelle della sola app."""
+    import subprocess
+    answers = {i18n.__name__: None, "-g": '(\n    "it-IT",\n    "en-US"\n)\n'}
+
+    def run(command, **_):
+        text = answers.get(command[2])
+        return subprocess.CompletedProcess(command, 0 if text else 1, stdout=text or "", stderr="")
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(sys, "platform", "darwin")
+    assert i18n.wanted()[:2] == ["it-IT", "en-US"] and i18n.system_language() == "it"
+    answers["io.github.pergamena_pdf.Pergamena"] = '(\n    "de-DE"\n)\n'
+    assert i18n.system_language() == "de"
+    answers.update({"io.github.pergamena_pdf.Pergamena": None, "-g": '(\n    "ja-JP",\n    "pt-BR"\n)\n'})
+    assert i18n.system_language() == "pt"

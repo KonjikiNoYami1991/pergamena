@@ -82,8 +82,8 @@ def main() -> int:
 
 
 def i18n_long(wanted: dict[str, list[str]]) -> set[str]:
-    """Le novità delle versioni e i dettagli della verifica delle firme: le altre lingue ripiegano sull'inglese."""
-    return {t for t, where in wanted.items() if all(w.startswith(("__init__.py", "motore_firme.py")) for w in where)}
+    """Le novità delle versioni: solo in italiano e in inglese, le altre lingue ripiegano sull'inglese."""
+    return {t for t, where in wanted.items() if all(w.startswith("__init__.py") for w in where)}
 
 
 if __name__ == "__main__":

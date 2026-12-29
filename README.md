@@ -53,8 +53,7 @@ are listed under [Network](#network). It is a young project by a single author: 
   boxes, *from* and *to*, start on the first and last page; a list such as `1-3, 5, 8-` is there for scattered pages.
 
 French, German, Spanish and Portuguese were translated by the author of the code and have not been reviewed by
-native speakers yet: corrections are welcome. The details of signature verification are available in Italian and
-English; other languages show them in English.
+native speakers yet: corrections are welcome.
 
 ### Install
 
@@ -268,8 +267,7 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
   sparse c'è l'elenco, per esempio `1-3, 5, 8-`.
 
 Francese, tedesco, spagnolo e portoghese sono stati tradotti da chi ha scritto il codice e non sono ancora stati
-riletti da madrelingua: le correzioni sono benvenute. I dettagli della verifica delle firme sono in italiano e in
-inglese; nelle altre lingue compaiono in inglese.
+riletti da madrelingua: le correzioni sono benvenute.
 
 ### Installazione
 

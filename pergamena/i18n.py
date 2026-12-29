@@ -11,6 +11,7 @@ import functools
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 # codice: nome della lingua scritto in quella lingua
@@ -20,13 +21,34 @@ SOURCE, FALLBACK = "it", "en"
 _FOLDER = Path(__file__).resolve().parent / "assets" / "lang"
 
 
+def _mac_languages() -> list[str]:
+    """Le «Lingue preferite» del Mac: prima quelle scelte per la sola Pergamena, poi quelle di tutto il sistema.
+
+    Si leggono dalle preferenze e non da Qt, che su un Mac vero ha risposto inglese anche con l'italiano al primo posto.
+    """
+    import subprocess
+
+    from . import APP_ID
+    names: list[str] = []
+    for domain in (APP_ID, "-g"):
+        try:
+            done = subprocess.run(["/usr/bin/defaults", "read", domain, "AppleLanguages"], capture_output=True,
+                                  text=True, timeout=5, check=False)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if done.returncode == 0:
+            names += re.findall(r"[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]+)*", done.stdout)
+    return names
+
+
 def wanted() -> list[str]:
     """Le lingue che il sistema chiede, dalla preferita in giù, come le scrive lui."""
+    names = _mac_languages() if sys.platform == "darwin" else []
     try:
         from PySide6.QtCore import QLocale
-        names = [*QLocale.system().uiLanguages(), QLocale.system().name()]
+        names += [*QLocale.system().uiLanguages(), QLocale.system().name()]
     except Exception:
-        names = []
+        pass
     return [n for n in (*names, *(os.environ.get(k, "") for k in ("LC_ALL", "LC_MESSAGES", "LANG"))) if n]
 
 
