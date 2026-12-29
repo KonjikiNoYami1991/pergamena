@@ -58,6 +58,18 @@ jobs:
       - name: Installazione dai sorgenti
         if: runner.os == 'macOS'
         run: ./install.sh
+      - name: La lingua segue quella del Mac
+        if: runner.os == 'macOS'
+        run: |
+          app=$(find "$HOME/Applications" /Applications -maxdepth 1 -name Pergamena.app 2>/dev/null | head -n1)
+          for wanted in it de en; do
+            defaults write -g AppleLanguages -array "$wanted-IT" ja-JP
+            killall cfprefsd 2>/dev/null || true
+            from_app=$("$app/Contents/MacOS/pergamena" --selftest)
+            from_source=$(QT_QPA_PLATFORM=offscreen python -m pergamena --selftest)
+            printf '%s\n%s\n' "$from_app" "$from_source"
+            [[ $from_app == *"lingua: $wanted "* && $from_source == *"lingua: $wanted "* ]]
+          done
   # Da qui in giù solo con «Run workflow». I file vanno in una bozza; pubblicarla è una scelta a parte.
   draft:
     if: github.event_name == 'workflow_dispatch'

@@ -20,15 +20,19 @@ SOURCE, FALLBACK = "it", "en"
 _FOLDER = Path(__file__).resolve().parent / "assets" / "lang"
 
 
-def system_language() -> str:
-    """La prima lingua del sistema che Pergamena conosce."""
+def wanted() -> list[str]:
+    """Le lingue che il sistema chiede, dalla preferita in giù, come le scrive lui."""
     try:
         from PySide6.QtCore import QLocale
-        wanted = [*QLocale.system().uiLanguages(), QLocale.system().name()]
+        names = [*QLocale.system().uiLanguages(), QLocale.system().name()]
     except Exception:
-        wanted = []
-    wanted += [os.environ.get(k, "") for k in ("LC_ALL", "LC_MESSAGES", "LANG")]
-    for name in wanted:
+        names = []
+    return [n for n in (*names, *(os.environ.get(k, "") for k in ("LC_ALL", "LC_MESSAGES", "LANG"))) if n]
+
+
+def system_language() -> str:
+    """La prima lingua del sistema che Pergamena conosce."""
+    for name in wanted():
         code = re.split(r"[-_.@]", name.strip().lower())[0]
         if code in LANGUAGES:
             return code

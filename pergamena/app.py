@@ -88,7 +88,8 @@ def selftest() -> int:
         ok = ok and made["changed"] == 1 and web.address("esempio.it") == "https://esempio.it"
         win.close()
     print(f"{APP_NAME} {__version__}: {'ok' if ok else 'ERRORE'}; OCR: "
-          f"{', '.join(ocr.languages()) or tr('non installato')}; voce: {speech.backend() or tr('non installata')}")
+          f"{', '.join(ocr.languages()) or tr('non installato')}; voce: {speech.backend() or tr('non installata')}; "
+          f"lingua: {i18n.language()} (il sistema chiede: {', '.join(i18n.wanted()[:4]) or '?'})")
     return 0 if ok else 1
 
 
