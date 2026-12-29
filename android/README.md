@@ -11,7 +11,7 @@ Un lettore ed editor di PDF per telefoni e tablet, parte di [Pergamena](../READM
 
 ## English
 
-Version 0.5.0, for Android 8 and later. It is an early version: it has been tested on a simulated Android only and
+Version 0.5.0, for Android 8 and later. It is an early version: it has been tested on a simulated Android and on emulators, but
 **never on a real device**, so expect rough edges. The section [What has been tested](#what-has-been-tested) lists what was checked and what was not.
 
 Documents stay on the device. There are no ads, accounts or data collection. The only permission is network access, used
@@ -72,17 +72,18 @@ the computer: `tools/mupdf-host.sh <folder>` builds it, then add `-Pmupdf=<folde
 | PDF engine, editor, signatures, revocation, scanning, office documents, screens | 105 tests with Robolectric (simulated Android 16) and MuPDF built for the computer |
 | Signatures created by the app | also accepted by Poppler (`pdfsig`) and OpenSSL |
 | Languages | every screen and dialog opened in each language on a narrow phone with enlarged fonts, checking for clipped text and text left in Italian |
-| Text recognition | with desktop Tesseract; the Android library has **not** been run |
+| Text recognition | with desktop Tesseract; the Android library has **not** been run (it exists only for ARM, the emulators are x86_64) |
 | Test APK | built and signed with alternative tools, because Google's SDK was not available where the app is developed |
 | Build with Gradle and the official plugin | on GitHub Actions at every change to `android/`: the debug APK is built and the tests above are run (six are skipped there: they need desktop Tesseract, a sample file or the network) |
-| Real phone, tablet or emulator; Android older than 16 | **not tested** |
+| Emulators with Android 8 and Android 15 (x86_64), on GitHub Actions | six tests: MuPDF's native library, office documents, charts, signing and verifying, device language, opening a PDF in the reader |
+| Real phone or tablet; Android versions other than 8, 15 and the simulated 16 | **not tested** |
 | Camera, voice, printing, stylus, TalkBack in use, revocation with real authorities | **not tested** |
 
 Source layout and licences are described [further down](#come-è-fatta), in Italian, and in the [licence table](#licenses--licenze).
 
 ## Italiano
 
-Versione 0.5.0, per Android 8 e successivi. È una versione iniziale: è stata provata solo con un Android simulato e
+Versione 0.5.0, per Android 8 e successivi. È una versione iniziale: è stata provata con un Android simulato e su emulatori, ma
 **mai su un dispositivo vero**, quindi qualche spigolo c'è di sicuro. La sezione [Che cosa è stato provato](#che-cosa-è-stato-provato) dice che cosa è stato controllato e che cosa no.
 
 I documenti restano sul dispositivo. Non ci sono pubblicità, account o raccolta di dati. L'unico permesso è la rete, usata
@@ -143,10 +144,11 @@ compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>`, poi si a
 | Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 105 prove, con Robolectric (Android 16 simulato) e MuPDF compilato per il computer |
 | Firme create dall'app | accettate anche da Poppler (`pdfsig`) e OpenSSL |
 | Lingue | ogni schermata e finestra aperta in ogni lingua su un telefono stretto con i caratteri ingranditi, cercando testi tagliati o rimasti in italiano |
-| Riconoscimento del testo | con Tesseract per computer; la libreria per Android **non** è stata eseguita |
+| Riconoscimento del testo | con Tesseract per computer; la libreria per Android **non** è stata eseguita (esiste solo per ARM, gli emulatori sono x86_64) |
 | APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile dove l'app viene sviluppata |
 | Costruzione con Gradle e il plugin ufficiale | su GitHub Actions a ogni modifica di `android/`: si costruisce l'APK di prova e si eseguono le prove qui sopra (sei lì vengono saltate: richiedono Tesseract per computer, un file d'esempio o la rete) |
-| Telefono, tablet o emulatore veri; Android precedenti al 16 | **non provati** |
+| Emulatori con Android 8 e Android 15 (x86_64), su GitHub Actions | sei prove: la libreria nativa di MuPDF, documenti d'ufficio, grafici, firma e verifica, lingua del dispositivo, apertura di un PDF nel lettore |
+| Telefono o tablet veri; versioni di Android diverse da 8, 15 e dal 16 simulato | **non provati** |
 | Fotocamera, voce, stampa, penna, TalkBack in uso, revoca con autorità vere | **non provati** |
 
 ### Come è fatta
