@@ -17,6 +17,8 @@ from .layout import (
     Look,
     Para,
     Picture,
+    Raw,
+    SIGN,
     Shape,
     Span,
     Table,
@@ -106,6 +108,8 @@ class _Slide:
         link = ""
         if look.link and tag == "rPr":
             link = f'<a:hlinkClick r:id="{self._rel("hyperlink", look.link, True)}"/>'
+        if look.stretch != 100:                 # lettere più strette o larghe: qui si può solo avvicinarle
+            flags += f' spc="{round((look.stretch - 100) * .5 * look.size)}"'
         return (f'<a:{tag} lang={quoteattr(self.lang)} sz="{max(100, round(look.size * 100))}"{flags} dirty="0">'
                 f"{_rgb(look.color)}{shade}<a:latin typeface={font}/><a:cs typeface={font}/>{link}</a:{tag}>")
 
@@ -135,6 +139,61 @@ class _Slide:
                 if part:
                     out += f"<a:r>{self._look(s.look)}<a:t>{escape(part)}</a:t></a:r>"
         return f'<a:p>{out}{self._look(p.look, "endParaRPr")}</a:p>'
+
+    def held(self, p: Para) -> str:
+        """Un paragrafo di una pagina a posizione fissa: rientri, interlinea e a capo sono già decisi in fixed.py."""
+        left, first = max(0, p.left), p.first
+        if p.tabs and len(p.lines) == 1 and left + first < p.tabs[0][0]:
+            # una riga sola con pallino e tabulazione: il rientro sporgente fa da tabulazione, e regge ovunque
+            left, first = p.tabs[0][0], left + first - p.tabs[0][0]
+        tabs = "".join(f'<a:tab pos="{max(0, t[0]) * EMU:.0f}" algn="{ALIGN.get(t[1], "l")}"/>' for t in p.tabs)
+        out = (f'<a:pPr marL="{left * EMU:.0f}" indent="{max(-left, first) * EMU:.0f}" '
+               f'algn="{ALIGN.get(p.align, "l")}"><a:lnSpc><a:spcPts val="{max(100, round(p.step * 100))}"/></a:lnSpc>'
+               f'<a:spcBef><a:spcPts val="{round(max(0, p.before) * 100)}"/></a:spcBef><a:buNone/>'
+               f'{f"<a:tabLst>{tabs}</a:tabLst>" if tabs else ""}</a:pPr>')
+        plain = next((r.look for r in p.runs if r.look.font != SIGN), Look())
+        for s in p.runs:
+            look, text = s.look, s.text
+            if look.font == SIGN:               # il simbolo è una figurina sopra il testo: qui resta il suo spazio
+                wide = .8 * look.size
+                if look.image:
+                    pix = pymupdf.Pixmap(look.image)
+                    wide = pix.width * 72 / 300 + .1 * look.size
+                look = replace(plain, size=look.size, underline=False, strike=False, shade=-1, link="", script=0)
+                text = "\u00a0" * max(1, math.ceil(wide / (.25 * look.size))) + text.replace("\ufffc", "")
+            for k, part in enumerate(BAD_XML.sub("", text).split("\n")):
+                if k:
+                    out += "<a:br/>"
+                if part:
+                    out += f"<a:r>{self._look(look)}<a:t>{escape(part)}</a:t></a:r>"
+        end = p.look if p.look.font != SIGN else plain
+        return f'<a:p>{out}{self._look(end, "endParaRPr")}</a:p>'
+
+    def signs(self, s: Shape) -> None:
+        """Le figurine dei simboli, ognuna dov'era nella riga."""
+        for p in s.paras:
+            for line in p.lines:
+                for span in line.spans:
+                    look = span.look
+                    if look.font != SIGN or not look.image:
+                        continue
+                    pix = pymupdf.Pixmap(look.image)
+                    w, h = pix.width * 72 / 300, pix.height * 72 / 300
+                    self.picture(look.image, pymupdf.Rect(span.x0, line.base + look.drop - h, span.x0 + w,
+                                                          line.base + look.drop))
+
+    def held_box(self, s: Shape) -> None:
+        """Casella di testo di una pagina a posizione fissa, con l'eventuale fondo."""
+        r = s.rect
+        fill = _rgb(s.fill) if s.fill >= 0 else "<a:noFill/>"
+        one = len(s.paras) == 1 and len(s.paras[0].lines) == 1 and s.fill < 0 and not s.edge
+        body = "".join(self.held(p) for p in s.paras)
+        self.parts.append(
+            f'<p:sp>{self._frame("Testo")}<p:spPr>{_place(r.x0, r.y0, r.width, r.height)}'
+            f'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>{fill}{_line(s.edge)}</p:spPr><p:txBody>'
+            f'<a:bodyPr wrap="{"none" if one else "square"}" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t">'
+            f"<a:noAutofit/></a:bodyPr><a:lstStyle/>{body}</p:txBody></p:sp>")
+        self.signs(s)
 
     @staticmethod
     def _runs(p: Para, edge: float) -> list[Span]:
@@ -262,14 +321,19 @@ class _Slide:
             "<a:avLst/></a:prstGeom></p:spPr></p:pic>")
 
     def box(self, x: float, y: float, w: float, h: float, *, fill: int = -1, edge=None, turn: float = 0,
-            text: str = "") -> None:
+            text: str = "", curve: float = 0) -> None:
         n = self._id()
         kind = "line" if fill < 0 and edge and min(w, h) < 1.5 and not text else "rect"
+        shape = "<a:avLst/>"
+        if kind == "rect" and curve > 1:
+            kind = "roundRect"
+            adj = min(50000, 1e5 * curve / max(.1, min(w, h)))
+            shape = f'<a:avLst><a:gd name="adj" fmla="val {adj:.0f}"/></a:avLst>'
         if kind == "line":                      # il tratto passa a metà dello spessore
             x, y, w, h = (x, y + h / 2, w, 0) if w >= h else (x + w / 2, y, 0, h)
         self.parts.append(
             f'<p:sp><p:nvSpPr><p:cNvPr id="{n}" name="Oggetto {n}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>'
-            f'{_place(x, y, w, h, turn)}<a:prstGeom prst="{kind}"><a:avLst/></a:prstGeom>'
+            f'{_place(x, y, w, h, turn)}<a:prstGeom prst="{kind}">{shape}</a:prstGeom>'
             f'{_rgb(fill) if fill >= 0 else "<a:noFill/>"}{_line(edge)}</p:spPr><p:txBody><a:bodyPr wrap="none" '
             f'lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/><a:lstStyle/>{text or "<a:p/>"}</p:txBody></p:sp>')
 
@@ -277,6 +341,9 @@ class _Slide:
         r = s.rect
         if s.image:
             self.picture(s.image, r)
+            return
+        if s.paras:
+            self.held_box(s)
             return
         x, y, w, h = r.x0, r.y0, r.width, r.height
         text = ""
@@ -286,7 +353,7 @@ class _Slide:
                 size = s.text.lines[0].size
                 long = max(w, h) if abs(math.sin(2 * math.radians(s.turn))) < .1 else math.hypot(w, h)
                 x, y, w, h = (r.x0 + r.x1 - long - 8) / 2, (r.y0 + r.y1 - 1.5 * size) / 2, long + 8, 1.5 * size
-        self.box(x, y, w, h, fill=s.fill, edge=s.edge, turn=s.turn, text=text)
+        self.box(x, y, w, h, fill=s.fill, edge=s.edge, turn=s.turn, text=text, curve=s.round)
 
     def table(self, t: Table) -> None:
         if len(t.cells) == 1 or not any(c.edges or c.fill >= 0 for c in t.cells) and len(t.heights) == 1:
@@ -448,12 +515,28 @@ class _Book:
 
 
 def to_pptx(doc: pymupdf.Document, title: str, lang: str = "", progress: Progress = quiet,
-            fonts: dict | None = None) -> bytes:
-    """Ogni pagina si legge da sola: su una diapositiva testata e numero restano al loro posto."""
+            fonts: dict | None = None, style: str = "auto") -> bytes:
+    """Ogni pagina si legge da sola: su una diapositiva testata e numero restano al loro posto.
+
+    `style` come in layout.analyse. Con auto le pagine molto disegnate (manuali, cataloghi) tengono ogni pezzo
+    dov'era, le altre hanno caselle di testo larghe e tabelle vere."""
+    from . import fixed
+    held = [style == "fixed"] * len(doc)
+    if style == "auto":
+        copy = pymupdf.open()
+        copy.insert_pdf(doc)
+        copy.bake()
+        for page in copy:
+            if page.rotation:
+                page.remove_rotation()
+        raws = [Raw(page, fonts, frozenset()) for page in copy]
+        whole = fixed.wanted(raws)
+        held = [whole or fixed.designed(raw) for raw in raws]
     book = _Book()
     for i in range(len(doc)):
         one = pymupdf.open()
         one.insert_pdf(doc, from_page=i, to_page=i)
-        book.slides.append(_Slide(book, analyse(one, fonts=fonts), lang or "it-IT"))
+        book.slides.append(_Slide(book, analyse(one, fonts=fonts, style="fixed" if held[i] else "flow"),
+                                  lang or "it-IT"))
         progress(i + 1, len(doc))
     return book.build(title)

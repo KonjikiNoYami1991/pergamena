@@ -144,7 +144,8 @@ OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher
 - **Convert**: PDF to Word, ODT, RTF, Excel, PowerPoint, EPUB, HTML, Markdown, text and images, keeping the style;
   Word, Excel, PowerPoint, images, text, Markdown and web pages to PDF; OCR, deskewing, greyscale, PDF/A-2b. For
   Word and LibreOffice choose the layout: *flowing* (easy to rewrite), *faithful* (every box in its place, for
-  manuals and flyers) or *automatic*.
+  manuals and flyers) or *automatic*. PowerPoint slides keep heavily designed pages as they are. Pages of another
+  size, such as Letter, can be fitted to A4.
 - **OCR** prepares the page first: it straightens it, turns it the right way up, removes shadows, coloured
   paper and fax specks. On our own bench of 43 pages with known text (39 of them built and damaged on purpose, so
   not a substitute for your scans), wrong characters dropped from 14.9% to 0.9%. Curved photos of an open book
@@ -359,7 +360,8 @@ dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speec
 - **Converti**: da PDF a Word, ODT, RTF, Excel, PowerPoint, EPUB, HTML, Markdown, testo e immagini rispettando lo
   stile; da Word, Excel, PowerPoint, immagini, testo, Markdown e pagine web a PDF; OCR, raddrizzamento, scala di
   grigi, PDF/A-2b. Per Word e LibreOffice scegli l'impaginazione: *scorrevole* (comoda da riscrivere), *fedele*
-  (ogni riquadro al suo posto, per manuali e volantini) oppure *automatica*.
+  (ogni riquadro al suo posto, per manuali e volantini) oppure *automatica*. In PowerPoint le pagine molto
+  disegnate restano com'erano. Le pagine di un altro formato, come Letter, si possono adattare ad A4.
 - **L'OCR** prima prepara la pagina: la raddrizza, la gira dal verso giusto, toglie ombre, carta colorata e i
   puntini dei fax. Sul nostro banco di 43 pagine con testo noto (39 costruite e rovinate apposta, quindi non
   sostituisce una prova sulle tue scansioni) i caratteri sbagliati sono scesi dal 14,9% allo 0,9%. Restano deboli

@@ -2246,14 +2246,18 @@ class MainWindow(QMainWindow):
         pdf = self.pdf
         pdf.require(pymupdf.PDF_PERM_COPY, tr("copiare il testo"))
         scans = sum(1 for i in range(pdf.count) if not pdf.has_text(i))
+        from .layout import is_a4
+        other = any(not is_a4(*pdf.size(i)) for i in range(pdf.count))
         d = dialogs.ConvertDialog(self, pdf.count, scans, kind or self.settings.get("convert_kind"),
                                   self.settings.get("ocr_langs"), bool(tools.find_office()),
-                                  self.settings.get("convert_style"))
+                                  self.settings.get("convert_style"), other, self.settings.get("convert_a4"))
         if not d.exec():
             return
         kind, langs, pages, style = d.kind.currentData(), d.ocr_langs(), d.chosen(), d.layout_style()
         if kind in d.TEXTS:
             self.settings.set("convert_style", style)
+        if other and kind in d.PAGED:
+            self.settings.set("convert_a4", bool(d.paper()))
         stem = Path(pdf.title).stem
         out = self._ask_save(tr("Salva il documento convertito"), f"{stem}.{kind}",
                              f"{d.kind.currentText()} (*.{kind})", kind)
@@ -2278,7 +2282,8 @@ class MainWindow(QMainWindow):
         self.message.setText(tr("Leggo le scansioni e ricostruisco le "
                                 "pagine…") if langs else tr("Ricostruisco le pagine…"))
         chosen = "" if len(pages) == pdf.count else ",".join(map(str, pages))
-        self._save_result(["document", f"{{tmp}}/out.{kind}", kind, stem, langs, chosen, style], out, f"out.{kind}",
+        self._save_result(["document", f"{{tmp}}/out.{kind}", kind, stem, langs, chosen, style, d.paper()],
+                          out, f"out.{kind}",
                           message)
 
     def export_tables(self) -> None:

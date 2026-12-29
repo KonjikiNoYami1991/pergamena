@@ -2,6 +2,8 @@
 import io
 import shutil
 import zipfile
+
+from lxml import etree
 from pathlib import Path
 
 import pymupdf
@@ -413,6 +415,28 @@ def test_fixed_layout_keeps_every_piece_in_place():
     assert not layout.analyse(layout.copy(doc), style="flow").fixed
 
 
+def test_designed_pages_become_slides_with_every_piece_in_place(report):
+    doc = pymupdf.open()
+    manual_page(doc)
+    manual_page(doc)
+    with zipfile.ZipFile(io.BytesIO(slides.to_pptx(layout.copy(doc), "Manuale"))) as z:
+        xml = z.read("ppt/slides/slide1.xml").decode()
+        pictures = [n for n in z.namelist() if n.startswith("ppt/media/")]
+    etree.fromstring(xml.encode())
+    assert pictures and "<p:pic>" in xml                                # il disegno resta, come figura
+    for text in ("prima colonna riga 5", "seconda colonna riga 0", "Leva dello zoom", "Titolo nel riquadro",
+                 "Capitolo primo"):
+        assert text in xml
+    assert f'<a:off x="{330 * 12700:.0f}"' in xml                       # la seconda colonna parte dov'era
+    assert "\x00" not in xml
+    # un documento normale resta a caselle larghe con il titolo, e a richiesta ogni pagina si può tenere ferma
+    plain = zipfile.ZipFile(io.BytesIO(slides.to_pptx(layout.copy(report), "R"))).read("ppt/slides/slide1.xml")
+    held = zipfile.ZipFile(io.BytesIO(slides.to_pptx(layout.copy(report), "R", style="fixed"))).read(
+        "ppt/slides/slide1.xml")
+    assert b'type="title"' in plain and b'type="title"' not in held
+    etree.fromstring(held)
+
+
 def test_plain_documents_keep_flowing(report):
     assert not layout.analyse(layout.copy(report), style="auto").fixed
     assert layout.analyse(layout.copy(report), style="fixed").fixed
@@ -427,3 +451,23 @@ def test_hidden_and_clipped_drawings():
     page.insert_text((110, 520), "visibile", fontsize=11)
     raw = layout.Raw(layout.copy(doc)[0])
     assert [round(f.rect.y0) for f in raw.fills if f.color not in (-1, 0xFFFFFF)] == [500]
+
+
+def test_pages_fitted_to_a4_keep_text_drawings_and_links():
+    doc = pymupdf.open()
+    page = manual_page(doc)                     # Letter
+    page.insert_link({"kind": pymupdf.LINK_URI, "uri": "https://example.org/", "from": pymupdf.Rect(60, 60, 300, 90)})
+    doc.new_page(width=792, height=612).insert_text((72, 90), "Pagina coricata", fontsize=20)
+    fitted = layout.to_a4(layout.copy(doc))
+    assert [(round(p.rect.width), round(p.rect.height)) for p in fitted] == [(595, 842), (842, 595)]
+    k = 595.3 / 612
+    spot = fitted[0].search_for("Leva dello zoom")[0]
+    assert abs(spot.x0 - 320 * k) < 1.5 and "Pagina coricata" in fitted[1].get_text()
+    link, = fitted[0].get_links()
+    assert link["uri"] == "https://example.org/" and abs(link["from"].x1 - 300 * k) < 1
+    model = layout.analyse(fitted, style="fixed")
+    xml = zipfile.ZipFile(io.BytesIO(word.to_docx(model, "Manuale"))).read("word/document.xml").decode()
+    assert 'w:w="11906" w:h="16838"' in xml and "prima colonna riga 5" in xml
+    same = pymupdf.open()
+    same.new_page(width=595, height=842)
+    assert layout.to_a4(same) is same           # già A4: non si tocca

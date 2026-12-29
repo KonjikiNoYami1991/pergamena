@@ -13,6 +13,7 @@ DEFAULTS: dict[str, Any] = {
     "restore_position": True, "author": "",
     "reader_font": "Atkinson Hyperlegible Next", "reader_size": 18, "reader_spacing": 160,
     "speech_rate": 0, "speech_lang": "auto", "ocr_langs": "ita+eng", "convert_kind": "docx", "convert_style": "auto",
+    "convert_a4": False,
     "annot_color": "#ffd43b", "text_size": 12, "ruler": False, "side_panel": True,
     "verify_online": True, "compress_suffix": "_compresso", "compress_place": "same", "compress_keep": "skip",
     "compress_params": False, "watch_on": False, "watch_folder": "", "watch_preset": "E-mail",

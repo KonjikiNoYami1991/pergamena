@@ -2225,5 +2225,42 @@ def _side_edge(values: list[float], edge: float, sign: int) -> float:
     return edge
 
 
+A4_SIZE = (595.3, 841.9)                    # 210 x 297 mm in punti
+
+
+def is_a4(width: float, height: float) -> bool:
+    w, h = A4_SIZE
+    return abs(min(width, height) - w) < 3 and abs(max(width, height) - h) < 3
+
+
+def to_a4(doc: pymupdf.Document) -> pymupdf.Document:
+    """Ogni pagina rimpicciolita o ingrandita fino a stare in un A4, dritto o coricato come l'originale.
+
+    Testo e disegni restano tali, solo in scala; i collegamenti si rimettono al loro posto."""
+    if all(is_a4(p.rect.width, p.rect.height) for p in doc):
+        return doc
+    doc.bake()                                  # moduli e commenti: altrimenti non seguirebbero la pagina
+    short, long = A4_SIZE
+    out = pymupdf.open()
+    for page in doc:
+        if page.rotation:
+            page.remove_rotation()
+        r = page.rect
+        w, h = (long, short) if r.width > r.height else (short, long)
+        k = min(w / r.width, h / r.height)
+        x, y = (w - k * r.width) / 2, (h - k * r.height) / 2
+        new = out.new_page(width=w, height=h)
+        new.show_pdf_page(pymupdf.Rect(x, y, x + k * r.width, y + k * r.height), doc, page.number)
+        for link in page.get_links():
+            if link.get("kind") == pymupdf.LINK_URI and link.get("uri"):
+                a = link["from"]
+                new.insert_link({"kind": pymupdf.LINK_URI, "uri": link["uri"], "from": pymupdf.Rect(
+                    x + k * (a.x0 - r.x0), y + k * (a.y0 - r.y0), x + k * (a.x1 - r.x0), y + k * (a.y1 - r.y0))})
+    out.set_metadata(doc.metadata or {})
+    if doc.language:
+        out.set_language(doc.language)
+    return out
+
+
 def copy(doc: pymupdf.Document) -> pymupdf.Document:
     return pymupdf.open("pdf", io.BytesIO(doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_NONE)))

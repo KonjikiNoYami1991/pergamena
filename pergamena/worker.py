@@ -40,18 +40,22 @@ def _images(doc, folder: str, stem: str, dpi: str, fmt: str, pages: str) -> None
         progress(n + 1, len(chosen))
 
 
-def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str = "", style: str = "auto") -> dict:
+def _document(doc, out: str, kind: str, title: str, langs: str = "", pages: str = "", style: str = "auto",
+              paper: str = "") -> dict:
     """Da PDF a documento modificabile. `langs`: lingue con cui leggere prima le scansioni. `style`: auto, fixed
-    (ogni pezzo al suo posto) o flow (testo che scorre); conta solo per i documenti di testo."""
+    (ogni pezzo al suo posto) o flow (testo che scorre); conta solo per i documenti di testo. `paper`: a4 porta
+    ogni pagina a quel formato prima di convertirla."""
     from . import export, fonts, layout, slides, word
     if pages:
         doc.select([int(v) for v in pages.split(",")])
     lang = doc.language or ""
     doc = layout.copy(doc)
     read = export.recognise(doc, langs, progress) if langs else 0
+    if paper == "a4":
+        doc = layout.to_a4(doc)
     source = export.OPEN.get(kind, kind)        # ciò che scriviamo noi; il resto passa da LibreOffice
     if source == "pptx":
-        data = slides.to_pptx(doc, title, lang, progress, fonts.substitutes(doc, layout.font_name))
+        data = slides.to_pptx(doc, title, lang, progress, fonts.substitutes(doc, layout.font_name), style)
         Path(out).write_bytes(export.through_office(data, source, kind) if kind != source else data)
         return {"read": read, "scans": 0}
     swap = {} if source in ("html", "epub", "md") else fonts.substitutes(doc, layout.font_name)

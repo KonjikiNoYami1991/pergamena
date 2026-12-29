@@ -2,9 +2,13 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.12.1"
+__version__ = "0.12.2"
 __build_date__ = "2026-12-29"
 CHANGELOG = (
+    ("0.12.2", "2026-12-29", (
+        "PowerPoint: le pagine molto disegnate, come manuali e cataloghi, tengono ogni testo e figura al suo posto",
+        "Conversione in Word, LibreOffice e PowerPoint: a richiesta le pagine si adattano al formato A4",
+    )),
     ("0.12.1", "2026-12-29", (
         "Su macOS la lingua segue davvero le «Lingue preferite» del Mac, anche quelle scelte per la sola Pergamena",
         "I dettagli della verifica delle firme anche in francese, tedesco, spagnolo e portoghese",

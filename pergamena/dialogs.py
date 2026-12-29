@@ -377,9 +377,10 @@ class ConvertDialog(FormDialog):
                                                "riscrivere e aggiungere. Le pagine molto disegnate cambiano aspetto.")),
     )
     TEXTS = ("docx", "odt", "rtf", "doc")       # i formati in cui l'impaginazione si può scegliere
+    PAGED = (*TEXTS, "pptx", "odp", "ppt")      # i formati che hanno una pagina con una misura
 
     def __init__(self, parent, count: int, scans: int, kind: str, langs: str, office: bool,
-                 style: str = "auto") -> None:
+                 style: str = "auto", other_paper: bool = False, a4: bool = False) -> None:
         super().__init__(parent, tr("Converti in documento modificabile"), tr(
                 "Il PDF resta com'è: si crea un file nuovo."),
                          tr("Converti"), 520)
@@ -402,6 +403,13 @@ class ConvertDialog(FormDialog):
         self.style.currentIndexChanged.connect(self._explain)
         self.pages = pages_field(count, "")
         self.row(tr("Pagine"), self.pages)
+        self.a4 = QCheckBox(tr("Adatta le pagine al formato A4"))
+        self.a4.setToolTip(tr("Le pagine di un altro formato, per esempio Letter, si rimpiccioliscono o si "
+                              "ingrandiscono fino a stare in un A4. Testo e figure cambiano misura insieme."))
+        self.a4.setChecked(a4)
+        self.a4.setVisible(other_paper)         # se è già tutto A4 non c'è niente da scegliere
+        if other_paper:
+            self.form.addRow("", self.a4)
         self.read = QCheckBox(tr("Leggi il testo delle scansioni (OCR)"))
         self.langs = QComboBox()
         if scans:
@@ -427,6 +435,7 @@ class ConvertDialog(FormDialog):
         self.about.setText(text)
         free = code in self.TEXTS
         self.style.setEnabled(free)
+        self.a4.setEnabled(code in self.PAGED)
         self.how.setText(self.STYLES[self.style.currentIndex()][2] if free else
                          tr("Si sceglie solo per i documenti di testo."))
 
@@ -442,6 +451,9 @@ class ConvertDialog(FormDialog):
 
     def layout_style(self) -> str:
         return self.style.currentData() if self.kind.currentData() in self.TEXTS else "auto"
+
+    def paper(self) -> str:
+        return "a4" if self.a4.isVisibleTo(self) and self.a4.isEnabled() and self.a4.isChecked() else ""
 
     def chosen(self) -> list[int]:
         return parse_ranges(self.pages.text(), self.count)
