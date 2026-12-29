@@ -50,6 +50,23 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
         val available get() = Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
         val LANGUAGES get() = listOf("ita+eng" to t("Italiano e inglese"), "ita" to t("Solo italiano"), "eng" to t("Solo inglese"))
         private val BUNDLED = setOf("ita", "eng")
+        private val OF_INTERFACE = mapOf("it" to "ita+eng", "en" to "eng", "fr" to "fra", "de" to "deu", "es" to "spa", "pt" to "por")
+        private const val PREF = "ocr"
+
+        /** Le lingue fra cui scegliere: quelle incluse e quelle scaricate. */
+        fun choices(ctx: Context) = LANGUAGES + installed(ctx).map { it.code to it.label }
+
+        /** La lingua dell'interfaccia quando per leggerla bisogna prima scaricarla, altrimenti null. */
+        fun toDownload(ctx: Context) = EXTRA.firstOrNull { it.code == OF_INTERFACE[Lang.code] }?.takeIf { it !in installed(ctx) }
+
+        /** La lingua proposta: l'ultima scelta, altrimenti quella dell'interfaccia se c'è, altrimenti italiano e inglese. */
+        fun preferred(ctx: Context): String {
+            val have = choices(ctx).map { it.first }
+            val last = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(PREF, null)
+            return listOf(last, OF_INTERFACE[Lang.code]).firstOrNull { it in have } ?: have[0]
+        }
+
+        fun remember(ctx: Context, code: String) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(PREF, code).apply()
 
         /**
          * Le lingue che si possono aggiungere. Vengono dalla raccolta tessdata_fast 4.1.0 di Tesseract (licenza Apache 2.0); grandezza e

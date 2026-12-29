@@ -926,6 +926,7 @@ Parole nuove: {0}\nParole tolte: {1}\n\nLe trovi una per una nell'elenco delle n
 Riconoscimento non disponibile	Reconnaissance indisponible
 Il motore Tesseract incluso funziona sui processori ARM a 64 bit, cioè su quasi tutti i telefoni e tablet dal 2017 in poi. Questo dispositivo ne ha un altro.	Le moteur Tesseract inclus fonctionne sur les processeurs ARM 64 bits, c'est-à-dire sur presque tous les téléphones et tablettes depuis 2017. Cet appareil en a un autre.
 Legge le parole nelle pagine scansionate, così si cercano, si copiano e si ascoltano. Lavora sul dispositivo, senza internet. Qualche secondo per pagina.	Lit les mots dans les pages numérisées, pour pouvoir les chercher, les copier et les écouter. Fonctionne sur l'appareil, sans internet. Quelques secondes par page.
+La lingua dell'interfaccia non è ancora stata scaricata: {0}. La trovi in «Altre lingue».	La langue de l'interface n'a pas encore été téléchargée : {0}. Elle se trouve dans « Autres langues ».
 Altre lingue	Autres langues
 Salta le pagine che hanno già il testo	Sauter les pages qui ont déjà du texte
 Comincia	Commencer

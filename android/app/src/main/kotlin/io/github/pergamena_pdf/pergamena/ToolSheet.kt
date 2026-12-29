@@ -384,21 +384,23 @@ private fun ReaderActivity.compareWith() = ui.confirm(t("Confronta con un altro 
 internal fun ReaderActivity.readScans(auto: Boolean = false) {
     if (!Tesseract.available) return ui.message(t("Riconoscimento non disponibile"),
         t("Il motore Tesseract incluso funziona sui processori ARM a 64 bit, cioè su quasi tutti i telefoni e tablet dal 2017 in poi. Questo dispositivo ne ha un altro."))
-    if (auto) return recognize((0 until state.sizes.size).toList(), Tesseract.LANGUAGES[0].first, true)
+    if (auto) return recognize((0 until state.sizes.size).toList(), Tesseract.preferred(this), true)
     val which = Which(this)
-    var language = 0
+    val languages = Tesseract.choices(this)
+    var language = languages.indexOfFirst { it.first == Tesseract.preferred(this) }.coerceAtLeast(0)
     var skip = true
-    val languages = Tesseract.LANGUAGES + Tesseract.installed(this).map { it.code to it.label }
     lateinit var d: Dialog
     d = ui.sheet(t("Riconosci il testo"), ui.vbox().apply {
         addView(ui.note(t("Legge le parole nelle pagine scansionate, così si cercano, si copiano e si ascoltano. Lavora sul dispositivo, senza internet. Qualche secondo per pagina.")))
-        addView(ui.chips(languages.map { it.second }, 0, t("Lingua")) { language = it })
+        addView(ui.chips(languages.map { it.second }, language, t("Lingua")) { language = it })
+        Tesseract.toDownload(this@readScans)?.let { addView(ui.note(t("La lingua dell'interfaccia non è ancora stata scaricata: {0}. La trovi in «Altre lingue».", it.label))) }
         addView(ui.button(t("Altre lingue"), icon = R.drawable.ic_download) { d.dismiss(); ocrLanguages { readScans() } }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = ui.dp(8) })
         addView(which.view)
         addView(ui.check(t("Salta le pagine che hanno già il testo"), true) { skip = it })
     }, listOf(ui.button(t("Annulla")) { d.dismiss() }, ui.button(t("Comincia"), true) {
         which.get()?.let {
             d.dismiss()
+            Tesseract.remember(this, languages[language].first)
             recognize(it, languages[language].first, skip)
         }
     }))

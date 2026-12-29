@@ -31,7 +31,10 @@ jobs:
         with:
           path: ~/mupdf/build/java/release
           key: mupdf-host-1.24.9-${{ runner.os }}-${{ hashFiles('android/tools/mupdf-host.sh') }}
-      - run: tools/mupdf-host.sh ~/mupdf
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libfreetype-dev libssl-dev zlib1g-dev pkg-config
+          tools/mupdf-host.sh ~/mupdf
       - name: Costruzione
         run: ./gradlew --no-daemon assembleDebug
       - name: Prove

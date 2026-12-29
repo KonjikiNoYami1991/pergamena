@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -185,6 +186,27 @@ class ScreensTest {
         System.clearProperty("pergamena.lingua")
         Lang.use(app)
         assertEquals("en", Lang.code)
+    }
+
+    /** Il riconoscimento del testo propone la lingua dell'interfaccia quando c'è, e ricorda l'ultima scelta. */
+    @Test fun linguaDelRiconoscimento() {
+        fun fake(code: String) = Tesseract.EXTRA.first { it.code == code }.let { l ->
+            java.io.RandomAccessFile(java.io.File(Tesseract.dataDir(app), "$code.traineddata"), "rw").use { it.setLength(l.size.toLong()) }
+        }
+        assertEquals("ita+eng", Tesseract.preferred(app))
+        assertNull(Tesseract.toDownload(app))
+        speak("en")
+        assertEquals("eng", Tesseract.preferred(app))
+        speak("de")
+        assertEquals("ita+eng", Tesseract.preferred(app))
+        assertEquals("deu", Tesseract.toDownload(app)?.code)
+        fake("deu")
+        assertEquals("deu", Tesseract.preferred(app))
+        assertNull(Tesseract.toDownload(app))
+        Tesseract.remember(app, "eng")
+        assertEquals("eng", Tesseract.preferred(app))
+        Tesseract.remember(app, "fra")
+        assertEquals("deu", Tesseract.preferred(app))
     }
 
     @Test fun intervalloDiPagine() {

@@ -12,6 +12,7 @@ if [ ! -f "$dir/build/java/release/libmupdf_java64.so" ]; then
     git -C "$dir" checkout -q FETCH_HEAD
     for m in curl freeglut tesseract leptonica; do git -C "$dir" config "submodule.thirdparty/$m.update" none; done
     git -C "$dir" submodule update -q --init --depth 1
-    make -C "$dir/platform/java" -j"$(nproc)" build=release
+    # Il Makefile chiede Java 7, che i compilatori di oggi non accettano più; FreeType, zlib e libcrypto sono quelli del sistema.
+    make -C "$dir/platform/java" -j"$(nproc)" build=release JAVAC_FLAGS="-source 8 -target 8 -nowarn" ../../build/java/release/libmupdf_java64.so
 fi
 ls -l "$dir/build/java/release/libmupdf_java64.so"
