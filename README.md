@@ -4,8 +4,8 @@
 
 # Pergamena
 
-**A PDF reader and editor that respects you: accessible, ad-free, account-free.**<br>
-**Un lettore ed editor PDF che ti rispetta: accessibile, senza pubblicità, senza account.**
+A PDF reader and editor for Linux, macOS and Windows. No ads, no account.<br>
+Un lettore ed editor PDF per Linux, macOS e Windows. Senza pubblicità, senza account.
 
 [English](#english) · [Italiano](#italiano)
 
@@ -23,31 +23,33 @@
 ## English
 
 Pergamena opens, annotates, edits, converts, signs and protects PDF files on Linux, macOS and Windows, with a
-companion app for Android. Your documents never leave your computer.
+companion app for Android. Documents are processed on your computer; the few cases in which the network is used
+are listed under [Network](#network). It is a young project by a single author: read
+[Known limits](#known-limits) and [How far it has been tested](#how-far-it-has-been-tested) before relying on it.
 
-![Start screen with every tool one click away](docs/en/home.png)
+![Start screen](docs/en/home.png)
 
-### Why you might like it
+### Main features
 
 | | |
 |---|---|
-| 📖 **Read comfortably** | Tabs, thumbnails, typo-tolerant search (also across a whole folder), two views of the same document, reading ruler, read-aloud. |
-| ✍️ **Annotate and fill in** | Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials. |
-| 🛠️ **Really edit** | Rewrite paragraphs with automatic line breaks, find and replace, move and swap images, create and fix links. |
-| 🔄 **Convert both ways** | PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract built in. |
-| 🪶 **Shrink files properly** | Ready-made presets you can change, settings file by file, true resulting size, never a file heavier than the original. |
-| 🔏 **Sign and verify** | Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks. |
-| 📚 **Many files at once** | Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders. |
-| ♿ **Accessible by design** | Four themes with tested WCAG AA contrast, interface up to 200%, full keyboard use, names exposed to screen readers. |
+| **Reading** | Tabs, thumbnails, search that tolerates typos (also across a folder), two views of the same document, reading ruler, read-aloud. |
+| **Annotating and filling in** | Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials. |
+| **Editing** | Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links. |
+| **Converting** | PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract. |
+| **Reducing file size** | Presets you can change, settings file by file, the resulting size shown before saving. |
+| **Signing and verifying** | Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks. |
+| **Many files at once** | Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders. |
+| **Accessibility** | Four themes with WCAG AA contrast checked by the tests, interface up to 200%, keyboard use, names for screen readers. |
 
-### It adapts to your system
+### Language, theme and text size
 
 - **Language**: Italian, English, French, German, Spanish and Portuguese (Brazilian). Pergamena follows the language
   of your computer and falls back to English when yours is not among them. You can pick another one in
   *Settings > Language*; it applies the next time you open the program.
 - **Light, dark and high contrast** follow the system, and switch live when the system does.
 - **Text size** follows the one set on your computer (read at startup), or choose a fixed size from 90% to 200%.
-- **Page ranges are never a quiz**: wherever a tool asks which pages, doing nothing means *all pages*. Two number
+- **Page ranges**: wherever a tool asks which pages, doing nothing means *all pages*. Two number
   boxes, *from* and *to*, start on the first and last page; a list such as `1-3, 5, 8-` is there for scattered pages.
 
 French, German, Spanish and Portuguese were translated by the author of the code and have not been reviewed by
@@ -144,16 +146,17 @@ OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher
   Word, Excel, PowerPoint, images, text, Markdown and web pages to PDF; OCR, deskewing, greyscale, PDF/A-2b. For
   Word and LibreOffice choose the layout: *flowing* (easy to rewrite), *faithful* (every box in its place, for
   manuals and flyers) or *automatic*.
-- **OCR that prepares the page first**: it straightens it, turns it the right way up, removes shadows, coloured
-  paper and fax specks. On a bench of 43 pages with known text, wrong characters drop from 14.9% to 0.9%. Curved
-  photos of an open book remain weak (3 to 9% errors).
-- **Reduce file size**: one window for one or many PDFs, presets you can edit and add, every parameter in view,
+- **OCR** prepares the page first: it straightens it, turns it the right way up, removes shadows, coloured
+  paper and fax specks. On our own bench of 43 pages with known text (39 of them built and damaged on purpose, so
+  not a substitute for your scans), wrong characters dropped from 14.9% to 0.9%. Curved photos of an open book
+  remain weak (3 to 9% errors).
+- **Reduce file size**: one window for one or many PDFs, presets you can edit and add, the parameters in view,
   settings file by file, a maximum size target, and a before/after comparison. Photos use jpegli and MozJPEG;
   drawings and black-and-white stay lossless; text never becomes an image. An optional **watched folder** lightens
   every PDF dropped into it.
 - **Web page to PDF** using the Chrome-family browser you already have, with real text and links.
 - **E-invoices**: opens Italian FatturaPA XML and `.p7m` files in readable form, with attachments.
-- **Protect**: true redaction, removal of hidden data, AES-256 passwords.
+- **Protect**: redaction that removes the content, removal of hidden data, AES-256 passwords.
 - **Verify signatures** in PDF, `.p7m`, `.p7s` and XML with the
   [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader) engine: integrity, chain of trust, AgID Trusted List,
   revocation, timestamps, eIDAS requirements, a report to save.
@@ -190,7 +193,7 @@ cut off or a control has no name.
 
 ### Network
 
-The network is used only for the things below, and your document is never sent anywhere:
+The network is used only for the things below; the document itself is not sent:
 
 - signature verification downloads the Trusted List from AgID and the European Commission and asks the
   certification authorities whether a certificate is revoked (this can be turned off in Settings);
@@ -204,7 +207,7 @@ The network is used only for the things below, and your document is never sent a
 |---|---|
 | Linux x86_64 | the whole test suite, OCR, conversions, PDF/A, packages for the Debian family |
 | Linux aarch64, Windows x64, macOS arm64 | packages built on GitHub, with the test suite and the built-in self-check run on those machines |
-| In people's hands | installed and used on a Windows PC; never opened by a person on a real Mac; screen readers, printers and audio not tried |
+| In people's hands | installed by the author on a Windows PC and on a Mac; no systematic manual testing; screen readers, printers and audio not tried |
 
 ### Development and translations
 
@@ -234,31 +237,33 @@ Licence AGPL-3.0-or-later. Third-party components are listed in [THIRD-PARTY.md]
 ## Italiano
 
 Pergamena apre, annota, modifica, converte, firma e protegge i PDF su Linux, macOS e Windows, con un'app sorella
-per Android. I documenti non lasciano mai il tuo computer.
+per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui si usa la rete sono elencati in
+[Rete](#rete). È un progetto giovane, di un solo autore: prima di farci affidamento leggi
+[Limiti noti](#limiti-noti) e [Fin dove è stata provata](#fin-dove-è-stata-provata).
 
-![Schermata iniziale con ogni strumento a portata di clic](docs/it/home.png)
+![Schermata iniziale](docs/it/home.png)
 
-### Perché potrebbe piacerti
+### Funzioni principali
 
 | | |
 |---|---|
-| 📖 **Leggi con comodo** | Schede, miniature, ricerca che perdona gli errori di battitura (anche in un'intera cartella), due viste dello stesso documento, righello, lettura ad alta voce. |
-| ✍️ **Annota e compila** | Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano. |
-| 🛠️ **Modifica davvero** | Riscrive i paragrafi andando a capo da sola, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti. |
-| 🔄 **Converti nei due sensi** | Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract già dentro. |
-| 🪶 **Alleggerisci come si deve** | Preset pronti che puoi cambiare, impostazioni file per file, peso vero del risultato, mai un file più pesante dell'originale. |
-| 🔏 **Firma e verifica** | Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS. |
-| 📚 **Molti file insieme** | Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle. |
-| ♿ **Accessibile per progetto** | Quattro temi con contrasto WCAG AA verificato, interfaccia fino al 200%, tutto da tastiera, nomi esposti agli screen reader. |
+| **Lettura** | Schede, miniature, ricerca che tollera gli errori di battitura (anche in una cartella), due viste dello stesso documento, righello, lettura ad alta voce. |
+| **Annotazioni e moduli** | Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano. |
+| **Modifica** | Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti. |
+| **Conversione** | Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract. |
+| **Riduzione del peso** | Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare. |
+| **Firma e verifica** | Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS. |
+| **Molti file insieme** | Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle. |
+| **Accessibilità** | Quattro temi con contrasto WCAG AA controllato dalle prove, interfaccia fino al 200%, uso da tastiera, nomi per gli screen reader. |
 
-### Si adatta al tuo sistema
+### Lingua, tema e grandezza dei testi
 
 - **Lingua**: italiano, inglese, francese, tedesco, spagnolo e portoghese (del Brasile). Pergamena segue la lingua
   del computer e, se non è fra queste, usa l'inglese. Puoi sceglierne un'altra in *Impostazioni > Lingua*: vale
   dalla prossima apertura del programma.
 - **Chiaro, scuro e alto contrasto** seguono il sistema, e cambiano subito quando cambia lui.
 - **La grandezza dei testi** segue quella scelta nel computer (letta all'avvio), oppure ne fissi una dal 90% al 200%.
-- **Gli intervalli di pagine non sono un quiz**: ovunque uno strumento chieda quali pagine, non toccare nulla
+- **Intervalli di pagine**: ovunque uno strumento chieda quali pagine, non toccare nulla
   significa *tutte*. Due caselle numeriche, *da* e *a*, partono dalla prima e dall'ultima pagina; per le pagine
   sparse c'è l'elenco, per esempio `1-3, 5, 8-`.
 
@@ -356,16 +361,17 @@ dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speec
   stile; da Word, Excel, PowerPoint, immagini, testo, Markdown e pagine web a PDF; OCR, raddrizzamento, scala di
   grigi, PDF/A-2b. Per Word e LibreOffice scegli l'impaginazione: *scorrevole* (comoda da riscrivere), *fedele*
   (ogni riquadro al suo posto, per manuali e volantini) oppure *automatica*.
-- **Un OCR che prima prepara la pagina**: la raddrizza, la gira dal verso giusto, toglie ombre, carta colorata e i
-  puntini dei fax. Su un banco di 43 pagine con testo noto i caratteri sbagliati scendono dal 14,9% allo 0,9%.
-  Restano deboli le foto curve di un libro aperto (dal 3 al 9% di errori).
-- **Riduci il peso**: una finestra sola per uno o molti PDF, preset che puoi modificare e aggiungere, ogni parametro
+- **L'OCR** prima prepara la pagina: la raddrizza, la gira dal verso giusto, toglie ombre, carta colorata e i
+  puntini dei fax. Sul nostro banco di 43 pagine con testo noto (39 costruite e rovinate apposta, quindi non
+  sostituisce una prova sulle tue scansioni) i caratteri sbagliati sono scesi dal 14,9% allo 0,9%. Restano deboli
+  le foto curve di un libro aperto (dal 3 al 9% di errori).
+- **Riduci il peso**: una finestra sola per uno o molti PDF, preset che puoi modificare e aggiungere, i parametri
   in vista, impostazioni file per file, un peso massimo da rispettare e il confronto prima e dopo. Le foto usano
   jpegli e MozJPEG; disegni e bianco e nero restano senza perdita; il testo non diventa mai immagine. Se vuoi, una
   **cartella sorvegliata** alleggerisce da sola ogni PDF che ci metti.
 - **Da pagina web a PDF** con il browser della famiglia di Chrome che hai già, con testo vero e collegamenti.
 - **Fatture elettroniche**: apre XML e `.p7m` della FatturaPA in forma leggibile, con gli allegati.
-- **Proteggi**: oscuramento reale, pulizia dei dati nascosti, password AES-256.
+- **Proteggi**: oscuramento che elimina il contenuto, pulizia dei dati nascosti, password AES-256.
 - **Verifica le firme** di PDF, `.p7m`, `.p7s` e XML con il motore di
   [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader): integrità, catena di fiducia, Trusted List AgID,
   revoche, marche temporali, requisiti eIDAS, rapporto da salvare.
@@ -404,7 +410,7 @@ se un'etichetta è tagliata o un controllo non ha nome.
 
 ### Rete
 
-La rete serve solo a queste cose, e il documento non parte mai:
+La rete serve solo a queste cose; il documento in sé non viene inviato:
 
 - la verifica delle firme scarica la Trusted List da AgID e dalla Commissione europea e chiede alle autorità di
   certificazione se un certificato è revocato (si spegne in Impostazioni);
@@ -418,7 +424,7 @@ La rete serve solo a queste cose, e il documento non parte mai:
 |---|---|
 | Linux x86_64 | tutte le prove automatiche, OCR, conversioni, PDF/A, pacchetti per la famiglia Debian |
 | Linux aarch64, Windows x64, macOS arm64 | pacchetti costruiti su GitHub, con le prove automatiche e il controllo interno eseguiti su quelle macchine |
-| In mano alle persone | installata e usata su un PC Windows; mai aperta da una persona su un Mac vero; screen reader, stampanti e audio non provati |
+| In mano alle persone | installata dall'autore su un PC Windows e su un Mac; nessuna prova manuale sistematica; screen reader, stampanti e audio non provati |
 
 ### Sviluppo e traduzioni
 
