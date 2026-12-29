@@ -1014,7 +1014,7 @@ class MergeDialog(FormDialog):
         self.form.addRow(self.list)
         row = QHBoxLayout()
         row.addWidget(button(tr("Aggiungi file…"), icon="plus", slot=self._add))
-        row.addWidget(button("Su", icon="chevron-up", slot=lambda: self._move(-1)))
+        row.addWidget(button(tr("Su"), icon="chevron-up", slot=lambda: self._move(-1)))
         row.addWidget(button(tr("Giù"), icon="chevron-down", slot=lambda: self._move(1)))
         row.addWidget(button(tr("Togli"), icon="x", slot=lambda: self.list.takeItem(self.list.currentRow())))
         self.form.addRow(row)

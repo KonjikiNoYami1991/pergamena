@@ -15,7 +15,7 @@ DEFAULTS: dict[str, Any] = {
     "speech_rate": 0, "speech_lang": "auto", "ocr_langs": "ita+eng", "convert_kind": "docx", "convert_style": "auto",
     "convert_a4": False,
     "annot_color": "#ffd43b", "text_size": 12, "ruler": False, "side_panel": True,
-    "verify_online": True, "compress_suffix": "_compresso", "compress_place": "same", "compress_keep": "skip",
+    "verify_online": True, "compress_suffix": None, "compress_place": "same", "compress_keep": "skip",
     "compress_params": False, "watch_on": False, "watch_folder": "", "watch_preset": "E-mail",
     "reopen_session": False, "measure_ratio": "1", "measure_unit": "cm", "tsa_url": "",
     "tsa_user": "", "sign_format": "pdf",

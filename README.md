@@ -1,13 +1,16 @@
+<h1 align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/banner-dark.svg">
+  <img src="docs/art/banner-light.svg" width="900" alt="Pergamena, a PDF reader and editor for Linux, macOS, Windows and Android. Pergamena, un lettore ed editor PDF.">
+</picture>
+</h1>
+
 <div align="center">
-
-<img src="pergamena/assets/pergamena.svg" width="112" alt="Pergamena">
-
-# Pergamena
 
 A PDF reader and editor for Linux, macOS and Windows. No ads, no account.<br>
 Un lettore ed editor PDF per Linux, macOS e Windows. Senza pubblicità, senza account.
 
-[English](#english) · [Italiano](#italiano)
+**[English](#english)** · **[Italiano](#italiano)**
 
 ![Linux, macOS, Windows, Android](https://img.shields.io/badge/Linux%20·%20macOS%20·%20Windows%20·%20Android-64--bit-b4391f)
 ![Six languages](https://img.shields.io/badge/languages-it%20·%20en%20·%20fr%20·%20de%20·%20es%20·%20pt-1c5fd1)
@@ -40,33 +43,54 @@ are listed under [Network](#network). It is a young project by a single author: 
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>Reading</b><br>Tabs, thumbnails, search that tolerates typos (also across a folder), two views of the same document, reading ruler, read-aloud.</td>
-<td width="50%" valign="top"><b>Annotating and filling in</b><br>Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials.</td>
+<td width="50%" valign="top"><img src="docs/art/read.svg" width="40" height="40" alt=""><br><b>Reading</b><br>Tabs, thumbnails, search that tolerates typos (also across a folder), two views of the same document, reading ruler, read-aloud.</td>
+<td width="50%" valign="top"><img src="docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotating and filling in</b><br>Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links.</td>
-<td width="50%" valign="top"><b>Converting</b><br>PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract.</td>
+<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links.</td>
+<td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Converting</b><br>PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><b>Reducing file size</b><br>Presets you can change, settings file by file, the resulting size shown before saving.</td>
-<td width="50%" valign="top"><b>Signing and verifying</b><br>Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks.</td>
+<td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Reducing file size</b><br>Presets you can change, settings file by file, the resulting size shown before saving.</td>
+<td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Signing and verifying</b><br>Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><b>Many files at once</b><br>Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders.</td>
-<td width="50%" valign="top"><b>Accessibility</b><br>Four themes with WCAG AA contrast checked by the tests, interface up to 200%, keyboard use, names for screen readers.</td>
+<td width="50%" valign="top"><img src="docs/art/batch.svg" width="40" height="40" alt=""><br><b>Many files at once</b><br>Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders.</td>
+<td width="50%" valign="top"><img src="docs/art/access.svg" width="40" height="40" alt=""><br><b>Accessibility</b><br>Four themes with WCAG AA contrast checked by the tests, interface up to 200%, keyboard use, names for screen readers.</td>
 </tr>
 </table>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/en/compare.png" alt="Two versions of a report side by side, with the changed words marked in colour and the page thumbnails on the left"></td>
-<td width="50%"><img src="docs/en/dark.png" alt="A report open in the dark theme with the annotation tools: highlighter, note, stamp, pen and shapes"></td>
-</tr>
-<tr>
-<td align="center"><sub>Comparing two versions</sub></td>
-<td align="center"><sub>Dark theme, annotation tools</sub></td>
-</tr>
-</table>
+### A closer look
+
+#### <img src="docs/art/convert.svg" width="24" height="24" alt=""> Converting
+
+PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML and Markdown. For text documents you choose whether the text flows or every box stays where it was; pages of another size can be fitted to A4.
+
+<p align="center"><img src="docs/en/convert.png" width="560" alt="The conversion window: format, layout, page range from 1 to 12 and the option to fit the pages to A4"></p>
+
+#### <img src="docs/art/compress.svg" width="24" height="24" alt=""> Reducing file size
+
+Presets you can edit, settings file by file, and the resulting size computed before saving. Text and drawings are never turned into images.
+
+<p align="center"><img src="docs/en/compress.png" width="760" alt="The Reduce file size window: three files with their size now and after, the E-mail preset and the maximum size option"></p>
+
+#### <img src="docs/art/batch.svg" width="24" height="24" alt=""> Many files at once
+
+One operation on a whole folder: convert, OCR, compress, watermark, number, split, merge, verify, sign or print. The originals are not overwritten.
+
+<p align="center"><img src="docs/en/batch.png" width="680" alt="The Work on many files window: the operation Convert to Word, where to put the results and a list of five PDFs"></p>
+
+#### <img src="docs/art/compare.svg" width="24" height="24" alt=""> Comparing two versions
+
+Two versions side by side, with the differences in text and graphics marked and listed.
+
+<p align="center"><img src="docs/en/compare.png" width="860" alt="Two versions of a report side by side, with the changed words marked in colour and the page thumbnails on the left"></p>
+
+#### <img src="docs/art/annotate.svg" width="24" height="24" alt=""> Annotating
+
+Highlights, notes, stamps, pen, shapes and measurements to scale. Shown here with the dark theme.
+
+<p align="center"><img src="docs/en/dark.png" width="860" alt="A report open in the dark theme with the annotation tools: highlighter, note, stamp, pen and shapes"></p>
 
 ### Install
 
@@ -74,7 +98,7 @@ Pergamena has no published release yet, so on every system it is installed from 
 [uv](https://docs.astral.sh/uv/), a private copy of Python and the libraries (about 250 MB), then checks that
 everything works. You do not need to install Python yourself.
 
-#### Windows 11 and 10 (64-bit)
+#### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 and 10 (64-bit)
 
 No administrator rights needed.
 
@@ -85,7 +109,7 @@ irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.p
 Pergamena appears in the Start menu and under "Open with". To update, run the command again. To remove it:
 Settings > Apps.
 
-#### macOS 14 or later (Apple silicon)
+#### <img src="docs/art/mac.svg" width="24" height="24" alt=""> macOS 14 or later (Apple silicon)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
@@ -94,7 +118,7 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/in
 The script builds `Pergamena.app` on your Mac and puts it in Applications. The app is not signed with an Apple
 certificate: it runs on the Mac that built it, while a copy moved to another Mac would be stopped by Gatekeeper.
 
-#### Linux (Debian, Fedora and Arch families, x86_64 and aarch64)
+#### <img src="docs/art/linux.svg" width="24" height="24" alt=""> Linux (Debian, Fedora and Arch families, x86_64 and aarch64)
 
 Until a release is published, build the packages
 from source with Docker, then install the one for your distribution.
@@ -110,7 +134,7 @@ sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
 Once a release exists, the same one-line `install.sh` command used on macOS recognises the distribution, downloads
 the latest package, checks it and installs it. A 64-bit system with glibc 2.39 or later is required.
 
-#### Android (phones and tablets, Android 8 and later)
+#### <img src="docs/art/android.svg" width="24" height="24" alt=""> Android (phones and tablets, Android 8 and later)
 
 See [android/](android/README.md). Same six languages, same
 look, reading, annotation, editing, scanning with OCR, signing and verification. It has only ever been tried on a
@@ -279,6 +303,8 @@ Licence AGPL-3.0-or-later. Third-party components are listed in [THIRD-PARTY.md]
 
 </details>
 
+<p align="right"><a href="#english">↑ Back to top</a></p>
+
 ---
 
 <a name="italiano"></a>
@@ -303,33 +329,54 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>Lettura</b><br>Schede, miniature, ricerca che tollera gli errori di battitura (anche in una cartella), due viste dello stesso documento, righello, lettura ad alta voce.</td>
-<td width="50%" valign="top"><b>Annotazioni e moduli</b><br>Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano.</td>
+<td width="50%" valign="top"><img src="docs/art/read.svg" width="40" height="40" alt=""><br><b>Lettura</b><br>Schede, miniature, ricerca che tollera gli errori di battitura (anche in una cartella), due viste dello stesso documento, righello, lettura ad alta voce.</td>
+<td width="50%" valign="top"><img src="docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotazioni e moduli</b><br>Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti.</td>
-<td width="50%" valign="top"><b>Conversione</b><br>Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract.</td>
+<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti.</td>
+<td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Conversione</b><br>Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><b>Riduzione del peso</b><br>Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare.</td>
-<td width="50%" valign="top"><b>Firma e verifica</b><br>Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS.</td>
+<td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Riduzione del peso</b><br>Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare.</td>
+<td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Firma e verifica</b><br>Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><b>Molti file insieme</b><br>Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle.</td>
-<td width="50%" valign="top"><b>Accessibilità</b><br>Quattro temi con contrasto WCAG AA controllato dalle prove, interfaccia fino al 200%, uso da tastiera, nomi per gli screen reader.</td>
+<td width="50%" valign="top"><img src="docs/art/batch.svg" width="40" height="40" alt=""><br><b>Molti file insieme</b><br>Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle.</td>
+<td width="50%" valign="top"><img src="docs/art/access.svg" width="40" height="40" alt=""><br><b>Accessibilità</b><br>Quattro temi con contrasto WCAG AA controllato dalle prove, interfaccia fino al 200%, uso da tastiera, nomi per gli screen reader.</td>
 </tr>
 </table>
 
-<table>
-<tr>
-<td width="50%"><img src="docs/it/compare.png" alt="Due versioni di una relazione affiancate, con le parole cambiate segnate a colori e le miniature delle pagine a sinistra"></td>
-<td width="50%"><img src="docs/it/dark.png" alt="Una relazione aperta con il tema scuro e gli strumenti per annotare: evidenziatore, nota, timbro, penna e forme"></td>
-</tr>
-<tr>
-<td align="center"><sub>Confronto fra due versioni</sub></td>
-<td align="center"><sub>Tema scuro, strumenti per annotare</sub></td>
-</tr>
-</table>
+### Uno sguardo da vicino
+
+#### <img src="docs/art/convert.svg" width="24" height="24" alt=""> Conversione
+
+Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML e Markdown. Per i documenti di testo scegli se il testo scorre o se ogni riquadro resta dov'era; le pagine di un altro formato si possono adattare ad A4.
+
+<p align="center"><img src="docs/it/convert.png" width="560" alt="La finestra di conversione: formato, impaginazione, pagine da 1 a 12 e l'opzione per adattare le pagine ad A4"></p>
+
+#### <img src="docs/art/compress.svg" width="24" height="24" alt=""> Riduzione del peso
+
+Preset che puoi modificare, impostazioni file per file e il peso del risultato calcolato prima di salvare. Testo e disegni non diventano mai immagini.
+
+<p align="center"><img src="docs/it/compress.png" width="760" alt="La finestra Riduci il peso: i file con il peso di adesso e quello dopo, il preset scelto e l'opzione del peso massimo"></p>
+
+#### <img src="docs/art/batch.svg" width="24" height="24" alt=""> Molti file insieme
+
+Una sola operazione su un'intera cartella: convertire, riconoscere il testo, comprimere, mettere filigrane e numeri, dividere, unire, verificare, firmare o stampare. Gli originali non vengono sovrascritti.
+
+<p align="center"><img src="docs/it/batch.png" width="680" alt="La finestra Lavora su molti file: l'operazione Converti in Word, dove mettere i risultati e un elenco di cinque PDF"></p>
+
+#### <img src="docs/art/compare.svg" width="24" height="24" alt=""> Confronto fra due versioni
+
+Due versioni affiancate, con le differenze nel testo e nella grafica segnate ed elencate.
+
+<p align="center"><img src="docs/it/compare.png" width="860" alt="Due versioni di una relazione affiancate, con le parole cambiate segnate a colori e le miniature delle pagine a sinistra"></p>
+
+#### <img src="docs/art/annotate.svg" width="24" height="24" alt=""> Annotazioni
+
+Evidenziazioni, note, timbri, penna, forme e misure in scala. Qui con il tema scuro.
+
+<p align="center"><img src="docs/it/dark.png" width="860" alt="Una relazione aperta con il tema scuro e gli strumenti per annotare: evidenziatore, nota, timbro, penna e forme"></p>
 
 ### Installazione
 
@@ -337,7 +384,7 @@ Pergamena non ha ancora una versione pubblicata, quindi su ogni sistema si insta
 [uv](https://docs.astral.sh/uv/), una copia privata di Python e le librerie (circa 250 MB), poi controlla che tutto
 funzioni. Python non va installato a mano.
 
-#### Windows 11 e 10 (64 bit)
+#### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 e 10 (64 bit)
 
 Senza diritti di amministratore.
 
@@ -347,7 +394,7 @@ irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.p
 
 Pergamena compare nel menu Start e in «Apri con». Per aggiornare ripeti il comando. Per toglierla: Impostazioni > App.
 
-#### macOS 14 o successivo (Apple silicon)
+#### <img src="docs/art/mac.svg" width="24" height="24" alt=""> macOS 14 o successivo (Apple silicon)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
@@ -356,7 +403,7 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/in
 Lo script crea `Pergamena.app` sul tuo Mac e la mette in Applicazioni. L'app non è firmata con un certificato Apple:
 funziona sul Mac che l'ha creata, mentre una copia portata su un altro Mac verrebbe bloccata da Gatekeeper.
 
-#### Linux (famiglie Debian, Fedora e Arch, x86_64 e aarch64)
+#### <img src="docs/art/linux.svg" width="24" height="24" alt=""> Linux (famiglie Debian, Fedora e Arch, x86_64 e aarch64)
 
 Finché non c'è una versione pubblicata, i pacchetti si
 creano dai sorgenti con Docker, poi si installa quello della propria distribuzione.
@@ -372,7 +419,7 @@ sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
 Quando esisterà una versione, lo stesso comando `install.sh` usato su macOS riconoscerà la distribuzione, scaricherà
 l'ultimo pacchetto, lo controllerà e lo installerà. Serve un sistema a 64 bit con glibc 2.39 o successiva.
 
-#### Android (telefoni e tablet, da Android 8)
+#### <img src="docs/art/android.svg" width="24" height="24" alt=""> Android (telefoni e tablet, da Android 8)
 
 Vedi [android/](android/README.md). Stesse sei lingue, stesso
 aspetto, lettura, annotazioni, modifica, scansione con OCR, firma e verifica. È stata provata solo con Android
@@ -544,3 +591,5 @@ si copia `en.json`, si traducono i valori e si aggiunge il codice a `LANGUAGES` 
 Licenza AGPL-3.0-or-later. Componenti di terze parti in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 </details>
+
+<p align="right"><a href="#italiano">↑ Torna su</a></p>

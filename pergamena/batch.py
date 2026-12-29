@@ -160,7 +160,7 @@ class BatchDialog(_Runner):
         self.tools = flow(button(tr("Aggiungi file…"), icon="plus", slot=self._add),
                           button(tr("Aggiungi una cartella…"), icon="folder-open", slot=self._add_folder), self.deep,
                           button(tr("Togli"), icon="trash-2", slot=self._remove),
-                          button("Su", icon="arrow-up", slot=lambda: self._move(-1), tip=tr("Conta quando unisci")),
+                          button(tr("Su"), icon="arrow-up", slot=lambda: self._move(-1), tip=tr("Conta quando unisci")),
                           button(tr("Giù"), icon="arrow-down", slot=lambda: self._move(1),
                                  tip=tr("Conta quando unisci")))
         self.outer.insertWidget(self.outer.count() - 1, self.tools)

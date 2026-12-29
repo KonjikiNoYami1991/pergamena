@@ -200,7 +200,8 @@ class CompressDialog(_Runner):
         self.form.addRow("", self.use_advice)
 
         # --- dove e come salvare
-        self.suffix = self.row(tr("Aggiungi al nome"), QLineEdit(settings.get("compress_suffix")))
+        saved = settings.get("compress_suffix")        # mai scelto: quello della lingua in uso
+        self.suffix = self.row(tr("Aggiungi al nome"), QLineEdit(tr("_compresso") if saved is None else saved))
         self.place = QComboBox()
         self.place.addItem(tr("Accanto a ogni originale"), "same")
         self.place.addItem(tr("In una cartella che scelgo"), "folder")
