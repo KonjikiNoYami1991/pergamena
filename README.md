@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="pergamena/assets/pergamena.svg" width="104" alt="">
+<img src="pergamena/assets/pergamena.svg" width="112" alt="Pergamena">
 
 # Pergamena
 
@@ -27,33 +27,46 @@ companion app for Android. Documents are processed on your computer; the few cas
 are listed under [Network](#network). It is a young project by a single author: read
 [Known limits](#known-limits) and [How far it has been tested](#how-far-it-has-been-tested) before relying on it.
 
-![Start screen](docs/en/home.png)
+<p align="center"><a href="#main-features">Features</a> · <a href="#install">Install</a> · <a href="#what-it-does-in-detail">Details</a> · <a href="#known-limits">Known limits</a> · <a href="#how-far-it-has-been-tested">Tested on</a></p>
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/en/home-dark.png">
+  <img src="docs/en/home.png" width="860" alt="Pergamena's start screen: a search box for tools, five large buttons (open a document, convert to Word, read a scan, merge files, sign) and the recent documents">
+</picture>
+</p>
 
 ### Main features
 
-| | |
-|---|---|
-| **Reading** | Tabs, thumbnails, search that tolerates typos (also across a folder), two views of the same document, reading ruler, read-aloud. |
-| **Annotating and filling in** | Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials. |
-| **Editing** | Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links. |
-| **Converting** | PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract. |
-| **Reducing file size** | Presets you can change, settings file by file, the resulting size shown before saving. |
-| **Signing and verifying** | Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks. |
-| **Many files at once** | Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders. |
-| **Accessibility** | Four themes with WCAG AA contrast checked by the tests, interface up to 200%, keyboard use, names for screen readers. |
+<table>
+<tr>
+<td width="50%" valign="top"><b>Reading</b><br>Tabs, thumbnails, search that tolerates typos (also across a folder), two views of the same document, reading ruler, read-aloud.</td>
+<td width="50%" valign="top"><b>Annotating and filling in</b><br>Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links.</td>
+<td width="50%" valign="top"><b>Converting</b><br>PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Reducing file size</b><br>Presets you can change, settings file by file, the resulting size shown before saving.</td>
+<td width="50%" valign="top"><b>Signing and verifying</b><br>Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Many files at once</b><br>Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders.</td>
+<td width="50%" valign="top"><b>Accessibility</b><br>Four themes with WCAG AA contrast checked by the tests, interface up to 200%, keyboard use, names for screen readers.</td>
+</tr>
+</table>
 
-### Language, theme and text size
-
-- **Language**: Italian, English, French, German, Spanish and Portuguese (Brazilian). Pergamena follows the language
-  of your computer and falls back to English when yours is not among them. You can pick another one in
-  *Settings > Language*; it applies the next time you open the program.
-- **Light, dark and high contrast** follow the system, and switch live when the system does.
-- **Text size** follows the one set on your computer (read at startup), or choose a fixed size from 90% to 200%.
-- **Page ranges**: wherever a tool asks which pages, doing nothing means *all pages*. Two number
-  boxes, *from* and *to*, start on the first and last page; a list such as `1-3, 5, 8-` is there for scattered pages.
-
-French, German, Spanish and Portuguese were translated by the author of the code and have not been reviewed by
-native speakers yet: corrections are welcome.
+<table>
+<tr>
+<td width="50%"><img src="docs/en/compare.png" alt="Two versions of a report side by side, with the changed words marked in colour and the page thumbnails on the left"></td>
+<td width="50%"><img src="docs/en/dark.png" alt="A report open in the dark theme with the annotation tools: highlighter, note, stamp, pen and shapes"></td>
+</tr>
+<tr>
+<td align="center"><sub>Comparing two versions</sub></td>
+<td align="center"><sub>Dark theme, annotation tools</sub></td>
+</tr>
+</table>
 
 ### Install
 
@@ -61,7 +74,9 @@ Pergamena has no published release yet, so on every system it is installed from 
 [uv](https://docs.astral.sh/uv/), a private copy of Python and the libraries (about 250 MB), then checks that
 everything works. You do not need to install Python yourself.
 
-**Windows 11 and 10 (64-bit)**, no administrator rights needed:
+#### Windows 11 and 10 (64-bit)
+
+No administrator rights needed.
 
 ```powershell
 irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
@@ -70,7 +85,7 @@ irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.p
 Pergamena appears in the Start menu and under "Open with". To update, run the command again. To remove it:
 Settings > Apps.
 
-**macOS 14 or later (Apple silicon)**:
+#### macOS 14 or later (Apple silicon)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
@@ -79,7 +94,9 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/in
 The script builds `Pergamena.app` on your Mac and puts it in Applications. The app is not signed with an Apple
 certificate: it runs on the Mac that built it, while a copy moved to another Mac would be stopped by Gatekeeper.
 
-**Linux (Debian, Fedora and Arch families, x86_64 and aarch64)**: until a release is published, build the packages
+#### Linux (Debian, Fedora and Arch families, x86_64 and aarch64)
+
+Until a release is published, build the packages
 from source with Docker, then install the one for your distribution.
 
 ```bash
@@ -93,7 +110,9 @@ sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
 Once a release exists, the same one-line `install.sh` command used on macOS recognises the distribution, downloads
 the latest package, checks it and installs it. A 64-bit system with glibc 2.39 or later is required.
 
-**Android (phones and tablets, Android 8 and later)**: see [android/](android/README.md). Same six languages, same
+#### Android (phones and tablets, Android 8 and later)
+
+See [android/](android/README.md). Same six languages, same
 look, reading, annotation, editing, scanning with OCR, signing and verification. It has only ever been tried on a
 simulated Android, never on a real device.
 
@@ -124,7 +143,23 @@ OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher
 
 </details>
 
+### Language, theme and text size
+
+- **Language**: Italian, English, French, German, Spanish and Portuguese (Brazilian). Pergamena follows the language
+  of your computer and falls back to English when yours is not among them. You can pick another one in
+  *Settings > Language*; it applies the next time you open the program.
+- **Light, dark and high contrast** follow the system, and switch live when the system does.
+- **Text size** follows the one set on your computer (read at startup), or choose a fixed size from 90% to 200%.
+- **Page ranges**: wherever a tool asks which pages, doing nothing means *all pages*. Two number
+  boxes, *from* and *to*, start on the first and last page; a list such as `1-3, 5, 8-` is there for scattered pages.
+
+French, German, Spanish and Portuguese were translated by the author of the code and have not been reviewed by
+native speakers yet: corrections are welcome.
+
 ### What it does, in detail
+
+<details>
+<summary><b>Show the full list</b></summary>
 
 - **Read**: tabs, thumbnails, search that forgives typos and can cover a whole folder, one or two pages, two views
   of the same document, back and forward between visited places, automatic scrolling, printing.
@@ -162,11 +197,9 @@ OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher
   revocation, timestamps, eIDAS requirements, a report to save.
 - **Compare** two versions side by side, with the list of differences in text and graphics.
 
-![Two versions compared side by side](docs/en/compare.png)
-
 `Ctrl+K` finds any command by name. `F1` lists the shortcuts.
 
-![Dark theme while annotating](docs/en/dark.png)
+</details>
 
 ### Accessibility
 
@@ -177,6 +210,9 @@ drawing tools work from the keyboard. Automated tests open every window in each 
 cut off or a control has no name.
 
 ### Known limits
+
+<details>
+<summary><b>Show the known limits</b></summary>
 
 - Dates are written day/month/year in every language, and amounts in e-invoices keep the Italian format.
 - The language changes at the next start, not live. The text size is read from the system at startup.
@@ -192,7 +228,12 @@ cut off or a control has no name.
   compressed copy of a signed PDF no longer carries a valid signature, and the window says so.
 - Conversion rebuilds text, styles, columns, tables and images; missing fonts are replaced and charts become images.
 
+</details>
+
 ### Network
+
+<details>
+<summary><b>Show when the network is used</b></summary>
 
 The network is used only for the things below; the document itself is not sent:
 
@@ -201,6 +242,8 @@ The network is used only for the things below; the document itself is not sent:
 - a timestamp service, if you name one, receives the digest of the signature;
 - "Web page to PDF" lets your own browser download the page, with an empty temporary profile;
 - OCR languages are downloaded from GitHub when you ask for them.
+
+</details>
 
 ### How far it has been tested
 
@@ -211,6 +254,9 @@ The network is used only for the things below; the document itself is not sent:
 | In people's hands | installed by the author on a Windows PC and on a Mac; no systematic manual testing; screen readers, printers and audio not tried |
 
 ### Development and translations
+
+<details>
+<summary><b>Show how to run, test and translate it</b></summary>
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -231,6 +277,8 @@ tries a language without touching the settings.
 
 Licence AGPL-3.0-or-later. Third-party components are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
+</details>
+
 ---
 
 <a name="italiano"></a>
@@ -242,34 +290,46 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 [Rete](#rete). È un progetto giovane, di un solo autore: prima di farci affidamento leggi
 [Limiti noti](#limiti-noti) e [Fin dove è stata provata](#fin-dove-è-stata-provata).
 
-![Schermata iniziale](docs/it/home.png)
+<p align="center"><a href="#funzioni-principali">Funzioni</a> · <a href="#installazione">Installazione</a> · <a href="#cosa-fa-nel-dettaglio">Dettagli</a> · <a href="#limiti-noti">Limiti noti</a> · <a href="#fin-dove-è-stata-provata">Provata su</a></p>
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/it/home-dark.png">
+  <img src="docs/it/home.png" width="860" alt="La schermata iniziale di Pergamena: una casella per cercare gli strumenti, cinque pulsanti grandi (apri un documento, converti in Word, leggi una scansione, unisci file, firma) e i documenti recenti">
+</picture>
+</p>
 
 ### Funzioni principali
 
-| | |
-|---|---|
-| **Lettura** | Schede, miniature, ricerca che tollera gli errori di battitura (anche in una cartella), due viste dello stesso documento, righello, lettura ad alta voce. |
-| **Annotazioni e moduli** | Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano. |
-| **Modifica** | Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti. |
-| **Conversione** | Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract. |
-| **Riduzione del peso** | Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare. |
-| **Firma e verifica** | Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS. |
-| **Molti file insieme** | Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle. |
-| **Accessibilità** | Quattro temi con contrasto WCAG AA controllato dalle prove, interfaccia fino al 200%, uso da tastiera, nomi per gli screen reader. |
+<table>
+<tr>
+<td width="50%" valign="top"><b>Lettura</b><br>Schede, miniature, ricerca che tollera gli errori di battitura (anche in una cartella), due viste dello stesso documento, righello, lettura ad alta voce.</td>
+<td width="50%" valign="top"><b>Annotazioni e moduli</b><br>Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti.</td>
+<td width="50%" valign="top"><b>Conversione</b><br>Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Riduzione del peso</b><br>Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare.</td>
+<td width="50%" valign="top"><b>Firma e verifica</b><br>Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>Molti file insieme</b><br>Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle.</td>
+<td width="50%" valign="top"><b>Accessibilità</b><br>Quattro temi con contrasto WCAG AA controllato dalle prove, interfaccia fino al 200%, uso da tastiera, nomi per gli screen reader.</td>
+</tr>
+</table>
 
-### Lingua, tema e grandezza dei testi
-
-- **Lingua**: italiano, inglese, francese, tedesco, spagnolo e portoghese (del Brasile). Pergamena segue la lingua
-  del computer e, se non è fra queste, usa l'inglese. Puoi sceglierne un'altra in *Impostazioni > Lingua*: vale
-  dalla prossima apertura del programma.
-- **Chiaro, scuro e alto contrasto** seguono il sistema, e cambiano subito quando cambia lui.
-- **La grandezza dei testi** segue quella scelta nel computer (letta all'avvio), oppure ne fissi una dal 90% al 200%.
-- **Intervalli di pagine**: ovunque uno strumento chieda quali pagine, non toccare nulla
-  significa *tutte*. Due caselle numeriche, *da* e *a*, partono dalla prima e dall'ultima pagina; per le pagine
-  sparse c'è l'elenco, per esempio `1-3, 5, 8-`.
-
-Francese, tedesco, spagnolo e portoghese sono stati tradotti da chi ha scritto il codice e non sono ancora stati
-riletti da madrelingua: le correzioni sono benvenute.
+<table>
+<tr>
+<td width="50%"><img src="docs/it/compare.png" alt="Due versioni di una relazione affiancate, con le parole cambiate segnate a colori e le miniature delle pagine a sinistra"></td>
+<td width="50%"><img src="docs/it/dark.png" alt="Una relazione aperta con il tema scuro e gli strumenti per annotare: evidenziatore, nota, timbro, penna e forme"></td>
+</tr>
+<tr>
+<td align="center"><sub>Confronto fra due versioni</sub></td>
+<td align="center"><sub>Tema scuro, strumenti per annotare</sub></td>
+</tr>
+</table>
 
 ### Installazione
 
@@ -277,7 +337,9 @@ Pergamena non ha ancora una versione pubblicata, quindi su ogni sistema si insta
 [uv](https://docs.astral.sh/uv/), una copia privata di Python e le librerie (circa 250 MB), poi controlla che tutto
 funzioni. Python non va installato a mano.
 
-**Windows 11 e 10 (64 bit)**, senza diritti di amministratore:
+#### Windows 11 e 10 (64 bit)
+
+Senza diritti di amministratore.
 
 ```powershell
 irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
@@ -285,7 +347,7 @@ irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.p
 
 Pergamena compare nel menu Start e in «Apri con». Per aggiornare ripeti il comando. Per toglierla: Impostazioni > App.
 
-**macOS 14 o successivo (Apple silicon)**:
+#### macOS 14 o successivo (Apple silicon)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
@@ -294,7 +356,9 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/in
 Lo script crea `Pergamena.app` sul tuo Mac e la mette in Applicazioni. L'app non è firmata con un certificato Apple:
 funziona sul Mac che l'ha creata, mentre una copia portata su un altro Mac verrebbe bloccata da Gatekeeper.
 
-**Linux (famiglie Debian, Fedora e Arch, x86_64 e aarch64)**: finché non c'è una versione pubblicata, i pacchetti si
+#### Linux (famiglie Debian, Fedora e Arch, x86_64 e aarch64)
+
+Finché non c'è una versione pubblicata, i pacchetti si
 creano dai sorgenti con Docker, poi si installa quello della propria distribuzione.
 
 ```bash
@@ -308,7 +372,9 @@ sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
 Quando esisterà una versione, lo stesso comando `install.sh` usato su macOS riconoscerà la distribuzione, scaricherà
 l'ultimo pacchetto, lo controllerà e lo installerà. Serve un sistema a 64 bit con glibc 2.39 o successiva.
 
-**Android (telefoni e tablet, da Android 8)**: vedi [android/](android/README.md). Stesse sei lingue, stesso
+#### Android (telefoni e tablet, da Android 8)
+
+Vedi [android/](android/README.md). Stesse sei lingue, stesso
 aspetto, lettura, annotazioni, modifica, scansione con OCR, firma e verifica. È stata provata solo con Android
 simulato, mai su un dispositivo vero.
 
@@ -339,7 +405,24 @@ dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speec
 
 </details>
 
+### Lingua, tema e grandezza dei testi
+
+- **Lingua**: italiano, inglese, francese, tedesco, spagnolo e portoghese (del Brasile). Pergamena segue la lingua
+  del computer e, se non è fra queste, usa l'inglese. Puoi sceglierne un'altra in *Impostazioni > Lingua*: vale
+  dalla prossima apertura del programma.
+- **Chiaro, scuro e alto contrasto** seguono il sistema, e cambiano subito quando cambia lui.
+- **La grandezza dei testi** segue quella scelta nel computer (letta all'avvio), oppure ne fissi una dal 90% al 200%.
+- **Intervalli di pagine**: ovunque uno strumento chieda quali pagine, non toccare nulla
+  significa *tutte*. Due caselle numeriche, *da* e *a*, partono dalla prima e dall'ultima pagina; per le pagine
+  sparse c'è l'elenco, per esempio `1-3, 5, 8-`.
+
+Francese, tedesco, spagnolo e portoghese sono stati tradotti da chi ha scritto il codice e non sono ancora stati
+riletti da madrelingua: le correzioni sono benvenute.
+
 ### Cosa fa, nel dettaglio
+
+<details>
+<summary><b>Mostra l'elenco completo</b></summary>
 
 - **Leggi**: schede, miniature, ricerca che perdona gli errori e può coprire un'intera cartella, una o due pagine,
   due viste dello stesso documento, avanti e indietro fra i punti visitati, scorrimento automatico, stampa.
@@ -378,11 +461,9 @@ dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speec
   revoche, marche temporali, requisiti eIDAS, rapporto da salvare.
 - **Confronta** due versioni affiancate, con l'elenco delle differenze di testo e grafica.
 
-![Due versioni a confronto, affiancate](docs/it/compare.png)
-
 `Ctrl+K` trova ogni comando scrivendone il nome. `F1` elenca le scorciatoie.
 
-![Tema scuro mentre si annota](docs/it/dark.png)
+</details>
 
 ### Accessibilità
 
@@ -393,6 +474,9 @@ strumenti di disegno funzionano da tastiera. Prove automatiche aprono ogni fines
 se un'etichetta è tagliata o un controllo non ha nome.
 
 ### Limiti noti
+
+<details>
+<summary><b>Mostra i limiti noti</b></summary>
 
 - Le date si scrivono giorno/mese/anno in tutte le lingue, e gli importi delle fatture restano nel formato italiano.
 - La lingua cambia alla prossima apertura, non subito. La grandezza dei testi del sistema si legge all'avvio.
@@ -410,7 +494,12 @@ se un'etichetta è tagliata o un controllo non ha nome.
 - La conversione ricostruisce testo, stili, colonne, tabelle e immagini; i caratteri mancanti vengono sostituiti e i
   grafici diventano immagini.
 
+</details>
+
 ### Rete
+
+<details>
+<summary><b>Mostra quando si usa la rete</b></summary>
 
 La rete serve solo a queste cose; il documento in sé non viene inviato:
 
@@ -419,6 +508,8 @@ La rete serve solo a queste cose; il documento in sé non viene inviato:
 - il servizio di marca temporale, se ne indichi uno, riceve l'impronta della firma;
 - «Da pagina web a PDF» fa scaricare la pagina al tuo browser, con un profilo vuoto e temporaneo;
 - le lingue dell'OCR si scaricano da GitHub quando le chiedi.
+
+</details>
 
 ### Fin dove è stata provata
 
@@ -429,6 +520,9 @@ La rete serve solo a queste cose; il documento in sé non viene inviato:
 | In mano alle persone | installata dall'autore su un PC Windows e su un Mac; nessuna prova manuale sistematica; screen reader, stampanti e audio non provati |
 
 ### Sviluppo e traduzioni
+
+<details>
+<summary><b>Mostra come avviarla, provarla e tradurla</b></summary>
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
@@ -448,3 +542,5 @@ si copia `en.json`, si traducono i valori e si aggiunge il codice a `LANGUAGES` 
 `python packaging/importa_motore.py ../p7mreader`.
 
 Licenza AGPL-3.0-or-later. Componenti di terze parti in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+</details>
