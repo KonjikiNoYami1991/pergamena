@@ -1,58 +1,43 @@
-<div align="center">
-
 # Pergamena for Android
-
-**Read, annotate, edit, sign and scan PDFs on phones and tablets.**
-Free software, no ads, no account, no data collection.
-
-![Android 8+](https://img.shields.io/badge/Android-8%2B-3ddc84) ![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-a3341f) ![Languages](https://img.shields.io/badge/languages-IT%20·%20EN%20·%20FR%20·%20DE%20·%20ES%20·%20PT-1d5a9e)
 
 [English](#english) · [Italiano](#italiano)
 
-![Home screen, reader, text editor, signing, scanning and tools on a phone](docs/telefono.png)
-![The home screen in English, French, German, Spanish and Portuguese](docs/lingue.png)
-![Home screen, editor and annotations on a tablet, light and dark](docs/tablet.png)
+A PDF reader and editor for phones and tablets, part of [Pergamena](../README.md).
+Un lettore ed editor di PDF per telefoni e tablet, parte di [Pergamena](../README.md).
 
-</div>
+![Home screen, reader, text editor, signing, scanning and tools on a phone](docs/telefono.png)
+![Home screen, editor and annotations on a tablet, light and dark](docs/tablet.png)
+![The home screen in English, French, German, Spanish and Portuguese](docs/lingue.png)
 
 ## English
 
-Version 0.4.1. Your documents stay on the device. The only permission is the network, used only when you ask: to check whether a signing
-certificate was revoked, and to download extra OCR languages.
+Version 0.4.1, for Android 8 and later. It is an early version: it has been tested on a simulated Android only and
+**never on a real device**, so expect rough edges. The section [What has been tested](#what-has-been-tested) lists what was checked and what was not.
 
-> [!WARNING]
-> Pergamena for Android has been tested on a simulated Android only, **never on a real device**. See [What has been tested](#what-has-been-tested).
+Documents stay on the device. There are no ads, accounts or data collection. The only permission is network access, used
+only on request: to check whether a signing certificate was revoked, and to download extra languages for text recognition.
 
 ### What it does
 
 | | |
 |---|---|
-| 📖 **Read** | PDF, signed `.p7m`, EPUB, XPS, CBZ, and **Microsoft Office and LibreOffice** documents (Word, Excel, PowerPoint, Writer, Calc, Impress, RTF, CSV), which can be saved as PDF. One or two pages, hidden white margins, contents and bookmarks, search, page colors. **Easy reading** in a single column with Atkinson Hyperlegible, read aloud. |
-| 🖍️ **Annotate** | Highlight, underline, strike through, pen, eraser, text, notes, shapes and arrows. |
-| ✏️ **Edit** | Tap a paragraph and rewrite it in place: size, bold, color, position. Move, resize, replace, remove and add images. |
-| ✍️ **Fill in and sign** | Form fields, finger signature, text, check marks, date, stamps, images. |
-| 📷 **Scan** | Photos from the device camera, sheet edges found automatically, cleaned paper, several sheets into one PDF. |
-| 🔎 **Recognize text** | Tesseract 5.5, Italian and English offline, twelve more languages on request. Pages are straightened and cleaned first. 64-bit ARM only. |
-| 📑 **Pages** | Reorder, rotate, delete, duplicate, extract, insert, split, crop, watermark, page numbers, 2 or 4 pages per sheet, booklet. |
-| 🔁 **Convert and export** | Word with real paragraphs, headings, lists and tables; text; images; lighter copy; compare two versions; merge PDFs and images. |
-| 🔐 **Protect and verify** | True redaction, AES-256 password, signature verification with the rules of [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), digital signature with a `.p12` certificate (PAdES or CAdES `.p7m`). |
-| 🌍 **Six languages** | Italian, English, French, German, Spanish, Portuguese (Brazil), with the same wording as the desktop app. The app follows the device language, and falls back to English. Change it in Settings or, from Android 13, in the system's per-app language setting. It also follows the device's light or dark theme and font size. |
-| ♿ **Accessibility** | Every paragraph, field and link is an element for TalkBack; everything you can drag also has buttons; controls of at least 48 dp; contrast checked by tests on all four themes; keyboard use. |
+| Read | PDF, signed `.p7m`, EPUB, XPS and CBZ. Microsoft Office and LibreOffice documents (docx, xlsx, pptx, odt, ods, odp, rtf, csv) open read-only and can be saved as PDF. One or two pages per row, contents and bookmarks, search, page colours, a single-column reading mode that can be read aloud. |
+| Annotate | Highlight, underline, strike through, pen, eraser, text, notes, shapes and arrows. |
+| Edit | Rewrite a paragraph in place and change its size, weight, colour and position. Move, resize, replace, remove and add images. |
+| Fill in and sign | Form fields, a signature drawn with the finger, text, tick marks, date, stamps, images. |
+| Scan | Photos taken with the device camera app; sheet edges are detected and can be corrected; several sheets go into one PDF. |
+| Recognise text | Tesseract 5.5, working offline. Italian and English are included, twelve more languages can be downloaded. 64-bit ARM only. |
+| Pages | Reorder, rotate, delete, duplicate, extract, insert, split, crop, watermark, page numbers, 2 or 4 pages per sheet, booklet. |
+| Convert and export | Word (paragraphs, headings, lists, tables, images), plain text, images, a lighter copy, comparison of two versions, merging PDFs and images. |
+| Protect and verify | Redaction that removes the content, AES-256 password, signature verification with the rules of [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), digital signature with a `.p12` certificate (PAdES, or CAdES in a `.p7m`). |
+| Languages | Italian, English, French, German, Spanish, Portuguese (Brazil). The app follows the device language and uses English for any other. It can be changed in Settings or, from Android 13, in the system's per-app language setting. Light or dark theme and font size also follow the device. |
+| Accessibility | Paragraphs, fields and links are exposed to TalkBack; anything that can be dragged also has buttons; controls are at least 48 dp; colour contrast is checked by the tests on all four themes. |
 
-Wherever you choose pages, leaving everything alone means **all pages**; "From… to…" offers two numbers already set to the first and last page.
+Where a tool asks for pages, the default is all pages. "From… to…" shows two numbers set to the first and last page; a list such as `1-3, 8` is also accepted.
 
-### What is missing, and why
+### Install
 
-- **Office and LibreOffice files are read-only.** Charts, formulas and the old `.doc`, `.xls`, `.ppt` formats are not supported. Save as PDF to edit.
-- **Smart cards, tokens and remote signing** are not there: every provider has its own rules and programs. Sign with a `.p12` certificate.
-- **PDF/A, Excel export, creating form fields, letterhead, QR codes** are left out on purpose: Pergamena does not try to be a box of every tool.
-- **Text recognition on processors other than 64-bit ARM.**
-- Signature verification relies on the **Italian** Trusted List published by AgID.
-- Translations were **not reviewed by native speakers**: corrections are welcome, each language is one plain file in `app/src/main/assets/lingue`.
-
-### Build
-
-You need JDK 21, the Android 36 SDK and a connection to download the libraries.
+There is no published release yet and the app is not in any store. For now the way to get it is to build it:
 
 ```sh
 cd android
@@ -60,77 +45,66 @@ cd android
 ./gradlew testDebugUnitTest      # tests
 ```
 
+You need JDK 21, the Android 36 SDK and a connection to download the libraries. The tests that open PDFs need MuPDF built for
+the computer (`libmupdf_java64.so` on `java.library.path`); without it they are skipped.
+
+### Limits
+
+- Office and LibreOffice files can be read but not edited. The layout is that of a book, not of the original program. Charts, formulas,
+  drawn shapes and the old `.doc`, `.xls` and `.ppt` formats are not supported.
+- Tables in the Word export are found from text alignment, not from lines: merged cells and loosely aligned tables can be missed.
+- No smart cards, tokens or remote signing. Signing works with a `.p12` certificate file.
+- No PDF/A, Excel export, form field creation, letterhead or QR codes. These are left to the desktop version or to other programs.
+- Text recognition does not run on processors other than 64-bit ARM.
+- Rotated text and text inside photos cannot be rewritten.
+- Signature verification uses the Italian Trusted List published by AgID. It is a Kotlin rewrite of the P7MReader rules: on 33 signed PDFs and
+  7 `.p7m` test files it gives the same results as P7MReader.
+- The translations were not reviewed by native speakers. Corrections are welcome: each language is one text file in `app/src/main/assets/lingue`.
+
 ### What has been tested
 
 | | |
 |---|---|
 | PDF engine, editor, signatures, revocation, scanning, office documents, screens | 94 tests with Robolectric (simulated Android 16) and MuPDF built for the computer |
-| Languages | every screen and dialog opened in each language on a narrow phone with enlarged fonts: no clipped text, nothing left in Italian |
-| Text recognition | tested with desktop Tesseract; the **Android library has never been run** |
-| Test APK | built and signed with alternative tools, because Google's SDK was not available |
+| Signatures created by the app | also accepted by Poppler (`pdfsig`) and OpenSSL |
+| Languages | every screen and dialog opened in each language on a narrow phone with enlarged fonts, checking for clipped text and text left in Italian |
+| Text recognition | with desktop Tesseract; the Android library has **not** been run |
+| Test APK | built and signed with alternative tools, because Google's SDK was not available where the app is developed |
 | Build with Gradle and the official plugin | **not tested** |
-| Real phone, tablet or emulator, Android older than 16 | **not tested** |
+| Real phone, tablet or emulator; Android older than 16 | **not tested** |
 | Camera, voice, printing, stylus, TalkBack in use, revocation with real authorities | **not tested** |
 
-Licenses and components are listed [at the end](#licenze--licenses).
-
----
+Source layout and licences are described [further down](#come-è-fatta), in Italian, and in the [licence table](#licenses--licenze).
 
 ## Italiano
 
-Lettore ed editor di PDF per telefoni e tablet, da Android 8 in poi. Versione 0.4.1. I documenti restano sul dispositivo: niente pubblicità,
-account o raccolta di dati. L'unico permesso è la rete, usata solo se lo si chiede: per controllare se un certificato di firma è stato revocato
-e per scaricare altre lingue per il riconoscimento del testo.
+Versione 0.4.1, per Android 8 e successivi. È una versione iniziale: è stata provata solo con un Android simulato e
+**mai su un dispositivo vero**, quindi qualche spigolo c'è di sicuro. La sezione [Che cosa è stato provato](#che-cosa-è-stato-provato) dice che cosa è stato controllato e che cosa no.
 
-> [!WARNING]
-> È stata provata con un Android simulato, **mai su un dispositivo vero**: vedi [Che cosa è stato provato](#che-cosa-è-stato-provato).
+I documenti restano sul dispositivo. Non ci sono pubblicità, account o raccolta di dati. L'unico permesso è la rete, usata
+solo su richiesta: per controllare se un certificato di firma è stato revocato e per scaricare altre lingue per il riconoscimento del testo.
 
 ### Che cosa fa
 
-- **Leggi**: PDF, documenti firmati `.p7m`, EPUB, XPS e CBZ; i documenti di **Microsoft Office e di LibreOffice** (Word, Excel, PowerPoint, Writer,
-  Calc, Impress, più RTF e CSV) con testo, titoli, elenchi, tabelle e immagini, da leggere e da salvare come PDF; una o due pagine, margini bianchi nascosti, indice e segnalibri da aggiungere e
-  rinominare, ricerca, colori delle pagine. **Lettura facile** in colonna con Atkinson Hyperlegible, letta ad alta voce.
-- **Annota**: evidenziare, sottolineare, barrare, penna, gomma, testo, note, forme e frecce, da spostare e ridimensionare.
-- **Modifica**: si tocca un paragrafo e lo si riscrive, con l'anteprima direttamente nella pagina; corpo, grassetto, colore, posizione. Le parole
-  vanno a capo da sole e tengono il carattere del documento quando ha le lettere che servono. Le immagini si spostano, ingrandiscono, sostituiscono,
-  tolgono e aggiungono. Una sessione di scrittura si annulla con un tocco solo.
-- **Compila e firma**: campi del modulo, firma disegnata col dito, testo, spunte, crocette, data, timbri, immagini.
-- **Scansiona**: foto con l'app fotocamera del dispositivo, bordi del foglio trovati da soli e correggibili, carta ripulita, più fogli in un PDF.
-- **Riconosci il testo** con Tesseract 5.5, italiano e inglese, senza internet. Prima di leggere, la pagina viene raddrizzata (anche se è coricata o capovolta), liberata da ombre e carta colorata e ripulita dai puntini dei fax: è lo stesso metodo della versione per computer, e il testo torna sopra le parole dell'originale anche quando era storto. Altre dodici lingue si scaricano a richiesta, una volta, e il file
-  viene accettato solo se ha l'impronta attesa. Solo su processori ARM a 64 bit.
-- **Pagine**: riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri, 2 o 4 pagine per foglio, opuscolo.
-- **Converti ed esporta**: Word da correggere, con paragrafi interi, titoli, elenchi, **tabelle vere** e immagini, oppure uguale alla pagina; testo, immagini, copia più leggera, libri in PDF; confronto fra due versioni; unione di PDF e immagini.
-- **Proteggi e verifica**: oscuramento vero, password AES-256, verifica delle firme con le regole di P7MReader, firma digitale con certificato `.p12`
-  (PAdES nel PDF o CAdES in `.p7m`).
-- **Sei lingue**: italiano, inglese, francese, tedesco, spagnolo e portoghese. L'app segue la lingua del dispositivo, e l'inglese quando la lingua
-  non è tra queste; si cambia da Impostazioni oppure, da Android 13, dalla voce «Lingue delle app» del sistema. Segue anche tema chiaro o scuro e
-  dimensione dei caratteri del dispositivo.
-- **Intervalli di pagine**: dove si scelgono le pagine, senza toccare niente valgono tutte; «Da… a…» ha due numeri già messi sulla prima e
-  sull'ultima, e un elenco come `1-3, 8` lasciato vuoto vale per tutte.
-- **Accessibilità**: ogni paragrafo, campo e collegamento è un elemento per TalkBack; tutto ciò che si trascina si fa anche con pulsanti; comandi di
-  almeno 48 dp; contrasto controllato dalle prove su tutti e quattro i temi; caratteri di sistema ingranditi; uso da tastiera; animazioni rispettose
-  delle impostazioni del dispositivo.
+| | |
+|---|---|
+| Leggi | PDF, `.p7m` firmati, EPUB, XPS e CBZ. I documenti di Microsoft Office e LibreOffice (docx, xlsx, pptx, odt, ods, odp, rtf, csv) si aprono in sola lettura e si possono salvare come PDF. Una o due pagine per riga, indice e segnalibri, ricerca, colori delle pagine, lettura in colonna che si può ascoltare. |
+| Annota | Evidenziare, sottolineare, barrare, penna, gomma, testo, note, forme e frecce. |
+| Modifica | Riscrivere un paragrafo nella pagina e cambiarne corpo, grassetto, colore e posizione. Spostare, ridimensionare, sostituire, togliere e aggiungere immagini. |
+| Compila e firma | Campi dei moduli, firma disegnata col dito, testo, spunte, data, timbri, immagini. |
+| Scansiona | Foto fatte con l'app fotocamera del dispositivo; i bordi del foglio vengono trovati e si possono correggere; più fogli in un PDF. |
+| Riconosci il testo | Tesseract 5.5, senza internet. Italiano e inglese sono inclusi, altre dodici lingue si scaricano. Solo su ARM a 64 bit. |
+| Pagine | Riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri di pagina, 2 o 4 pagine per foglio, opuscolo. |
+| Converti ed esporta | Word (paragrafi, titoli, elenchi, tabelle, immagini), solo testo, immagini, copia più leggera, confronto fra due versioni, unione di PDF e immagini. |
+| Proteggi e verifica | Oscuramento che toglie il contenuto, password AES-256, verifica delle firme con le regole di [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), firma digitale con certificato `.p12` (PAdES, oppure CAdES in un `.p7m`). |
+| Lingue | Italiano, inglese, francese, tedesco, spagnolo, portoghese (Brasile). L'app segue la lingua del dispositivo e usa l'inglese per le altre. Si cambia da Impostazioni oppure, da Android 13, dalla voce «Lingue delle app» del sistema. Anche tema chiaro o scuro e dimensione dei caratteri seguono il dispositivo. |
+| Accessibilità | Paragrafi, campi e collegamenti sono elementi per TalkBack; ciò che si trascina ha anche dei pulsanti; i comandi misurano almeno 48 dp; il contrasto dei colori è controllato dalle prove sui quattro temi. |
 
-Sui telefoni i lavori stanno in basso, sugli schermi larghi almeno 720 dp in una colonna di lato, con pagine, indice, note e firme accanto al documento.
+Dove uno strumento chiede le pagine, senza indicazioni valgono tutte. «Da… a…» mostra due numeri messi sulla prima e sull'ultima pagina; si accetta anche un elenco come `1-3, 8`.
 
-### Che cosa manca, e perché
+### Installare
 
-- **Office e LibreOffice si leggono, non si modificano**: l'impaginazione è quella di un libro, non quella del programma d'origine. Grafici, formule,
-  forme disegnate e i vecchi `.doc`, `.xls` e `.ppt` non passano. Per modificarli si salva come PDF.
-- **Le tabelle in Word** si riconoscono dall'allineamento del testo, non dalle linee: celle unite e tabelle senza colonne nette possono sfuggire.
-- **Smart card, chiavette, CIE e firma a distanza**: non ci sono. Ogni fornitore ha regole e programmi suoi, e Android non ha i driver delle
-  tessere. Si firma con un certificato `.p12`.
-- **PDF/A, Excel, creazione di campi dei moduli, carta intestata, QR**: lasciati fuori di proposito. Pergamena non vuole essere una cassetta di
-  tutti gli attrezzi: questi stanno meglio nella versione per computer o in programmi nati per quello.
-- **Riconoscimento del testo su processori diversi da ARM a 64 bit**.
-- Il testo ruotato e quello dentro le foto non si riscrivono.
-
-La verifica firme non è lo stesso programma del computer: il motore di P7MReader è in Python e qui è stato riscritto in Kotlin.
-Su 33 PDF e 7 buste `.p7m` firmati di prova dà gli stessi esiti di P7MReader.
-
-### Compilare
-
-Servono JDK 21, l'SDK di Android 36 e una connessione per scaricare le librerie.
+Non c'è ancora una versione pubblicata e l'app non è in nessun negozio. Per ora si ottiene compilandola:
 
 ```sh
 cd android
@@ -138,21 +112,33 @@ cd android
 ./gradlew testDebugUnitTest      # prove
 ```
 
-Le prove che aprono PDF hanno bisogno di MuPDF compilato per il computer (`libmupdf_java64.so` in `java.library.path`); senza, si saltano.
+Servono JDK 21, l'SDK di Android 36 e una connessione per scaricare le librerie. Le prove che aprono PDF hanno bisogno di MuPDF
+compilato per il computer (`libmupdf_java64.so` in `java.library.path`); senza, vengono saltate.
+
+### Limiti
+
+- I documenti di Office e LibreOffice si leggono ma non si modificano. L'impaginazione è quella di un libro, non quella del programma d'origine.
+  Grafici, formule, forme disegnate e i vecchi `.doc`, `.xls` e `.ppt` non sono supportati.
+- Nell'esportazione in Word le tabelle si riconoscono dall'allineamento del testo, non dalle linee: celle unite e tabelle poco allineate possono sfuggire.
+- Niente smart card, chiavette o firma a distanza. Si firma con un file di certificato `.p12`.
+- Niente PDF/A, esportazione in Excel, creazione di campi dei moduli, carta intestata o QR. Sono lasciati alla versione per computer o ad altri programmi.
+- Il riconoscimento del testo non funziona su processori diversi da ARM a 64 bit.
+- Il testo ruotato e quello dentro le foto non si riscrivono.
+- La verifica delle firme usa la Trusted List italiana pubblicata da AgID. È una riscrittura in Kotlin delle regole di P7MReader: su 33 PDF firmati e
+  7 buste `.p7m` di prova dà gli stessi esiti di P7MReader.
+- Le traduzioni non sono state rilette da madrelingua. Le correzioni sono benvenute: ogni lingua è un file di testo in `app/src/main/assets/lingue`.
 
 ### Che cosa è stato provato
 
 | | |
 |---|---|
-| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 94 prove, con Robolectric (Android 16 simulato) e MuPDF per computer; ripetute con AddressSanitizer |
-| Firme create | confermate valide anche da Poppler (`pdfsig`) e OpenSSL |
-| Documenti d'ufficio | file scritti da LibreOffice, python-docx, openpyxl e python-pptx; i caratteri per Android non sono quelli delle prove |
-| Word esportato | riletto con python-docx e riaperto con LibreOffice |
-| Lingue | tutte le schermate e le finestre aperte in ogni lingua su un telefono stretto con i caratteri ingranditi: nessun testo tagliato o rimasto in italiano. Le traduzioni **non sono state rilette da madrelingua** |
-| Riconoscimento del testo | provato con Tesseract per computer; la **libreria per Android non è mai stata eseguita** |
-| APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile |
+| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 94 prove, con Robolectric (Android 16 simulato) e MuPDF compilato per il computer |
+| Firme create dall'app | accettate anche da Poppler (`pdfsig`) e OpenSSL |
+| Lingue | ogni schermata e finestra aperta in ogni lingua su un telefono stretto con i caratteri ingranditi, cercando testi tagliati o rimasti in italiano |
+| Riconoscimento del testo | con Tesseract per computer; la libreria per Android **non** è stata eseguita |
+| APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile dove l'app viene sviluppata |
 | Costruzione con Gradle e il plugin ufficiale | **non provata** |
-| Telefono, tablet o emulatore veri, Android precedenti al 16 | **non provati** |
+| Telefono, tablet o emulatore veri; Android precedenti al 16 | **non provati** |
 | Fotocamera, voce, stampa, penna, TalkBack in uso, revoca con autorità vere | **non provati** |
 
 ### Come è fatta
@@ -175,9 +161,7 @@ Kotlin e solo le classi di Android, senza AndroidX. In `app/src/main/kotlin`:
 Per aggiungere una lingua basta un nuovo file in `assets/lingue`, il suo codice in `Lang.ALL` e in `res/xml/locales_config.xml`: una prova controlla che non manchi nessun testo.
 Per aggiornare la Trusted List si sostituisce `app/src/main/assets/TSL-IT.xml`.
 
----
-
-## Licenze · Licenses
+## Licenses · Licenze
 
 AGPL-3.0 or later, like the rest of Pergamena. · AGPL-3.0 o successiva, come il resto di Pergamena.
 
