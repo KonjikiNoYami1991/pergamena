@@ -186,7 +186,8 @@ cut off or a control has no name.
 - Forms: existing calculations run and simple ones can be created; Adobe XFA forms are not supported.
 - Web page to PDF needs a Chrome-family browser; Firefox or Safari alone are not enough.
 - Fields and bookmarks created automatically are inferred from the look of the page: check them.
-- Black-and-white compression uses CCITT G4, not JBIG2; CMYK and JPEG 2000 images are left as they are. A
+- Black-and-white compression uses CCITT G4, not JBIG2; JPEG 2000 images, spot colours and images with a
+  `/Decode` entry are left as they are. CMYK images are reduced but stay CMYK. A
   compressed copy of a signed PDF no longer carries a valid signature, and the window says so.
 - Conversion rebuilds text, styles, columns, tables and images; missing fonts are replaced and charts become images.
 
@@ -401,7 +402,8 @@ se un'etichetta è tagliata o un controllo non ha nome.
   supportati.
 - Da pagina web a PDF richiede un browser della famiglia di Chrome: Firefox o Safari da soli non bastano.
 - Campi e segnalibri creati da soli sono dedotti dall'aspetto della pagina: vanno controllati.
-- Il bianco e nero si comprime con CCITT G4 e non JBIG2; le immagini CMYK e JPEG 2000 restano come sono. La copia
+- Il bianco e nero si comprime con CCITT G4 e non JBIG2; le immagini JPEG 2000, con colori speciali o con una
+  voce `/Decode` restano come sono. Le immagini CMYK si alleggeriscono restando CMYK. La copia
   compressa di un PDF firmato non conserva la validità della firma, e la finestra lo ricorda.
 - La conversione ricostruisce testo, stili, colonne, tabelle e immagini; i caratteri mancanti vengono sostituiti e i
   grafici diventano immagini.

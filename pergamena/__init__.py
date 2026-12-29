@@ -8,6 +8,7 @@ CHANGELOG = (
     ("0.12.1", "2026-12-29", (
         "Su macOS la lingua segue davvero le «Lingue preferite» del Mac, anche quelle scelte per la sola Pergamena",
         "I dettagli della verifica delle firme anche in francese, tedesco, spagnolo e portoghese",
+        "Riduci il peso: anche le immagini in quadricromia (CMYK) si alleggeriscono, restando in quadricromia",
     )),
     ("0.12.0", "2026-12-28", (
         "Pergamena parla sei lingue: italiano, inglese, francese, tedesco, spagnolo e portoghese",

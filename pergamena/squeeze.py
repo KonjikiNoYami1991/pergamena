@@ -147,7 +147,7 @@ def _polish(data: bytes) -> bytes:
 
 
 def _jpeg(samples: bytes, width: int, height: int, channels: int, quality: int) -> bytes:
-    """JPEG di qualità: jpegli per il colore, libjpeg per il grigio, poi MozJPEG senza perdita."""
+    """JPEG di qualità: jpegli per il colore, libjpeg per grigio e quadricromia, poi MozJPEG senza perdita."""
     data = b""
     if channels == 3:
         try:
@@ -156,7 +156,7 @@ def _jpeg(samples: bytes, width: int, height: int, channels: int, quality: int) 
         except Exception as exc:
             log.debug("jpegli non usato: %s", type(exc).__name__)
     if not data:
-        space = pymupdf.csRGB if channels == 3 else pymupdf.csGRAY
+        space = {3: pymupdf.csRGB, 4: pymupdf.csCMYK}.get(channels, pymupdf.csGRAY)
         data = pymupdf.Pixmap(space, width, height, samples, False).tobytes("jpeg", jpg_quality=quality)
     return _polish(data)
 
@@ -185,6 +185,10 @@ def shrink(samples: bytes, width: int, height: int, channels: int, new_w: int, n
     """Riduce un'immagine a 8 bit in luce lineare: i mezzi toni restano quelli veri, senza scurire i dettagli fini."""
     import numpy as np
     arr = np.frombuffer(samples, dtype=np.uint8).reshape(height, width, channels)
+    if channels == 4:       # quadricromia: sono quantità d'inchiostro, non luce, e si mediano così come sono
+        ink = _axis(arr.astype(np.float32), new_h)
+        ink = _axis(ink.swapaxes(0, 1), new_w).swapaxes(0, 1)
+        return np.clip(ink + .5, 0, 255).astype(np.uint8).tobytes()
     level = np.arange(256, dtype=np.float32) / 255
     to_linear = np.where(level <= .04045, level / 12.92, ((level + .055) / 1.055) ** 2.4).astype(np.float32)
     lin = to_linear[arr]
@@ -202,6 +206,8 @@ def _is_drawing(samples: bytes, width: int, height: int, channels: int) -> bool:
     step = max(1, int((width * height / 60_000) ** .5))
     part = arr[::step, ::step].reshape(-1, channels).astype(np.uint32)
     codes = part[:, 0] if channels == 1 else (part[:, 0] << 16) | (part[:, 1] << 8) | part[:, 2]
+    if channels == 4:
+        codes = (codes << 8) | part[:, 3]
     return len(np.unique(codes)) <= (48 if channels == 1 else 256)
 
 
@@ -249,7 +255,9 @@ def _plain(doc: pymupdf.Document, xref: int) -> tuple[str, int] | None:
     elif space.startswith("[/ICCBased"):
         ref = space.split()[1]
         count = doc.xref_get_key(int(ref), "N")[1] if ref.isdigit() else ""
-        channels = {"1": 1, "3": 3}.get(count, 0)
+        channels = {"1": 1, "3": 3, "4": 4}.get(count, 0)
+    elif space == "/DeviceCMYK":
+        channels = 4
     if not channels or bits not in ("8", "16"):
         return None
     flt = _key(doc, xref, "Filter").strip("[] ")
@@ -288,7 +296,7 @@ def _image(doc: pymupdf.Document, xref: int, dpi: float, recipe: Recipe) -> int:
     if min(width, height) < SMALL or len(old) < 2048:
         return 0
     lossless = recipe.quality >= 100
-    wanted = recipe.color_dpi if channels == 3 else recipe.gray_dpi
+    wanted = recipe.gray_dpi if channels == 1 else recipe.color_dpi
     factor = wanted / dpi if wanted and dpi > wanted * 1.2 else 1.0
     new_w, new_h = max(1, round(width * factor)), max(1, round(height * factor))
     was_jpeg = flt == "/DCTDecode"

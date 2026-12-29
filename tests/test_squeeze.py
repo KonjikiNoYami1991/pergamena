@@ -267,3 +267,31 @@ def test_watched_folder(app, tmp_path):
     assert len(got) == count and len(lost) == 1
     w.stop()
     assert not w.active and not w.timer.isActive() and not settings.get("watch_on")
+
+
+def test_cmyk_images_get_smaller_and_stay_cmyk(tmp_path):
+    """Le immagini in quadricromia si alleggeriscono restando in quadricromia, con lo stesso aspetto."""
+    import numpy as np
+    side = 900
+    y, x = np.mgrid[0:side, 0:side]
+    noise = np.random.default_rng(3).normal(0, 6, (side, side, 4))
+    ink = np.dstack([x * 255 // side, y * 255 // side, (x + y) * 255 // (2 * side),
+                     np.where((x // 90 + y // 90) % 2, 0, 70)]).astype(np.float32) + noise
+    pix = pymupdf.Pixmap(pymupdf.csCMYK, side, side, np.clip(ink, 0, 255).astype(np.uint8).tobytes(), False)
+    for as_jpeg in (False, True):
+        doc = pymupdf.open()
+        page = doc.new_page(width=200, height=200)
+        xref = page.insert_image(page.rect, pixmap=pix)
+        if as_jpeg:
+            doc.update_stream(xref, pix.tobytes("jpeg", jpg_quality=96), new=False, compress=False)
+            doc.xref_set_key(xref, "Filter", "/DCTDecode")
+            doc.xref_set_key(xref, "DecodeParms", "null")
+        heavy = doc.tobytes(deflate=True)
+        light, info = squeeze.squeeze(heavy, squeeze.BUILT_IN[0][1])
+        assert info["changed"] == 1 and len(light) < len(heavy) / 4, as_jpeg
+        after = pymupdf.open("pdf", light)
+        image = after[0].get_images()[0]
+        assert image[5] == "DeviceCMYK" and image[2] < side
+        before = np.frombuffer(pymupdf.open("pdf", heavy)[0].get_pixmap(dpi=72).samples, np.uint8).astype(int)
+        now = np.frombuffer(after[0].get_pixmap(dpi=72).samples, np.uint8).astype(int)
+        assert abs(before - now).mean() < 3, as_jpeg

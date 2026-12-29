@@ -1310,6 +1310,7 @@
 "Riduci": "Zoom out",
 "Riduci il peso": "Reduce file size",
 "Riduci il peso, finestra nuova: uno o molti file, e per ognuno le sue impostazioni se le vuoi": "Reduce file size, new window: one or many files, and for each one its own settings if you want them",
+"Riduci il peso: anche le immagini in quadricromia (CMYK) si alleggeriscono, restando in quadricromia": "Reduce file size: four-colour (CMYK) images are reduced too, and stay CMYK",
 "Riduci il peso: su Windows e macOS le immagini non venivano alleggerite, mancava una libreria": "Reduce file size: on Windows and macOS the images were not being shrunk, a library was missing",
 "Riduci il peso…": "Reduce file size…",
 "Ridurre il peso, anche file per file": "Reduce file size, file by file too",
