@@ -17,7 +17,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 /** Un documento che l'app riconosce ma non sa leggere: il messaggio dice che cosa fare. */
 class UnsupportedDocument(message: String) : IOException(message)
 
-private val Node.kids: List<Element>
+internal val Node.kids: List<Element>
     get() {
         val l = ArrayList<Element>()
         var c = firstChild
@@ -27,19 +27,19 @@ private val Node.kids: List<Element>
         }
         return l
     }
-private val Node.n: String get() = localName ?: nodeName.substringAfter(':')
-private fun Element.a(name: String): String? {
+internal val Node.n: String get() = localName ?: nodeName.substringAfter(':')
+internal fun Element.a(name: String): String? {
     val m = attributes
     for (i in 0 until m.length) m.item(i).let { if (it.n == name && it.namespaceURI?.endsWith("/relationships") != true) return it.nodeValue }
     return null
 }
-private fun Element.rid(name: String): String? {
+internal fun Element.rid(name: String): String? {
     val m = attributes
     for (i in 0 until m.length) m.item(i).let { if (it.n == name && it.namespaceURI?.endsWith("/relationships") == true) return it.nodeValue }
     return null
 }
-private fun Element.kid(name: String) = kids.firstOrNull { it.n == name }
-private fun Element.all(name: String, out: ArrayList<Element> = ArrayList()): List<Element> {
+internal fun Element.kid(name: String) = kids.firstOrNull { it.n == name }
+internal fun Element.all(name: String, out: ArrayList<Element> = ArrayList()): List<Element> {
     for (k in kids) {
         if (k.n == name) out += k
         k.all(name, out)
@@ -50,10 +50,10 @@ private fun Element.all(name: String, out: ArrayList<Element> = ArrayList()): Li
 /**
  * Trasforma i documenti di Microsoft Office (Word, Excel, PowerPoint), di LibreOffice (Writer, Calc, Impress), gli RTF e i CSV in una
  * pagina XHTML che MuPDF impagina come un libro. Passano testo, titoli, elenchi, tabelle e immagini; non l'impaginazione esatta,
- * i grafici e le formule. Così tutti i formati passano dallo stesso lettore, scritto qui, e non da quello sperimentale di MuPDF.
+ * le forme disegnate. I grafici si ridisegnano dai loro numeri e le formule si scrivono su una riga. Così tutti i formati passano dallo stesso lettore, scritto qui, e non da quello sperimentale di MuPDF.
  */
 object Office {
-    enum class Kind(val sheet: Boolean = false) { DOCX, XLSX(true), PPTX, ODT, ODS(true), ODP, RTF, CSV(true) }
+    enum class Kind(val sheet: Boolean = false) { DOCX, XLSX(true), PPTX, ODT, ODS(true), ODP, RTF, CSV(true), DOC, XLS(true), PPT }
 
     val MIMES = arrayOf(
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -65,7 +65,6 @@ object Office {
     private const val LIMIT = 48 shl 20
     private const val ROWS = 2000
     private const val COLUMNS = 40
-    private val OLD get() = t("I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.")
 
     /** Che cosa è il file, guardando dentro e non solo il nome. Null se non è un documento d'ufficio. */
     fun kind(f: File): Kind? {
@@ -89,8 +88,17 @@ object Office {
                 }
             }
         }.getOrNull()
-        if (got >= 4 && head[0] == 0xD0.toByte() && head[1] == 0xCF.toByte() && head[2] == 0x11.toByte() && ext in setOf("doc", "dot", "xls", "xlt", "ppt", "pps")) {
-            throw UnsupportedDocument(OLD)
+        if (got >= 4 && head[0] == 0xD0.toByte() && head[1] == 0xCF.toByte() && head[2] == 0x11.toByte()) {
+            if (f.length() > LIMIT) throw UnsupportedDocument(t("Il documento è troppo grande per essere letto qui."))
+            val c = runCatching { Compound(f.readBytes()) }.getOrNull()
+            return when {
+                c == null -> null
+                c.has("WordDocument") -> Kind.DOC
+                c.has("Workbook") || c.has("Book") -> Kind.XLS
+                c.has("PowerPoint Document") -> Kind.PPT
+                c.has("EncryptedPackage") -> throw UnsupportedDocument(t("Il documento è protetto da una password: qui non si può aprire."))
+                else -> null
+            }
         }
         if (got >= 5 && String(head, 0, 5, Charsets.US_ASCII) == "{\\rtf") return Kind.RTF
         return if (ext == "csv") Kind.CSV else null
@@ -106,6 +114,13 @@ object Office {
         when (kind) {
             Kind.RTF -> rtf(f, w)
             Kind.CSV -> csv(f, w)
+            // Nei vecchi formati un file rovinato può puntare ovunque: qualunque inciampo diventa un errore leggibile.
+            Kind.DOC, Kind.XLS, Kind.PPT -> try {
+                val c = Compound(f.readBytes())
+                if (kind == Kind.DOC) OldOffice.doc(c, w) else if (kind == Kind.XLS) OldOffice.xls(c, w, ROWS, COLUMNS) else OldOffice.ppt(c, w)
+            } catch (e: RuntimeException) {
+                throw IOException(t("Documento non valido"), e)
+            }
             else -> ZipFile(f).use { z ->
                 when (kind) {
                     Kind.DOCX -> docx(z, w)
@@ -123,9 +138,9 @@ object Office {
 
     private const val CSS = "body{font-family:sans-serif}p{margin:0 0 .55em 0}h1{font-size:1.6em;margin:.6em 0 .4em 0}h2{font-size:1.35em;margin:.6em 0 .4em 0}" +
         "h3{font-size:1.15em;margin:.5em 0 .3em 0}h4{font-size:1em;margin:.5em 0 .3em 0}table{border-collapse:collapse;margin:.4em 0 .8em 0}" +
-        "td{border:1px solid #888;padding:.15em .35em;vertical-align:top}td p{margin:0}.n{color:#666;font-size:.8em}.k{page-break-before:always}"
+        "td{border:1px solid #888;padding:.15em .35em;vertical-align:top}td p{margin:0}.n{color:#666;font-size:.8em}.k{page-break-before:always}.m{font-family:serif}"
 
-    private fun esc(s: String): String {
+    internal fun esc(s: String): String {
         val b = StringBuilder(s.length + 16)
         for (c in s) when {
             c == '&' -> b.append("&amp;")
@@ -155,7 +170,7 @@ object Office {
         return out.toByteArray()
     }
 
-    private fun xml(z: ZipFile, name: String): Element? {
+    internal fun xml(z: ZipFile, name: String): Element? {
         if (z.getEntry(name) == null) return null
         val f = DocumentBuilderFactory.newInstance()
         f.isNamespaceAware = true
@@ -165,7 +180,7 @@ object Office {
         return f.newDocumentBuilder().parse(bytes(z, name).inputStream()).documentElement
     }
 
-    private fun rels(z: ZipFile, part: String): Map<String, String> {
+    internal fun rels(z: ZipFile, part: String): Map<String, String> {
         val dir = part.substringBeforeLast('/', "")
         val r = xml(z, "$dir/_rels/${part.substringAfterLast('/')}.rels") ?: return emptyMap()
         return r.kids.filter { it.a("TargetMode") != "External" }.mapNotNull { e -> e.a("Id")?.let { id -> e.a("Target")?.let { id to resolve(dir, it) } } }.toMap()
@@ -195,9 +210,9 @@ object Office {
         }
     }
 
-    private class Look(val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val strike: Boolean = false, val color: String? = null, val size: Float? = null)
+    internal class Look(val bold: Boolean = false, val italic: Boolean = false, val underline: Boolean = false, val strike: Boolean = false, val color: String? = null, val size: Float? = null)
 
-    private class Html(val dir: File) {
+    internal class Html(val dir: File) {
         val sb = StringBuilder()
         private var images = 0
         private var weight = 0
@@ -214,6 +229,24 @@ object Office {
             val name = "data:image/${if (ext == "jpg") "jpeg" else ext};base64," + java.util.Base64.getEncoder().encodeToString(data)
             val w = (width ?: 200f).coerceIn(12f, 340f)
             return "<img src=\"$name\" style=\"width:${"%.0f".format(Locale.ROOT, w)}pt\" alt=\"\"/>"
+        }
+
+        /** Un'immagine disegnata qui, per esempio un grafico. */
+        fun picture(png: ByteArray, width: Int): String {
+            weight += png.size
+            if (images >= 300 || weight > LIMIT) return ""
+            images++
+            return "<img src=\"data:image/png;base64,${java.util.Base64.getEncoder().encodeToString(png)}\" style=\"width:${width}pt\" alt=\"\"/>"
+        }
+
+        /** Un grafico: il disegno e il titolo, che resta testo, così si cerca e si ascolta. */
+        fun chart(c: Chart?) {
+            c ?: return
+            // Il titolo sta sotto, come una didascalia: sopra, un cambio di pagina lo separerebbe dal disegno.
+            val title = if (c.title.isBlank()) "" else "<br/><b>${esc(c.title)}</b>"
+            val drawn = runCatching { c.png() }.getOrNull()?.let { picture(it, 330) }.orEmpty()
+            para("p", drawn.ifEmpty { "<span class=\"n\">${esc(t("Grafico non mostrato"))}</span>" } + title, "center")
+            if (c.hidden > 0) para("p", "<span class=\"n\">${esc(t("Serie non mostrate nel grafico: {0}", c.hidden))}</span>", "center")
         }
 
         fun run(text: String, l: Look?): String {
@@ -291,6 +324,7 @@ object Office {
         }
 
         var pageBreak = false
+        val charts = ArrayList<String>()
         fun inline(e: Element, big: Boolean, out: StringBuilder) {
             for (k in e.kids) when (k.n) {
                 "r" -> {
@@ -305,11 +339,14 @@ object Office {
                             val id = c.all("blip").firstOrNull()?.rid("embed") ?: c.all("imagedata").firstOrNull()?.rid("id")
                             val wide = c.all("extent").firstOrNull()?.a("cx")?.toFloatOrNull()?.div(12700)
                             rel[id]?.let { s.append(w.image(z, it, wide)) }
+                            c.all("chart").firstOrNull()?.rid("id")?.let { rel[it] }?.let { charts += it }
                         }
                     }
                     out.append(w.run(s.toString(), l))
                 }
                 "hyperlink", "ins", "smartTag", "sdt", "sdtContent", "fldSimple" -> inline(k, big, out)
+                "oMath" -> out.append(Formula.html(Formula.omml(k)))
+                "oMathPara" -> out.append(k.kids.filter { it.n == "oMath" }.joinToString("<br/>") { Formula.html(Formula.omml(it)) })
             }
         }
 
@@ -343,6 +380,7 @@ object Office {
                         else -> null
                     }
                     w.para(if (level != null) "h${level.coerceIn(1, 4)}" else "p", body.toString(), align, indent, before)
+                    if (depth == 0) charts.forEach { w.chart(Chart.ooxml(xml(z, it))) }.also { charts.clear() }
                 }
                 "tbl" -> if (depth < 4) table(k, depth) { cell -> val keep = w.sb.length; block(cell, depth + 1); w.sb.substring(keep).also { w.sb.setLength(keep) } }.let(w::table)
                 "sdt" -> k.kid("sdtContent")?.let { block(it, depth) }
@@ -362,12 +400,12 @@ object Office {
 
     // ---- Excel
 
-    private fun number(v: String): String = runCatching {
+    internal fun number(v: String): String = runCatching {
         BigDecimal(v).round(MathContext(12)).stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }.toPlainString()
             .replace('.', DecimalFormatSymbols.getInstance().decimalSeparator)
     }.getOrDefault(v)
 
-    private fun date(v: String): String = runCatching {
+    internal fun date(v: String): String = runCatching {
         val d = v.toDouble()
         val day = Math.floor(d).toLong()
         val minutes = Math.round((d - day) * 1440).toInt()
@@ -415,7 +453,12 @@ object Office {
                 rows += cells
                 if (rows.size > ROWS + 1) break
             }
-            if (rows.all { it.all(String::isBlank) }) w.para("p", "<span class=\"n\">Foglio vuoto</span>") else w.table(rows)
+            val drawings = rels(z, rel[s.rid("id")]!!).values.filter { "/drawings/" in it }
+            if (rows.all { it.all(String::isBlank) }) { if (drawings.isEmpty()) w.para("p", "<span class=\"n\">Foglio vuoto</span>") } else w.table(rows)
+            for (d in drawings.take(20)) {
+                val own = rels(z, d)
+                xml(z, d)?.all("chart")?.take(20)?.forEach { c -> own[c.rid("id")]?.let { w.chart(Chart.ooxml(xml(z, it))) } }
+            }
         }
     }
 
@@ -438,6 +481,7 @@ object Office {
                             s2.append(w.run(esc(k.kid("t")?.textContent.orEmpty()), if (tag != "p") null else Look(pr?.a("b") == "1", pr?.a("i") == "1", pr?.a("u")?.let { it != "none" } == true)))
                         }
                         "br" -> s2.append("<br/>")
+                        "m", "AlternateContent" -> k.all("oMath").forEach { s2.append(Formula.html(Formula.omml(it))) }
                     }
                     if (s2.isBlank()) continue
                     val level = p.kid("pPr")?.a("lvl")?.toIntOrNull() ?: 0
@@ -456,7 +500,7 @@ object Office {
                         w.para("p", w.image(z, it, k.all("ext").firstOrNull()?.a("cx")?.toFloatOrNull()?.div(12700)?.times(.45f)))
                     }
                     "grpSp" -> if (depth < 6) shapes(k, depth + 1)
-                    "graphicFrame" -> k.all("tbl").firstOrNull()?.let { t ->
+                    "graphicFrame" -> k.all("chart").firstOrNull()?.rid("id")?.let { rel(own, it) }?.let { w.chart(Chart.ooxml(xml(z, it))) } ?: k.all("tbl").firstOrNull()?.let { t ->
                         w.table(t.kids.filter { it.n == "tr" }.map { r ->
                             r.kids.filter { it.n == "tc" }.map { c -> c.kid("txBody")?.kids?.filter { it.n == "p" }?.joinToString("<br/>") { p -> esc(p.all("t").joinToString("") { it.textContent }) }.orEmpty() }
                         })
@@ -502,7 +546,19 @@ object Office {
                 find(name) { it.text?.a("color") }, if (heading || slides) null else length(find(name) { it.text?.a("font-size") }))
         }
 
-        fun image(frame: Element): String = frame.kid("image")?.a("href")?.let { w.image(z, it.removePrefix("./"), length(frame.a("width"))?.let { v -> if (v > 340) 340f else v }) }.orEmpty()
+        val charts = ArrayList<Chart>()
+        /** Formule e grafici di LibreOffice sono piccoli documenti dentro il documento. */
+        fun inner(frame: Element): String? {
+            val root = frame.kid("object")?.a("href")?.removePrefix("./")?.let { xml(z, "$it/content.xml") } ?: frame.kid("object")?.kid("math") ?: return null
+            if (root.n == "math") return Formula.html(Formula.mathml(root))
+            Chart.odf(root)?.let { charts += it } ?: return null
+            return ""
+        }
+        fun flush() {
+            charts.forEach(w::chart)
+            charts.clear()
+        }
+        fun image(frame: Element): String = inner(frame) ?: frame.kid("image")?.a("href")?.let { w.image(z, it.removePrefix("./"), length(frame.a("width"))?.let { v -> if (v > 340) 340f else v }) }.orEmpty()
 
         fun inline(e: Node, out: StringBuilder, heading: Boolean) {
             var c = e.firstChild
@@ -530,6 +586,7 @@ object Office {
             val heading = p.n == "h"
             val body = StringBuilder(prefix)
             inline(p, body, heading)
+            if (charts.isNotEmpty() && body.isBlank()) return flush()
             val own = look(name, heading)
             val align = when (find(name) { it.para?.a("text-align") }) {
                 "center" -> "center"
@@ -539,6 +596,7 @@ object Office {
             }
             val s = if (own != null && body.length > prefix.length) prefix + w.run(body.substring(prefix.length), own) else body.toString()
             w.para(if (heading) "h${(p.a("outline-level")?.toIntOrNull() ?: 1).coerceIn(1, 4)}" else "p", s, align, indent, find(name) { it.para?.a("break-before") } == "page")
+            flush()
         }
         fun block(e: Element, depth: Int) {
             fun list(l: Element, level: Int, style: String?) {
@@ -564,7 +622,7 @@ object Office {
                 "list" -> list(k, 1, null)
                 "table" -> if (depth < 4) table(k, false, depth)
                 "section", "index-body", "table-of-content", "alphabetical-index", "illustration-index", "text-box" -> block(k, depth)
-                "frame" -> k.kid("text-box")?.let { block(it, depth) } ?: w.para("p", image(k))
+                "frame" -> k.kid("text-box")?.let { block(it, depth) } ?: image(k).let { if (it.isNotEmpty()) w.para("p", it) }.also { flush() }
             }
         }
         table = { t, sheet, depth ->
@@ -598,6 +656,8 @@ object Office {
             "spreadsheet" -> body.kids.filter { it.n == "table" }.forEach { t ->
                 w.part(t.a("name") ?: t("Foglio"))
                 table(t, true, 0)
+                t.all("frame").filter { it.kid("object") != null }.take(20).forEach { image(it) }
+                flush()
             }
             "presentation", "drawing" -> body.kids.filter { it.n == "page" }.forEachIndexed { n, page ->
                 w.part(t("Diapositiva {0}", n + 1), true)
@@ -607,7 +667,7 @@ object Office {
                     f.kid("text-box") != null && f.a("class") == "title" -> w.para("h2", esc(f.kid("text-box")!!.textContent.trim()))
                     f.kid("text-box") != null -> block(f.kid("text-box")!!, 0)
                     f.kid("table") != null -> table(f.kid("table")!!, true, 0)
-                    else -> image(f).takeIf { it.isNotEmpty() }?.let { w.para("p", it) }
+                    else -> image(f).let { if (it.isNotEmpty()) w.para("p", it) }.also { flush() }
                 }
             }
             else -> block(body, 0)

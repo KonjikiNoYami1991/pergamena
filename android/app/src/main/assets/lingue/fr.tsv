@@ -290,16 +290,22 @@ Il file scaricato non è quello atteso.	Le fichier téléchargé n'est pas celui
 Scaricamento interrotto.	Téléchargement interrompu.
 Il file scaricato non è quello atteso: non lo uso.	Le fichier téléchargé n'est pas celui attendu : je ne l'utilise pas.
 Non riesco a salvare la lingua.	Impossible d'enregistrer la langue.
-I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.	Les anciens fichiers .doc, .xls et .ppt ne peuvent pas être lus ici. Enregistrez-les en .docx ou .odt, ou ouvrez-les avec Pergamena sur ordinateur.
-Nel documento manca {0}	Il manque {0} dans le document
 Il documento è troppo grande per essere letto qui.	Le document est trop grand pour être lu ici.
+Il documento è protetto da una password: qui non si può aprire.	Le document est protégé par un mot de passe : il ne peut pas être ouvert ici.
+Documento non valido	Document non valide
+Nel documento manca {0}	Il manque {0} dans le document
+Grafico non mostrato	Graphique non affiché
+Serie non mostrate nel grafico: {0}	Séries non affichées dans le graphique : {0}
 Documento Word non valido	Document Word non valide
 Foglio di calcolo non valido	Feuille de calcul non valide
 Foglio	Feuille
 Presentazione non valida	Présentation non valide
 Diapositiva {0}	Diapositive {0}
-Documento non valido	Document non valide
 Documento vuoto	Document vide
+Altre	Autres
+Serie {0}	Série {0}
+Questo documento è stato scritto con una versione di Word precedente al 1997: qui non si può leggere.	Ce document a été écrit avec une version de Word antérieure à 1997 : il ne peut pas être lu ici.
+Questo foglio è stato scritto con una versione di Excel precedente al 1997: qui non si può leggere.	Cette feuille a été écrite avec une version d'Excel antérieure à 1997 : elle ne peut pas être lue ici.
 scelta	choisie
 Annulla l'ultima modifica	Annuler la dernière modification
 Seleziona tutte o nessuna	Tout sélectionner ou rien

@@ -290,16 +290,22 @@ Il file scaricato non è quello atteso.	The downloaded file is not the expected 
 Scaricamento interrotto.	Download interrupted.
 Il file scaricato non è quello atteso: non lo uso.	The downloaded file is not the expected one: I will not use it.
 Non riesco a salvare la lingua.	I cannot save the language.
-I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.	Old .doc, .xls and .ppt files cannot be read here. Save them as .docx or .odt, or open them with Pergamena on a computer.
-Nel documento manca {0}	The document is missing {0}
 Il documento è troppo grande per essere letto qui.	The document is too large to be read here.
+Il documento è protetto da una password: qui non si può aprire.	The document is protected by a password: it cannot be opened here.
+Documento non valido	Invalid document
+Nel documento manca {0}	The document is missing {0}
+Grafico non mostrato	Chart not shown
+Serie non mostrate nel grafico: {0}	Series not shown in the chart: {0}
 Documento Word non valido	Invalid Word document
 Foglio di calcolo non valido	Invalid spreadsheet
 Foglio	Sheet
 Presentazione non valida	Invalid presentation
 Diapositiva {0}	Slide {0}
-Documento non valido	Invalid document
 Documento vuoto	Empty document
+Altre	Others
+Serie {0}	Series {0}
+Questo documento è stato scritto con una versione di Word precedente al 1997: qui non si può leggere.	This document was written with a version of Word older than 1997: it cannot be read here.
+Questo foglio è stato scritto con una versione di Excel precedente al 1997: qui non si può leggere.	This spreadsheet was written with a version of Excel older than 1997: it cannot be read here.
 scelta	chosen
 Annulla l'ultima modifica	Undo the last change
 Seleziona tutte o nessuna	Select all or none

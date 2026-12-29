@@ -290,16 +290,22 @@ Il file scaricato non è quello atteso.	El archivo descargado no es el esperado.
 Scaricamento interrotto.	Descarga interrumpida.
 Il file scaricato non è quello atteso: non lo uso.	El archivo descargado no es el esperado: no lo uso.
 Non riesco a salvare la lingua.	No puedo guardar el idioma.
-I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.	Los archivos antiguos .doc, .xls y .ppt no se pueden leer aquí. Guárdalos como .docx u .odt, o ábrelos con Pergamena en el ordenador.
-Nel documento manca {0}	En el documento falta {0}
 Il documento è troppo grande per essere letto qui.	El documento es demasiado grande para leerlo aquí.
+Il documento è protetto da una password: qui non si può aprire.	El documento está protegido con una contraseña: aquí no se puede abrir.
+Documento non valido	Documento no válido
+Nel documento manca {0}	En el documento falta {0}
+Grafico non mostrato	Gráfico no mostrado
+Serie non mostrate nel grafico: {0}	Series no mostradas en el gráfico: {0}
 Documento Word non valido	Documento Word no válido
 Foglio di calcolo non valido	Hoja de cálculo no válida
 Foglio	Hoja
 Presentazione non valida	Presentación no válida
 Diapositiva {0}	Diapositiva {0}
-Documento non valido	Documento no válido
 Documento vuoto	Documento vacío
+Altre	Otras
+Serie {0}	Serie {0}
+Questo documento è stato scritto con una versione di Word precedente al 1997: qui non si può leggere.	Este documento se escribió con una versión de Word anterior a 1997: aquí no se puede leer.
+Questo foglio è stato scritto con una versione di Excel precedente al 1997: qui non si può leggere.	Esta hoja se escribió con una versión de Excel anterior a 1997: aquí no se puede leer.
 scelta	elegida
 Annulla l'ultima modifica	Deshacer el último cambio
 Seleziona tutte o nessuna	Seleccionar todas o ninguna

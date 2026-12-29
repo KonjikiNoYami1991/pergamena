@@ -11,7 +11,7 @@ Un lettore ed editor di PDF per telefoni e tablet, parte di [Pergamena](../READM
 
 ## English
 
-Version 0.4.1, for Android 8 and later. It is an early version: it has been tested on a simulated Android only and
+Version 0.5.0, for Android 8 and later. It is an early version: it has been tested on a simulated Android only and
 **never on a real device**, so expect rough edges. The section [What has been tested](#what-has-been-tested) lists what was checked and what was not.
 
 Documents stay on the device. There are no ads, accounts or data collection. The only permission is network access, used
@@ -21,12 +21,12 @@ only on request: to check whether a signing certificate was revoked, and to down
 
 | | |
 |---|---|
-| Read | PDF, signed `.p7m`, EPUB, XPS and CBZ. Microsoft Office and LibreOffice documents (docx, xlsx, pptx, odt, ods, odp, rtf, csv) open read-only and can be saved as PDF. One or two pages per row, contents and bookmarks, search, page colours, a single-column reading mode that can be read aloud. |
+| Read | PDF, signed `.p7m`, EPUB, XPS and CBZ. Microsoft Office and LibreOffice documents (docx, xlsx, pptx, odt, ods, odp, rtf, csv, and the older doc, xls, ppt) open read-only and can be saved as PDF. One or two pages per row, contents and bookmarks, search, page colours, a single-column reading mode that can be read aloud. |
 | Annotate | Highlight, underline, strike through, pen, eraser, text, notes, shapes and arrows. |
 | Edit | Rewrite a paragraph in place and change its size, weight, colour and position. Move, resize, replace, remove and add images. |
 | Fill in and sign | Form fields, a signature drawn with the finger, text, tick marks, date, stamps, images. |
 | Scan | Photos taken with the device camera app; sheet edges are detected and can be corrected; several sheets go into one PDF. |
-| Recognise text | Tesseract 5.5, working offline. Italian and English are included, twelve more languages can be downloaded. 64-bit ARM only. |
+| Recognise text | Tesseract 5.5, working offline. Italian and English are included, twelve more languages can be downloaded. The language of the interface is proposed first when it is available, and the last choice is remembered. 64-bit ARM only. |
 | Pages | Reorder, rotate, delete, duplicate, extract, insert, split, crop, watermark, page numbers, 2 or 4 pages per sheet, booklet. |
 | Convert and export | Word (paragraphs, headings, lists, tables, images), plain text, images, a lighter copy, comparison of two versions, merging PDFs and images. |
 | Protect and verify | Redaction that removes the content, AES-256 password, signature verification with the rules of [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), digital signature with a `.p12` certificate (PAdES, or CAdES in a `.p7m`). |
@@ -50,8 +50,11 @@ the computer (`libmupdf_java64.so` on `java.library.path`); without it they are 
 
 ### Limits
 
-- Office and LibreOffice files can be read but not edited. The layout is that of a book, not of the original program. Charts, formulas,
-  drawn shapes and the old `.doc`, `.xls` and `.ppt` formats are not supported.
+- Office and LibreOffice files can be read but not edited. The layout is that of a book, not of the original program. Charts are redrawn
+  from their numbers (bars, lines, areas, pies, points; up to seven series) and do not look like the original. Formulas are written
+  on one line, for example `x = (−b ± √(b² − 4ac))/2a`. Drawn shapes are not shown.
+- From the older `.doc`, `.xls` and `.ppt` only text, headings, tables and cells are read: no images, charts, bold or bullet lists.
+  They were tested only with files written by LibreOffice.
 - Tables in the Word export are found from text alignment, not from lines: merged cells and loosely aligned tables can be missed.
 - No smart cards, tokens or remote signing. Signing works with a `.p12` certificate file.
 - No PDF/A, Excel export, form field creation, letterhead or QR codes. These are left to the desktop version or to other programs.
@@ -65,12 +68,12 @@ the computer (`libmupdf_java64.so` on `java.library.path`); without it they are 
 
 | | |
 |---|---|
-| PDF engine, editor, signatures, revocation, scanning, office documents, screens | 94 tests with Robolectric (simulated Android 16) and MuPDF built for the computer |
+| PDF engine, editor, signatures, revocation, scanning, office documents, screens | 105 tests with Robolectric (simulated Android 16) and MuPDF built for the computer |
 | Signatures created by the app | also accepted by Poppler (`pdfsig`) and OpenSSL |
 | Languages | every screen and dialog opened in each language on a narrow phone with enlarged fonts, checking for clipped text and text left in Italian |
 | Text recognition | with desktop Tesseract; the Android library has **not** been run |
 | Test APK | built and signed with alternative tools, because Google's SDK was not available where the app is developed |
-| Build with Gradle and the official plugin | **not tested** |
+| Build with Gradle and the official plugin | the debug APK is built on GitHub Actions at every change to `android/` |
 | Real phone, tablet or emulator; Android older than 16 | **not tested** |
 | Camera, voice, printing, stylus, TalkBack in use, revocation with real authorities | **not tested** |
 
@@ -78,7 +81,7 @@ Source layout and licences are described [further down](#come-è-fatta), in Ital
 
 ## Italiano
 
-Versione 0.4.1, per Android 8 e successivi. È una versione iniziale: è stata provata solo con un Android simulato e
+Versione 0.5.0, per Android 8 e successivi. È una versione iniziale: è stata provata solo con un Android simulato e
 **mai su un dispositivo vero**, quindi qualche spigolo c'è di sicuro. La sezione [Che cosa è stato provato](#che-cosa-è-stato-provato) dice che cosa è stato controllato e che cosa no.
 
 I documenti restano sul dispositivo. Non ci sono pubblicità, account o raccolta di dati. L'unico permesso è la rete, usata
@@ -88,12 +91,12 @@ solo su richiesta: per controllare se un certificato di firma è stato revocato 
 
 | | |
 |---|---|
-| Leggi | PDF, `.p7m` firmati, EPUB, XPS e CBZ. I documenti di Microsoft Office e LibreOffice (docx, xlsx, pptx, odt, ods, odp, rtf, csv) si aprono in sola lettura e si possono salvare come PDF. Una o due pagine per riga, indice e segnalibri, ricerca, colori delle pagine, lettura in colonna che si può ascoltare. |
+| Leggi | PDF, `.p7m` firmati, EPUB, XPS e CBZ. I documenti di Microsoft Office e LibreOffice (docx, xlsx, pptx, odt, ods, odp, rtf, csv e i vecchi doc, xls, ppt) si aprono in sola lettura e si possono salvare come PDF. Una o due pagine per riga, indice e segnalibri, ricerca, colori delle pagine, lettura in colonna che si può ascoltare. |
 | Annota | Evidenziare, sottolineare, barrare, penna, gomma, testo, note, forme e frecce. |
 | Modifica | Riscrivere un paragrafo nella pagina e cambiarne corpo, grassetto, colore e posizione. Spostare, ridimensionare, sostituire, togliere e aggiungere immagini. |
 | Compila e firma | Campi dei moduli, firma disegnata col dito, testo, spunte, data, timbri, immagini. |
 | Scansiona | Foto fatte con l'app fotocamera del dispositivo; i bordi del foglio vengono trovati e si possono correggere; più fogli in un PDF. |
-| Riconosci il testo | Tesseract 5.5, senza internet. Italiano e inglese sono inclusi, altre dodici lingue si scaricano. Solo su ARM a 64 bit. |
+| Riconosci il testo | Tesseract 5.5, senza internet. Italiano e inglese sono inclusi, altre dodici lingue si scaricano. Viene proposta la lingua dell'interfaccia, se c'è, e l'ultima scelta viene ricordata. Solo su ARM a 64 bit. |
 | Pagine | Riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri di pagina, 2 o 4 pagine per foglio, opuscolo. |
 | Converti ed esporta | Word (paragrafi, titoli, elenchi, tabelle, immagini), solo testo, immagini, copia più leggera, confronto fra due versioni, unione di PDF e immagini. |
 | Proteggi e verifica | Oscuramento che toglie il contenuto, password AES-256, verifica delle firme con le regole di [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), firma digitale con certificato `.p12` (PAdES, oppure CAdES in un `.p7m`). |
@@ -118,7 +121,10 @@ compilato per il computer (`libmupdf_java64.so` in `java.library.path`); senza, 
 ### Limiti
 
 - I documenti di Office e LibreOffice si leggono ma non si modificano. L'impaginazione è quella di un libro, non quella del programma d'origine.
-  Grafici, formule, forme disegnate e i vecchi `.doc`, `.xls` e `.ppt` non sono supportati.
+  I grafici vengono ridisegnati dai loro numeri (barre, linee, aree, torte, punti; fino a sette serie) e non somigliano all'originale.
+  Le formule sono scritte su una riga, per esempio `x = (−b ± √(b² − 4ac))/2a`. Le forme disegnate non si vedono.
+- Dei vecchi `.doc`, `.xls` e `.ppt` si leggono solo testo, titoli, tabelle e celle: niente immagini, grafici, grassetti o elenchi puntati.
+  Sono stati provati solo con file scritti da LibreOffice.
 - Nell'esportazione in Word le tabelle si riconoscono dall'allineamento del testo, non dalle linee: celle unite e tabelle poco allineate possono sfuggire.
 - Niente smart card, chiavette o firma a distanza. Si firma con un file di certificato `.p12`.
 - Niente PDF/A, esportazione in Excel, creazione di campi dei moduli, carta intestata o QR. Sono lasciati alla versione per computer o ad altri programmi.
@@ -132,12 +138,12 @@ compilato per il computer (`libmupdf_java64.so` in `java.library.path`); senza, 
 
 | | |
 |---|---|
-| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 94 prove, con Robolectric (Android 16 simulato) e MuPDF compilato per il computer |
+| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 105 prove, con Robolectric (Android 16 simulato) e MuPDF compilato per il computer |
 | Firme create dall'app | accettate anche da Poppler (`pdfsig`) e OpenSSL |
 | Lingue | ogni schermata e finestra aperta in ogni lingua su un telefono stretto con i caratteri ingranditi, cercando testi tagliati o rimasti in italiano |
 | Riconoscimento del testo | con Tesseract per computer; la libreria per Android **non** è stata eseguita |
 | APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile dove l'app viene sviluppata |
-| Costruzione con Gradle e il plugin ufficiale | **non provata** |
+| Costruzione con Gradle e il plugin ufficiale | l'APK di prova viene costruito su GitHub Actions a ogni modifica di `android/` |
 | Telefono, tablet o emulatore veri; Android precedenti al 16 | **non provati** |
 | Fotocamera, voce, stampa, penna, TalkBack in uso, revoca con autorità vere | **non provati** |
 

@@ -198,7 +198,7 @@ class SigningTest {
 class ShellTesseract(private val dir: File) : Recognizer {
     override fun read(gray: ByteArray, w: Int, h: Int): List<Seen> {
         val img = File(dir, "p.pgm").apply { writeBytes("P5\n$w $h\n255\n".toByteArray() + gray) }
-        val p = ProcessBuilder("tesseract", img.path, "-", "-l", "ita+eng", "--psm", "3", "tsv").redirectError(ProcessBuilder.Redirect.DISCARD).start()
+        val p = ProcessBuilder("tesseract", img.path, "-", "-l", "ita+eng", "--psm", "3", "tsv").redirectError(File("/dev/null")).start()
         return p.inputStream.bufferedReader().readLines().drop(1).map { it.split('\t') }.filter { it.size == 12 && it[0] == "5" }.map { c ->
             val (x, y) = c[6].toFloat() to c[7].toFloat()
             Seen(c[11], Box(x, y, x + c[8].toFloat(), y + c[9].toFloat()), c[10].toFloat())

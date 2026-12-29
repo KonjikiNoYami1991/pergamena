@@ -290,16 +290,22 @@ Il file scaricato non è quello atteso.	Die heruntergeladene Datei ist nicht die
 Scaricamento interrotto.	Download unterbrochen.
 Il file scaricato non è quello atteso: non lo uso.	Die heruntergeladene Datei ist nicht die erwartete: ich verwende sie nicht.
 Non riesco a salvare la lingua.	Die Sprache lässt sich nicht speichern.
-I vecchi file .doc, .xls e .ppt non si possono leggere qui. Salvali come .docx o .odt, oppure aprili con Pergamena sul computer.	Alte .doc-, .xls- und .ppt-Dateien lassen sich hier nicht lesen. Als .docx oder .odt speichern oder mit Pergamena am Computer öffnen.
-Nel documento manca {0}	Im Dokument fehlt {0}
 Il documento è troppo grande per essere letto qui.	Das Dokument ist zu groß, um hier gelesen zu werden.
+Il documento è protetto da una password: qui non si può aprire.	Das Dokument ist durch ein Passwort geschützt: Es kann hier nicht geöffnet werden.
+Documento non valido	Ungültiges Dokument
+Nel documento manca {0}	Im Dokument fehlt {0}
+Grafico non mostrato	Diagramm nicht angezeigt
+Serie non mostrate nel grafico: {0}	Im Diagramm nicht angezeigte Reihen: {0}
 Documento Word non valido	Ungültiges Word-Dokument
 Foglio di calcolo non valido	Ungültige Tabelle
 Foglio	Blatt
 Presentazione non valida	Ungültige Präsentation
 Diapositiva {0}	Folie {0}
-Documento non valido	Ungültiges Dokument
 Documento vuoto	Leeres Dokument
+Altre	Andere
+Serie {0}	Reihe {0}
+Questo documento è stato scritto con una versione di Word precedente al 1997: qui non si può leggere.	Dieses Dokument wurde mit einer Word-Version vor 1997 geschrieben: Es kann hier nicht gelesen werden.
+Questo foglio è stato scritto con una versione di Excel precedente al 1997: qui non si può leggere.	Diese Tabelle wurde mit einer Excel-Version vor 1997 geschrieben: Sie kann hier nicht gelesen werden.
 scelta	gewählt
 Annulla l'ultima modifica	Letzte Änderung rückgängig machen
 Seleziona tutte o nessuna	Alle oder keine auswählen
