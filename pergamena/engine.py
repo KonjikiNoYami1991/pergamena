@@ -269,11 +269,16 @@ class PdfDoc(QObject):
         return self
 
     @classmethod
-    def from_bytes(cls, data: bytes, title: str, modified: bool = True) -> PdfDoc:
+    def from_bytes(cls, data: bytes, title: str, modified: bool = True, password: str = "") -> PdfDoc:
         self = cls()
         self.title_hint = title
         self.modified = modified
-        self._set(pymupdf.open("pdf", data))
+        doc = pymupdf.open("pdf", data)
+        if doc.needs_pass:
+            if not doc.authenticate(password or ""):
+                raise PdfError(tr("La password non apre questo documento."))
+            self.password = password
+        self._set(doc)
         return self
 
     def _set(self, doc: pymupdf.Document) -> None:

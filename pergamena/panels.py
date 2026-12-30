@@ -454,20 +454,44 @@ class CommentsPanel(QWidget):
         self._enable(self.list.currentRow())
 
 
+class _Tall(QWidget):
+    """Contenuto di un'area che scorre: alto quanto serve ai testi che vanno a capo, alla larghezza che ha."""
+
+    def _fit(self) -> None:
+        box = self.layout()
+        if box is not None and self.width() > 0:
+            need = box.totalHeightForWidth(self.width())
+            if need > 0 and need != self.minimumHeight():
+                self.setMinimumHeight(need)
+
+    def resizeEvent(self, e) -> None:
+        super().resizeEvent(e)
+        self._fit()
+
+    def event(self, e) -> bool:
+        done = super().event(e)
+        if e.type() == QEvent.Type.LayoutRequest:
+            self._fit()
+        return done
+
+
 class SignaturesPanel(QWidget):
     verifyRequested = Signal()
     signRequested = Signal()
     saveRequested = Signal(object)
+    placeRequested = Signal(object)         # la firma di cui mostrare il punto nella pagina
+    revisionRequested = Signal(object)      # la firma di cui aprire il documento com'era
+    certRequested = Signal(object)          # la firma di cui mostrare il certificato
 
     def __init__(self, title: str = tr("Firme"), can_sign: bool = True) -> None:
         super().__init__()
         self.report = None
+        self.places = None
         self.box = _column(self, title)
-        inner = QWidget()
+        inner = _Tall()
         self.body = QVBoxLayout(inner)
         self.body.setContentsMargins(0, 0, 0, 0)
         self.body.setSpacing(6)
-        self.body.setAlignment(Qt.AlignmentFlag.AlignTop)
         area = QScrollArea()
         area.setWidgetResizable(True)
         area.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -496,6 +520,7 @@ class SignaturesPanel(QWidget):
         self.save.hide()
         self.check.setVisible(again)
         self.body.addWidget(label(text, "muted", True))
+        self.body.addStretch(1)
 
     def _more(self, title: str, items: list) -> None:
         """Elenco di controlli chiuso finché non lo si chiede."""
@@ -509,7 +534,30 @@ class SignaturesPanel(QWidget):
         self.body.addWidget(switch)
         self.body.addWidget(text)
 
-    def show_report(self, report) -> None:
+    def _actions(self, sig) -> None:
+        """Ciò che si può fare con una firma: andare al suo punto, vedere il documento com'era, il certificato."""
+        place = self.places.get(sig.campo) if self.places is not None and sig.campo else None
+        menu = QMenu(self)
+        if place is not None and place.page is not None:
+            menu.addAction(tr("Vai alla firma, pagina {0}").format(place.page + 1),
+                           lambda: self.placeRequested.emit(sig))
+        elif place is not None:
+            self.body.addWidget(label(tr("Firma senza aspetto visibile: non ha un punto nella pagina."), "small", True))
+        if place is not None:
+            menu.addAction(tr("Apri il documento com'era a questa firma"), lambda: self.revisionRequested.emit(sig))
+        if sig.cert_der:
+            menu.addAction(tr("Mostra il certificato…"), lambda: self.certRequested.emit(sig))
+        if menu.isEmpty():
+            return
+        more = button(tr("Azioni"), icon="chevron-down", tip=tr(
+            "Vai al punto della firma, apri il documento com'era, guarda e salva il certificato"))
+        more.setAccessibleName(tr("Azioni sulla firma di {0}").format(sig.firmatario))
+        more.setMenu(menu)
+        self.body.addWidget(more)
+
+    def show_report(self, report, places: dict | None = None) -> None:
+        """`places` sono i campi firma del PDF aperto (sigview.places); senza, il file non è un PDF da mostrare."""
+        self.places = places
         if report is None:
             self.show_text(tr("Questo documento non è firmato."))
             return
@@ -538,6 +586,7 @@ class SignaturesPanel(QWidget):
                 self._more(tr("{0} controlli").format(len(sig.controlli)), sig.controlli)
             if sig.requisiti:
                 self._more(tr("Requisiti eIDAS, art. {0}").format(sig.articolo), sig.requisiti)
+            self._actions(sig)
         for note in report.doc.note:
             self.body.addWidget(label(note, "small", True))
         self.body.addWidget(label(tr("{0}. Verifica tecnica: Pergamena non è un servizio di convalida qualificato "
@@ -546,6 +595,7 @@ class SignaturesPanel(QWidget):
             policy = w.sizePolicy()                 # una parola lunga non deve allargare il pannello
             policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
             w.setSizePolicy(policy)
+        self.body.addStretch(1)         # tiene tutto in alto senza togliere ai testi l'altezza che serve loro
 
 
 class AttachmentsPanel(QWidget):

@@ -43,6 +43,7 @@ from . import (
     ocr,
     paths,
     reflow,
+    sigview,
     tools,
     verifica,
     worker,
@@ -880,6 +881,9 @@ class MainWindow(QMainWindow):
         tab.signatures.verifyRequested.connect(self.acts["verify"].trigger)
         tab.signatures.saveRequested.connect(lambda r: self._safe(lambda: self._save_report(r)))
         tab.signatures.signRequested.connect(self.acts["sign"].trigger)
+        tab.signatures.placeRequested.connect(lambda sig: self._safe(lambda: self._signature_place(sig)))
+        tab.signatures.revisionRequested.connect(lambda sig: self._safe(lambda: self._signature_revision(sig)))
+        tab.signatures.certRequested.connect(lambda sig: self._safe(lambda: self._signature_cert(sig)))
         tab.attachments.saveRequested.connect(lambda k: self._safe(lambda: self._save_attachment(k)))
         tab.attachments.addRequested.connect(lambda: self._safe(self._add_attachment))
         tab.attachments.deleteRequested.connect(lambda k: self._safe(lambda: self.pdf.delete_attachment(k)))
@@ -1966,8 +1970,73 @@ class MainWindow(QMainWindow):
         if tab.envelope and tab.pdf.signed:
             result.doc.note.append(tr("Anche il PDF dentro la busta è firmato: salvalo e riaprilo per controllare "
                                    "quelle firme."))
-        tab.signatures.show_report(result)
+        tab.signatures.show_report(result, None if tab.envelope else sigview.places(tab.pdf.doc))
         tab.show_banner(result.summary, tr("Dettagli"), lambda: tab.show_panel("signatures"))
+
+    def _signature_place(self, sig) -> None:
+        place = sigview.places(self.pdf.doc).get(sig.campo)
+        if place is None or place.page is None:
+            raise PdfError(tr("Questa firma non ha un aspetto visibile: non c'è un punto della pagina da mostrare."))
+        self.view.flash(place.page, place.rect)
+        self.say(tr("La firma di {0} è a pagina {1}, nel riquadro evidenziato.").format(sig.firmatario,
+                                                                                         place.page + 1))
+
+    def _signed_parts(self) -> tuple[bytes, dict]:
+        pdf = self.pdf
+        if not pdf.path:
+            raise PdfError(tr("Salva prima il documento: le firme si leggono dal file."))
+        data = Path(pdf.path).read_bytes()
+        return data, sigview.signed(data, pdf.password or "")
+
+    def _signature_revision(self, sig) -> None:
+        data, parts = self._signed_parts()
+        part = parts.get(sig.campo)
+        if part is None:
+            raise PdfError(tr("Non trovo questa firma nel file salvato."))
+        if part.whole:
+            self.say(tr("Dopo la firma di {0} il file non è più cambiato: il documento aperto è già quello "
+                        "firmato.").format(sig.firmatario), "ok")
+            return
+        old = PdfDoc.from_bytes(sigview.revision(data, part), tr("{0}, com'era alla firma di {1}.pdf").format(
+            Path(self.pdf.title).stem, sig.firmatario), modified=False, password=self.pdf.password or "")
+        now, then = self.pdf.count, old.count
+        self._add_tab(old)
+        extra = tr(" Aveva {0} pagine, adesso sono {1}.").format(then, now) if then != now else ""
+        self.say(tr("Questa scheda mostra il documento com'era quando ha firmato {0}: ciò che è stato aggiunto dopo "
+                    "non c'è. È una copia da consultare, il file firmato non cambia.").format(sig.firmatario) + extra)
+
+    def _signature_cert(self, sig, parent=None) -> None:
+        others: list[bytes] = []
+        note = ""
+        if sig.campo and parent is None:
+            try:
+                part = self._signed_parts()[1].get(sig.campo)
+                others = part.certs if part else []
+            except PdfError:
+                others = []
+        chain = sigview.chain(sig.cert_der, others)
+        if not chain:
+            raise PdfError(tr("Questa firma non porta con sé un certificato leggibile."))
+        if len(chain) == 1:
+            note = tr("Qui c'è solo il certificato di chi ha firmato: gli altri della catena, se servono, il "
+                      "controllo li cerca nella Trusted List e in rete, ma non sono mostrati.")
+        d = dialogs.CertificateDialog(parent or self, sig.firmatario, chain, note)
+        d.saveRequested.connect(lambda ders, name: self._safe(lambda: self._save_certs(ders, name)))
+        d.exec()
+
+    def _save_certs(self, ders: list, name: str) -> None:
+        safe = "".join(c if c.isalnum() or c in " -_." else "_" for c in name).strip() or "certificato"
+        if len(ders) > 1:
+            path = self._ask_save(tr("Salva la catena di certificati"), tr("{0}, catena.pem").format(safe),
+                                  tr("Certificati PEM (*.pem)"), "pem")
+        else:
+            path = self._ask_save(tr("Salva il certificato"), f"{safe}.cer",
+                                  tr("Certificato (*.cer);;Certificato PEM (*.pem)"), "cer")
+        if not path:
+            return
+        binary = len(ders) == 1 and not path.lower().endswith(".pem")
+        atomic_write(path, ders[0] if binary else sigview.pem(ders))
+        self.say(tr("Certificato salvato in {0}").format(path), "ok")
 
     def _save_report(self, report) -> None:
         name = tr("Verifica {0}.html").format(Path(report.doc.nome).stem)
@@ -2006,6 +2075,7 @@ class MainWindow(QMainWindow):
             return tab
         dialog = dialogs.SignedFileDialog(self, path, name)
         dialog.panel.saveRequested.connect(self._save_report)
+        dialog.panel.certRequested.connect(lambda sig: self._safe(lambda: self._signature_cert(sig, dialog)))
 
         def verified(target, result) -> None:
             self._verifiers = [j for j in self._verifiers if j.tab is not target]

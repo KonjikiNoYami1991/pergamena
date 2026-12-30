@@ -1223,6 +1223,70 @@ class SignedFileDialog(QDialog):
         box.addLayout(row)
 
 
+class CertificateDialog(QDialog):
+    """Il certificato di una firma, con la catena che il file porta con sé, da leggere e da salvare."""
+    saveRequested = Signal(object, str)         # certificati in DER, nome proposto
+
+    def __init__(self, parent, who: str, chain: list[bytes], note: str = "") -> None:
+        super().__init__(parent)
+        from . import sigview
+        self.sigview, self.chain = sigview, chain
+        self.setWindowTitle(tr("Certificato di {0}").format(who))
+        self.resize(theme.px(640), theme.px(600))
+        box = QVBoxLayout(self)
+        box.addWidget(label(tr("Certificato di {0}").format(who), "h2", True))
+        steps = [tr("chi ha firmato"), *[tr("autorità che lo ha emesso")] * (len(chain) - 1)]
+        box.addWidget(label(tr("Catena contenuta nel file, da chi ha firmato in su"), "small"))
+        self.list = QListWidget()
+        self.list.setAccessibleName(tr("Certificati della catena"))
+        for der, step in zip(chain, steps, strict=False):
+            self.list.addItem(f"{sigview.title(der)} ({step})")
+        self.list.setMaximumHeight(theme.px(34) * min(4, max(2, len(chain))) + 8)
+        box.addWidget(self.list)
+        if note:
+            box.addWidget(label(note, "small", True))
+        self.text = label("", "", True)
+        self.text.setTextFormat(Qt.TextFormat.RichText)
+        self.text.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
+                                          | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.text.setAccessibleName(tr("Dati del certificato"))
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QScrollArea.Shape.NoFrame)
+        area.setWidget(self.text)
+        box.addWidget(area, 1)
+        row = QHBoxLayout()
+        row.addWidget(button(tr("Salva questo certificato…"), icon="download", slot=self._save_one,
+                             tip=tr("In un file .cer oppure .pem")))
+        if len(chain) > 1:
+            row.addWidget(button(tr("Salva tutta la catena…"), icon="save-all", slot=self._save_all,
+                                 tip=tr("Tutti i certificati in un solo file .pem")))
+        row.addStretch(1)
+        close = button(tr("Chiudi"), "primary", slot=self.accept)
+        row.addWidget(close)
+        box.addLayout(row)
+        self.list.currentRowChanged.connect(self._show)
+        self.list.setCurrentRow(0)
+        self.list.setFocus()
+
+    def _show(self, row: int) -> None:
+        if not 0 <= row < len(self.chain):
+            return
+        import html
+        rows = "".join(f"<tr><td style='padding:0 14px 6px 0'><b>{html.escape(k)}</b></td>"
+                       f"<td style='padding:0 0 6px 0'>{html.escape(v)}</td></tr>"
+                       for k, v in self.sigview.details(self.chain[row]))
+        self.text.setText(f"<table>{rows}</table>")
+
+    def _save_one(self) -> None:
+        row = max(0, self.list.currentRow())
+        self.saveRequested.emit([self.chain[row]], self.sigview.title(self.chain[row]))
+
+    def _save_all(self) -> None:
+        self.saveRequested.emit(list(self.chain), self.sigview.title(self.chain[0]))
+
+
 class AboutDialog(FormDialog):
     ICON = ("info", "read")
 

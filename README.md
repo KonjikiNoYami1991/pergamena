@@ -50,9 +50,9 @@ are listed under [Network](#network). It is a young project by a single author: 
 
 | Version | What changed |
 |---|---|
+| **0.14.0** | *Signatures* panel: from each signature in a PDF you can go to its spot on the page, open the document as it was when it was applied, and view and save the certificate. |
 | **0.13.0** | **Objects** tool in *Edit*: lines, boxes, vector drawings and images already on the page can be selected, moved, resized, recoloured and deleted, with undo. [What it cannot do](#known-limits) is listed too. |
 | **0.12.4** | The before/after comparison in *Reduce file size* zooms from 10% to 3200% with both halves on the same spot, and its window can be enlarged to full screen. |
-| **0.12.2** | PowerPoint export keeps heavily designed pages in place; pages of another size can be fitted to A4. |
 
 No release has been published yet: these versions are on the `main` branch.
 
@@ -71,7 +71,7 @@ No release has been published yet: these versions are on the `main` branch.
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Reducing file size</b><br>Presets you can change, settings file by file, the resulting size shown before saving, a before/after comparison with zoom.</td>
-<td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Signing and verifying</b><br>Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks.</td>
+<td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Signing and verifying</b><br>Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks, the signer's certificate to view and save.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/art/batch.svg" width="40" height="40" alt=""><br><b>Many files at once</b><br>Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders.</td>
@@ -260,7 +260,9 @@ native speakers yet: corrections are welcome.
 - **Protect**: redaction that removes the content, removal of hidden data, AES-256 passwords.
 - **Verify signatures** in PDF, `.p7m`, `.p7s` and XML with the
   [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader) engine: integrity, chain of trust, AgID Trusted List,
-  revocation, timestamps, eIDAS requirements, a report to save.
+  revocation, timestamps, eIDAS requirements, a report to save. For the signatures inside a PDF, the panel also
+  goes to the spot where a signature is drawn, opens the document as it was when that signature was applied, and
+  shows the signer's certificate, which can be saved as .cer or .pem.
 - **Compare** two versions side by side, with the list of differences in text and graphics.
 
 `Ctrl+K` finds any command by name. `F1` lists the shortcuts.
@@ -299,6 +301,11 @@ cut off or a control has no name.
 - Digital signature only with a certificate file. Smart cards, tokens and providers' remote signing are not
   supported: use the provider's program, then verify the result here. The handwritten signature is only a drawing.
 - Signature verification is technical: Pergamena is not a qualified validation service (art. 33 eIDAS).
+- Signatures panel: a signature without a visible appearance has no spot to go to, and the panel says so. The
+  document "as it was" at a signature is a copy to look at: its own signatures are not checked in that tab, and it
+  is not offered when nothing was added after that signature. The certificate window shows the certificates
+  stored inside the signature (often only the signer's); the rest of the chain, which the check finds in the
+  Trusted List or online, is not displayed. For `.p7m` and XML files only the signer's certificate is shown.
 - Forms: existing calculations run and simple ones can be created; Adobe XFA forms are not supported.
 - Web page to PDF needs a Chrome-family browser; Firefox or Safari alone are not enough.
 - Fields and bookmarks created automatically are inferred from the look of the page: check them.
@@ -397,9 +404,9 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 
 | Versione | Cosa è cambiato |
 |---|---|
+| **0.14.0** | Pannello *Firme*: da ogni firma di un PDF si va al suo punto nella pagina, si apre il documento com'era quando è stata messa, si vede e si salva il certificato. |
 | **0.13.0** | Strumento **Oggetti** in *Modifica*: linee, riquadri, disegni vettoriali e immagini già nella pagina si scelgono, si spostano, si ridimensionano, si ricolorano e si eliminano, con annulla. È scritto anche [cosa non sa fare](#limiti-noti). |
 | **0.12.4** | Il confronto prima e dopo di *Riduci il peso* ingrandisce dal 10% al 3200% con le due metà sullo stesso punto, e la finestra si allarga a tutto schermo. |
-| **0.12.2** | L'esportazione in PowerPoint tiene al loro posto le pagine molto disegnate; le pagine di altro formato si possono adattare all'A4. |
 
 Non c'è ancora una release pubblicata: queste versioni sono sul ramo `main`.
 
@@ -418,7 +425,7 @@ Non c'è ancora una release pubblicata: queste versioni sono sul ramo `main`.
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Riduzione del peso</b><br>Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare, confronto prima e dopo con zoom.</td>
-<td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Firma e verifica</b><br>Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS.</td>
+<td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Firma e verifica</b><br>Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS, certificato di chi ha firmato da vedere e salvare.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/art/batch.svg" width="40" height="40" alt=""><br><b>Molti file insieme</b><br>Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle.</td>
@@ -609,7 +616,9 @@ riletti da madrelingua: le correzioni sono benvenute.
 - **Proteggi**: oscuramento che elimina il contenuto, pulizia dei dati nascosti, password AES-256.
 - **Verifica le firme** di PDF, `.p7m`, `.p7s` e XML con il motore di
   [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader): integrità, catena di fiducia, Trusted List AgID,
-  revoche, marche temporali, requisiti eIDAS, rapporto da salvare.
+  revoche, marche temporali, requisiti eIDAS, rapporto da salvare. Per le firme dentro un PDF il pannello porta
+  anche al punto in cui la firma è disegnata, apre il documento com'era quando quella firma è stata messa, e mostra
+  il certificato di chi ha firmato, che si può salvare in .cer o .pem.
 - **Confronta** due versioni affiancate, con l'elenco delle differenze di testo e grafica.
 
 `Ctrl+K` trova ogni comando scrivendone il nome. `F1` elenca le scorciatoie.
@@ -649,6 +658,12 @@ se un'etichetta è tagliata o un controllo non ha nome.
 - Firma digitale solo con un certificato in un file. Smart card, chiavette e firma remota dei provider non ci sono:
   usa il programma del provider, poi verifica qui il risultato. La firma a mano è solo un disegno.
 - La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).
+- Pannello Firme: una firma senza aspetto visibile non ha un punto a cui andare, e il pannello lo dice. Il
+  documento "com'era" a una firma è una copia da consultare: in quella scheda le sue firme non vengono
+  controllate, e non viene proposto quando dopo quella firma non è stato aggiunto nulla. La finestra del
+  certificato mostra i certificati chiusi dentro la firma (spesso solo quello di chi ha firmato); il resto della
+  catena, che il controllo trova nella Trusted List o in rete, non è mostrato. Per i file `.p7m` e XML si vede
+  solo il certificato di chi ha firmato.
 - Moduli: i calcoli già presenti vengono eseguiti e se ne creano di semplici; i moduli XFA di Adobe non sono
   supportati.
 - Da pagina web a PDF richiede un browser della famiglia di Chrome: Firefox o Safari da soli non bastano.

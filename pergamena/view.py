@@ -82,6 +82,7 @@ class PageView(QAbstractScrollArea):
         self._sharp: tuple | None = None    # (pagina, area mostrata, pixmap)
         self._targets: dict[tuple, list] = {}
         self._hover: tuple | None = None
+        self._flash: tuple[int, pymupdf.Rect] | None = None        # riquadro mostrato per un momento
         self.picked: tuple[int, tuple[int, ...]] | None = None      # oggetti grafici scelti: pagina, indici
         self._press: tuple | None = None
         self._drag: dict | None = None
@@ -270,6 +271,17 @@ class PageView(QAbstractScrollArea):
         bar.setValue(bar.value() + whole)
         if bar.value() >= bar.maximum():
             self.set_auto(False)
+
+    def flash(self, i: int, rect, ms: int = 4000) -> None:
+        """Porta in vista un riquadro della pagina e lo incornicia per qualche secondo."""
+        self.show_rect(i, rect)
+        self._flash = (i, pymupdf.Rect(rect))
+        self.viewport().update()
+        QTimer.singleShot(ms, self, self._unflash)
+
+    def _unflash(self) -> None:
+        self._flash = None
+        self.viewport().update()
 
     def show_rect(self, i: int, rect) -> None:
         r = self.pdf.to_display(i, rect)
@@ -540,6 +552,12 @@ class PageView(QAbstractScrollArea):
             self._paint_selected(p)
         if self.tool == "object":
             self._paint_objects(p, i)
+        if self._flash and self._flash[0] == i:
+            r = self.model_to_view(i, self._flash[1]).adjusted(-4, -4, 4, 4)
+            p.setBrush(QColor(28, 110, 232, 30))
+            for color, width in (("#ffffff", 6), ("#1c6ee8", 3)):       # bordo doppio: si vede su chiaro e su scuro
+                p.setPen(QPen(QColor(color), width))
+                p.drawRoundedRect(r, 4, 4)
         if self._drag and self._drag["page"] == i:
             self._paint_drag(p)
         if self._stroke and self._press and self._press[0] == i:

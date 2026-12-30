@@ -2,9 +2,14 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.13.0"
+__version__ = "0.14.0"
 __build_date__ = "2026-12-30"
 CHANGELOG = (
+    ("0.14.0", "2026-12-30", (
+        "Firme: da ogni firma si va al suo punto nella pagina, si apre il documento com'era quando è stata messa, "
+        "si vede e si salva il certificato con la catena contenuta nel file",
+        "Firme: nel pannello i testi lunghi non vengono più tagliati",
+    )),
     ("0.13.0", "2026-12-30", (
         "Modifica, nuovo strumento Oggetti: linee, riquadri, loghi vettoriali e immagini già nella pagina si "
         "scelgono (uno, tanti, un disegno intero), si spostano, si ridimensionano e si eliminano, con annulla",
