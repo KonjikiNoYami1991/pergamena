@@ -19,7 +19,12 @@ Un lettore ed editor PDF per Linux, macOS e Windows. Senza pubblicità, senza ac
 
 </div>
 
----
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/divider-dark.svg">
+  <img src="docs/art/divider-light.svg" width="900" alt="">
+</picture>
+</p>
 
 <a name="english"></a>
 
@@ -30,7 +35,7 @@ companion app for Android. Documents are processed on your computer; the few cas
 are listed under [Network](#network). It is a young project by a single author: read
 [Known limits](#known-limits) and [How far it has been tested](#how-far-it-has-been-tested) before relying on it.
 
-<p align="center"><a href="#main-features">Features</a> · <a href="#install">Install</a> · <a href="#what-it-does-in-detail">Details</a> · <a href="#known-limits">Known limits</a> · <a href="#how-far-it-has-been-tested">Tested on</a></p>
+<p align="center"><a href="#whats-new">What's new</a> · <a href="#main-features">Features</a> · <a href="#a-closer-look">A closer look</a> · <a href="#install">Install</a> · <a href="#what-it-does-in-detail">Details</a> · <a href="#known-limits">Known limits</a> · <a href="#how-far-it-has-been-tested">Tested on</a></p>
 
 <p align="center">
 <picture>
@@ -39,7 +44,21 @@ are listed under [Network](#network). It is a young project by a single author: 
 </picture>
 </p>
 
-### Main features
+<a name="whats-new"></a>
+
+### <img src="docs/art/new.svg" width="28" height="28" alt=""> What's new
+
+| Version | What changed |
+|---|---|
+| **0.13.0** | **Objects** tool in *Edit*: lines, boxes, vector drawings and images already on the page can be selected, moved, resized, recoloured and deleted, with undo. [What it cannot do](#known-limits) is listed too. |
+| **0.12.4** | The before/after comparison in *Reduce file size* zooms from 10% to 3200% with both halves on the same spot, and its window can be enlarged to full screen. |
+| **0.12.2** | PowerPoint export keeps heavily designed pages in place; pages of another size can be fitted to A4. |
+
+No release has been published yet: these versions are on the `main` branch.
+
+<a name="main-features"></a>
+
+### <img src="docs/art/features.svg" width="28" height="28" alt=""> Main features
 
 <table>
 <tr>
@@ -47,20 +66,32 @@ are listed under [Network](#network). It is a young project by a single author: 
 <td width="50%" valign="top"><img src="docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotating and filling in</b><br>Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, moves, resizes, recolours and deletes the lines, boxes and vector drawings already on the page, creates and fixes links.</td>
-<td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Converting</b><br>PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract.</td>
+<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links. The Objects tool moves, resizes, recolours and deletes lines, boxes and vector drawings already on the page.</td>
+<td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Converting</b><br>PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back, with flowing or fixed layout.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Reducing file size</b><br>Presets you can change, settings file by file, the resulting size shown before saving.</td>
+<td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Reducing file size</b><br>Presets you can change, settings file by file, the resulting size shown before saving, a before/after comparison with zoom.</td>
 <td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Signing and verifying</b><br>Digital signature with a certificate file (PAdES and CAdES), verification with Trusted List, revocation and eIDAS checks.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/art/batch.svg" width="40" height="40" alt=""><br><b>Many files at once</b><br>Convert, OCR, compress, watermark, number, split, merge, verify, sign and print whole folders.</td>
 <td width="50%" valign="top"><img src="docs/art/access.svg" width="40" height="40" alt=""><br><b>Accessibility</b><br>Four themes with WCAG AA contrast checked by the tests, interface up to 200%, keyboard use, names for screen readers.</td>
 </tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/art/ocr.svg" width="40" height="40" alt=""><br><b>Text recognition (OCR)</b><br>Tesseract built in, with Italian and English and other languages on request. The page is straightened and cleaned first.</td>
+<td width="50%" valign="top"><img src="docs/art/shield.svg" width="40" height="40" alt=""><br><b>Protecting</b><br>Redaction that removes the content, removal of hidden data, AES-256 passwords.</td>
+</tr>
 </table>
 
-### A closer look
+<a name="a-closer-look"></a>
+
+### <img src="docs/art/look.svg" width="28" height="28" alt=""> A closer look
+
+#### <img src="docs/art/objects.svg" width="24" height="24" alt=""> Editing what is already on the page
+
+The Objects tool selects lines, boxes, vector drawings and images that are part of the PDF. One click takes one, Shift adds, a dragged box takes several, a double click takes a whole drawing such as a logo. Then drag, resize from the corner, delete, or change colour and line width. The rest of the page is not rewritten, and every step can be undone.
+
+<p align="center"><img src="docs/en/objects.png" width="860" alt="An invoice open in Edit mode with the Objects tool: the logo, made of several strokes, is selected as one drawing with a resize handle in its corner"></p>
 
 #### <img src="docs/art/convert.svg" width="24" height="24" alt=""> Converting
 
@@ -73,6 +104,10 @@ PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML and Markdown. For text d
 Presets you can edit, settings file by file, and the resulting size computed before saving. Text and drawings are never turned into images.
 
 <p align="center"><img src="docs/en/compress.png" width="760" alt="The Reduce file size window: three files with their size now and after, the E-mail preset and the maximum size option"></p>
+
+Before saving you can compare each page before and after, zoomed up to 3200%, with both halves on the same spot.
+
+<p align="center"><img src="docs/en/zoom.png" width="760" alt="The before and after comparison at 300%: the same detail of a photo of a coffee cup on both sides, 723 KB before and 32 KB after"></p>
 
 #### <img src="docs/art/batch.svg" width="24" height="24" alt=""> Many files at once
 
@@ -92,7 +127,9 @@ Highlights, notes, stamps, pen, shapes and measurements to scale. Shown here wit
 
 <p align="center"><img src="docs/en/dark.png" width="860" alt="A report open in the dark theme with the annotation tools: highlighter, note, stamp, pen and shapes"></p>
 
-### Install
+<a name="install"></a>
+
+### <img src="docs/art/install.svg" width="28" height="28" alt=""> Install
 
 Pergamena has no published release yet, so on every system it is installed from source. The script downloads
 [uv](https://docs.astral.sh/uv/), a private copy of Python and the libraries (about 250 MB), then checks that
@@ -167,7 +204,9 @@ OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher
 
 </details>
 
-### Language, theme and text size
+<a name="language-theme-and-text-size"></a>
+
+### <img src="docs/art/language.svg" width="28" height="28" alt=""> Language, theme and text size
 
 - **Language**: Italian, English, French, German, Spanish and Portuguese (Brazilian). Pergamena follows the language
   of your computer and falls back to English when yours is not among them. You can pick another one in
@@ -180,7 +219,9 @@ OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher
 French, German, Spanish and Portuguese were translated by the author of the code and have not been reviewed by
 native speakers yet: corrections are welcome.
 
-### What it does, in detail
+<a name="what-it-does-in-detail"></a>
+
+### <img src="docs/art/details.svg" width="28" height="28" alt=""> What it does, in detail
 
 <details>
 <summary><b>Show the full list</b></summary>
@@ -226,7 +267,9 @@ native speakers yet: corrections are welcome.
 
 </details>
 
-### Accessibility
+<a name="accessibility"></a>
+
+### <img src="docs/art/access.svg" width="28" height="28" alt=""> Accessibility
 
 Four themes whose WCAG AA contrast is verified by the tests, an interface that scales to 200%, page colours of your
 choice, a reading ruler, the **Easy reading** panel (F7) with resizable text, read-aloud (F8), and control names
@@ -234,7 +277,9 @@ exposed to screen readers in every language. Anything that is dragged can also b
 drawing tools work from the keyboard. Automated tests open every window in each language and fail if a label is
 cut off or a control has no name.
 
-### Known limits
+<a name="known-limits"></a>
+
+### <img src="docs/art/limits.svg" width="28" height="28" alt=""> Known limits
 
 <details>
 <summary><b>Show the known limits</b></summary>
@@ -264,7 +309,9 @@ cut off or a control has no name.
 
 </details>
 
-### Network
+<a name="network"></a>
+
+### <img src="docs/art/network.svg" width="28" height="28" alt=""> Network
 
 <details>
 <summary><b>Show when the network is used</b></summary>
@@ -279,7 +326,9 @@ The network is used only for the things below; the document itself is not sent:
 
 </details>
 
-### How far it has been tested
+<a name="how-far-it-has-been-tested"></a>
+
+### <img src="docs/art/tested.svg" width="28" height="28" alt=""> How far it has been tested
 
 | System | Tested |
 |---|---|
@@ -287,7 +336,9 @@ The network is used only for the things below; the document itself is not sent:
 | Linux aarch64, Windows x64, macOS arm64 | packages built on GitHub, with the test suite and the built-in self-check run on those machines |
 | In people's hands | installed by the author on a Windows PC and on a Mac; no systematic manual testing; screen readers, printers and audio not tried |
 
-### Development and translations
+<a name="development-and-translations"></a>
+
+### <img src="docs/art/develop.svg" width="28" height="28" alt=""> Development and translations
 
 <details>
 <summary><b>Show how to run, test and translate it</b></summary>
@@ -315,7 +366,12 @@ Licence AGPL-3.0-or-later. Third-party components are listed in [THIRD-PARTY.md]
 
 <p align="right"><a href="#english">↑ Back to top</a></p>
 
----
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/divider-dark.svg">
+  <img src="docs/art/divider-light.svg" width="900" alt="">
+</picture>
+</p>
 
 <a name="italiano"></a>
 
@@ -326,7 +382,7 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 [Rete](#rete). È un progetto giovane, di un solo autore: prima di farci affidamento leggi
 [Limiti noti](#limiti-noti) e [Fin dove è stata provata](#fin-dove-è-stata-provata).
 
-<p align="center"><a href="#funzioni-principali">Funzioni</a> · <a href="#installazione">Installazione</a> · <a href="#cosa-fa-nel-dettaglio">Dettagli</a> · <a href="#limiti-noti">Limiti noti</a> · <a href="#fin-dove-è-stata-provata">Provata su</a></p>
+<p align="center"><a href="#novità">Novità</a> · <a href="#funzioni-principali">Funzioni</a> · <a href="#uno-sguardo-da-vicino">Da vicino</a> · <a href="#installazione">Installazione</a> · <a href="#cosa-fa-nel-dettaglio">Dettagli</a> · <a href="#limiti-noti">Limiti noti</a> · <a href="#fin-dove-è-stata-provata">Provata su</a></p>
 
 <p align="center">
 <picture>
@@ -335,7 +391,21 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 </picture>
 </p>
 
-### Funzioni principali
+<a name="novità"></a>
+
+### <img src="docs/art/new.svg" width="28" height="28" alt=""> Novità
+
+| Versione | Cosa è cambiato |
+|---|---|
+| **0.13.0** | Strumento **Oggetti** in *Modifica*: linee, riquadri, disegni vettoriali e immagini già nella pagina si scelgono, si spostano, si ridimensionano, si ricolorano e si eliminano, con annulla. È scritto anche [cosa non sa fare](#limiti-noti). |
+| **0.12.4** | Il confronto prima e dopo di *Riduci il peso* ingrandisce dal 10% al 3200% con le due metà sullo stesso punto, e la finestra si allarga a tutto schermo. |
+| **0.12.2** | L'esportazione in PowerPoint tiene al loro posto le pagine molto disegnate; le pagine di altro formato si possono adattare all'A4. |
+
+Non c'è ancora una release pubblicata: queste versioni sono sul ramo `main`.
+
+<a name="funzioni-principali"></a>
+
+### <img src="docs/art/features.svg" width="28" height="28" alt=""> Funzioni principali
 
 <table>
 <tr>
@@ -343,20 +413,32 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 <td width="50%" valign="top"><img src="docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotazioni e moduli</b><br>Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, sposta, ridimensiona, ricolora ed elimina linee, riquadri e disegni vettoriali già nella pagina, crea e corregge i collegamenti.</td>
-<td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Conversione</b><br>Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract.</td>
+<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti. Lo strumento Oggetti sposta, ridimensiona, ricolora ed elimina linee, riquadri e disegni vettoriali già nella pagina.</td>
+<td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Conversione</b><br>Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno, con testo scorrevole o impaginazione fedele.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Riduzione del peso</b><br>Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare.</td>
+<td width="50%" valign="top"><img src="docs/art/compress.svg" width="40" height="40" alt=""><br><b>Riduzione del peso</b><br>Preset che puoi cambiare, impostazioni file per file, il peso del risultato mostrato prima di salvare, confronto prima e dopo con zoom.</td>
 <td width="50%" valign="top"><img src="docs/art/sign.svg" width="40" height="40" alt=""><br><b>Firma e verifica</b><br>Firma digitale con un certificato in un file (PAdES e CAdES), verifica con Trusted List, revoche e requisiti eIDAS.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/art/batch.svg" width="40" height="40" alt=""><br><b>Molti file insieme</b><br>Converti, riconosci il testo, comprimi, metti filigrane e numeri, dividi, unisci, verifica, firma e stampa intere cartelle.</td>
 <td width="50%" valign="top"><img src="docs/art/access.svg" width="40" height="40" alt=""><br><b>Accessibilità</b><br>Quattro temi con contrasto WCAG AA controllato dalle prove, interfaccia fino al 200%, uso da tastiera, nomi per gli screen reader.</td>
 </tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/art/ocr.svg" width="40" height="40" alt=""><br><b>Riconoscimento del testo (OCR)</b><br>Tesseract incluso, con italiano e inglese e altre lingue a richiesta. Prima la pagina viene raddrizzata e ripulita.</td>
+<td width="50%" valign="top"><img src="docs/art/shield.svg" width="40" height="40" alt=""><br><b>Protezione</b><br>Oscuramento che rimuove il contenuto, rimozione dei dati nascosti, password AES-256.</td>
+</tr>
 </table>
 
-### Uno sguardo da vicino
+<a name="uno-sguardo-da-vicino"></a>
+
+### <img src="docs/art/look.svg" width="28" height="28" alt=""> Uno sguardo da vicino
+
+#### <img src="docs/art/objects.svg" width="24" height="24" alt=""> Modificare ciò che è già nella pagina
+
+Lo strumento Oggetti sceglie linee, riquadri, disegni vettoriali e immagini che fanno parte del PDF. Un clic ne prende uno, Maiusc aggiunge, un riquadro trascinato ne prende tanti, il doppio clic prende un disegno intero, per esempio un logo. Poi si trascina, si ridimensiona dall'angolo, si elimina, o si cambiano colore e spessore. Il resto della pagina non viene riscritto, e ogni passo si annulla.
+
+<p align="center"><img src="docs/it/objects.png" width="860" alt="Una fattura aperta in Modifica con lo strumento Oggetti: il logo, fatto di più tratti, è scelto come un solo disegno, con la maniglia per ridimensionarlo nell'angolo"></p>
 
 #### <img src="docs/art/convert.svg" width="24" height="24" alt=""> Conversione
 
@@ -369,6 +451,10 @@ Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML e Markdown. Per i docu
 Preset che puoi modificare, impostazioni file per file e il peso del risultato calcolato prima di salvare. Testo e disegni non diventano mai immagini.
 
 <p align="center"><img src="docs/it/compress.png" width="760" alt="La finestra Riduci il peso: i file con il peso di adesso e quello dopo, il preset scelto e l'opzione del peso massimo"></p>
+
+Prima di salvare puoi confrontare ogni pagina prima e dopo, ingrandita fino al 3200%, con le due metà sullo stesso punto.
+
+<p align="center"><img src="docs/it/zoom.png" width="760" alt="Il confronto prima e dopo al 300%: lo stesso dettaglio della foto di una tazzina di caffè nelle due metà, 723 KB prima e 32 KB dopo"></p>
 
 #### <img src="docs/art/batch.svg" width="24" height="24" alt=""> Molti file insieme
 
@@ -388,7 +474,9 @@ Evidenziazioni, note, timbri, penna, forme e misure in scala. Qui con il tema sc
 
 <p align="center"><img src="docs/it/dark.png" width="860" alt="Una relazione aperta con il tema scuro e gli strumenti per annotare: evidenziatore, nota, timbro, penna e forme"></p>
 
-### Installazione
+<a name="installazione"></a>
+
+### <img src="docs/art/install.svg" width="28" height="28" alt=""> Installazione
 
 Pergamena non ha ancora una versione pubblicata, quindi su ogni sistema si installa dai sorgenti. Lo script scarica
 [uv](https://docs.astral.sh/uv/), una copia privata di Python e le librerie (circa 250 MB), poi controlla che tutto
@@ -462,7 +550,9 @@ dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speec
 
 </details>
 
-### Lingua, tema e grandezza dei testi
+<a name="lingua-tema-e-grandezza-dei-testi"></a>
+
+### <img src="docs/art/language.svg" width="28" height="28" alt=""> Lingua, tema e grandezza dei testi
 
 - **Lingua**: italiano, inglese, francese, tedesco, spagnolo e portoghese (del Brasile). Pergamena segue la lingua
   del computer e, se non è fra queste, usa l'inglese. Puoi sceglierne un'altra in *Impostazioni > Lingua*: vale
@@ -476,7 +566,9 @@ dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speec
 Francese, tedesco, spagnolo e portoghese sono stati tradotti da chi ha scritto il codice e non sono ancora stati
 riletti da madrelingua: le correzioni sono benvenute.
 
-### Cosa fa, nel dettaglio
+<a name="cosa-fa-nel-dettaglio"></a>
+
+### <img src="docs/art/details.svg" width="28" height="28" alt=""> Cosa fa, nel dettaglio
 
 <details>
 <summary><b>Mostra l'elenco completo</b></summary>
@@ -524,7 +616,9 @@ riletti da madrelingua: le correzioni sono benvenute.
 
 </details>
 
-### Accessibilità
+<a name="accessibilità"></a>
+
+### <img src="docs/art/access.svg" width="28" height="28" alt=""> Accessibilità
 
 Quattro temi con contrasto WCAG AA verificato dai test, interfaccia fino al 200%, colori della pagina a scelta,
 righello di lettura, pannello **Lettura facile** (F7) con testo ingrandibile, lettura ad alta voce (F8) e nomi dei
@@ -532,7 +626,9 @@ controlli esposti agli screen reader in ogni lingua. Ciò che si trascina si pu�
 strumenti di disegno funzionano da tastiera. Prove automatiche aprono ogni finestra in ciascuna lingua e falliscono
 se un'etichetta è tagliata o un controllo non ha nome.
 
-### Limiti noti
+<a name="limiti-noti"></a>
+
+### <img src="docs/art/limits.svg" width="28" height="28" alt=""> Limiti noti
 
 <details>
 <summary><b>Mostra i limiti noti</b></summary>
@@ -565,7 +661,9 @@ se un'etichetta è tagliata o un controllo non ha nome.
 
 </details>
 
-### Rete
+<a name="rete"></a>
+
+### <img src="docs/art/network.svg" width="28" height="28" alt=""> Rete
 
 <details>
 <summary><b>Mostra quando si usa la rete</b></summary>
@@ -580,7 +678,9 @@ La rete serve solo a queste cose; il documento in sé non viene inviato:
 
 </details>
 
-### Fin dove è stata provata
+<a name="fin-dove-è-stata-provata"></a>
+
+### <img src="docs/art/tested.svg" width="28" height="28" alt=""> Fin dove è stata provata
 
 | Sistema | Provato |
 |---|---|
@@ -588,7 +688,9 @@ La rete serve solo a queste cose; il documento in sé non viene inviato:
 | Linux aarch64, Windows x64, macOS arm64 | pacchetti costruiti su GitHub, con le prove automatiche e il controllo interno eseguiti su quelle macchine |
 | In mano alle persone | installata dall'autore su un PC Windows e su un Mac; nessuna prova manuale sistematica; screen reader, stampanti e audio non provati |
 
-### Sviluppo e traduzioni
+<a name="sviluppo-e-traduzioni"></a>
+
+### <img src="docs/art/develop.svg" width="28" height="28" alt=""> Sviluppo e traduzioni
 
 <details>
 <summary><b>Mostra come avviarla, provarla e tradurla</b></summary>

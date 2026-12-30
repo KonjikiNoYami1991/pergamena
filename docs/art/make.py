@@ -17,7 +17,11 @@ TILES = {"read": ("book-open", "#b23a22"), "annotate": ("highlighter", "#9a6200"
          "sign": ("signature", "#6b3fa0"), "batch": ("files", "#1d6b45"), "access": ("accessibility", "#2f5d66"),
          "windows": ("monitor", "#1d5a9e"), "mac": ("command", "#5e5447"), "linux": ("layers", "#1d6b45"),
          "android": ("grid-2x2", "#1d6b3d"), "ocr": ("scan-text", "#a3341f"), "compare": ("git-compare", "#2f5d66"),
-         "language": ("globe", "#6b3fa0"), "shield": ("shield-check", "#2f5d66")}
+         "language": ("globe", "#6b3fa0"), "shield": ("shield-check", "#2f5d66"),
+         "objects": ("mouse-pointer-2", "#865000"), "features": ("layout-grid", "#b23a22"), "look": ("eye", "#9a6200"),
+         "install": ("download", "#1d6b45"), "details": ("list-checks", "#1d5a9e"), "limits": ("triangle-alert", "#9a6200"),
+         "network": ("globe", "#2f5d66"), "tested": ("circle-check", "#1d6b45"), "develop": ("file-code", "#5e5447"),
+         "new": ("wand-sparkles", "#6b3fa0")}
 BANNER = {
     "light": dict(a="#fbf3e4", b="#f3dfc4", line="#e4cfae", title="#3b1a10", text="#5e4a3a", chip="#ffffff",
                   chip_text="#6b3a25", page="#fffdf9", ink="#d9c7ab"),
@@ -40,6 +44,21 @@ def sheet(x: int, y: int, turn: float, c: dict) -> str:
             f'stroke="{c["line"]}" stroke-width="2"/>{rows}</g>')
 
 
+def divider(c: dict) -> str:
+    """Un filo con tre punti al centro, tra una parte e l'altra della pagina."""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="900" height="24" viewBox="0 0 900 24">'
+            f'<path d="M40 12h370M490 12h370" stroke="{c["line"]}" stroke-width="2" stroke-linecap="round"/>'
+            f'<circle cx="430" cy="12" r="4" fill="#b4391f"/><circle cx="450" cy="12" r="4" fill="#d99a2b"/>'
+            f'<circle cx="470" cy="12" r="4" fill="#1d5a9e"/></svg>\n')
+
+
+def badge(x: int, y: int, icon: str, color: str) -> str:
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", (ICONS / f"{icon}.svg").read_text(), re.S)[1]
+    return (f'<g transform="translate({x} {y})"><rect width="48" height="48" rx="14" fill="{color}"/>'
+            f'<g transform="translate(12 12)" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" '
+            f'stroke-linejoin="round">{inner.strip()}</g></g>')
+
+
 def banner(c: dict) -> str:
     chips, x = "", 250
     for name in ("Linux", "macOS", "Windows", "Android"):
@@ -55,6 +74,8 @@ def banner(c: dict) -> str:
 <rect x="1" y="1" width="1278" height="318" rx="28" fill="url(#bg)" stroke="{c["line"]}" stroke-width="2"/>
 {sheet(960, 96, -9, c)}{sheet(1070, 70, 6, c)}
 <g transform="translate(1040 180) rotate(-4)"><rect width="150" height="40" rx="8" fill="#ffd43b" opacity=".55"/></g>
+<g transform="translate(1066 92) rotate(6)" fill="none" stroke="#1c6ee8" stroke-width="3"><rect x="14" y="16" width="92" height="38" rx="3" stroke-dasharray="7 6"/><circle cx="106" cy="54" r="7" fill="#ffffff"/></g>
+{badge(878, 52, "signature", "#6b3fa0")}{badge(1196, 44, "pencil", "#865000")}{badge(1206, 226, "gauge", "#1d5a9e")}{badge(900, 244, "arrow-right-left", "#1d6b45")}
 <g transform="translate(64 72) scale(1.25)">{LOGO}</g>
 <g font-family="{FONT}"><text x="250" y="128" font-size="72" font-weight="700" fill="{c["title"]}">Pergamena</text>
 <text x="252" y="172" font-size="24" fill="{c["text"]}">PDF reader and editor · Lettore ed editor PDF</text>
@@ -67,3 +88,4 @@ if __name__ == "__main__":
         (HERE / f"{name}.svg").write_text(tile(icon, color) + "\n")
     for name, colors in BANNER.items():
         (HERE / f"banner-{name}.svg").write_text(banner(colors))
+        (HERE / f"divider-{name}.svg").write_text(divider(colors))
