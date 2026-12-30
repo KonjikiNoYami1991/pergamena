@@ -1,4 +1,5 @@
 """Disegna l'intestazione e le figurine del README. Si rilancia con: python docs/art/make.py"""
+# ruff: noqa: E501  (le righe di SVG restano intere, si leggono meglio)
 import re
 from pathlib import Path
 
