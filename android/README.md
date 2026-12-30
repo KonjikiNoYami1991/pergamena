@@ -1,41 +1,134 @@
-# Pergamena for Android
+<h1 align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/art/banner-dark.svg">
+  <img src="docs/art/banner-light.svg" width="900" alt="Pergamena for Android, a PDF reader and editor for phones and tablets. Pergamena per Android, un lettore ed editor PDF per telefoni e tablet.">
+</picture>
+</h1>
 
-[English](#english) · [Italiano](#italiano)
+<div align="center">
 
-A PDF reader and editor for phones and tablets, part of [Pergamena](../README.md).
-Un lettore ed editor di PDF per telefoni e tablet, parte di [Pergamena](../README.md).
+A PDF reader and editor for phones and tablets, part of [Pergamena](../README.md). No ads, no account.<br>
+Un lettore ed editor PDF per telefoni e tablet, parte di [Pergamena](../README.md). Senza pubblicità, senza account.
 
-![Home screen, reader, text editor, signing, scanning and tools on a phone](docs/telefono.png)
-![Home screen, editor and annotations on a tablet, light and dark](docs/tablet.png)
-![The home screen in English, French, German, Spanish and Portuguese](docs/lingue.png)
+**[English](#english)** · **[Italiano](#italiano)**
+
+![Android 8 and later](https://img.shields.io/badge/Android-8%20and%20later-1d6b3d)
+![Six languages](https://img.shields.io/badge/languages-it%20·%20en%20·%20fr%20·%20de%20·%20es%20·%20pt-1c5fd1)
+![No ads, no account](https://img.shields.io/badge/ads%20%26%20accounts-none-1d7040)
+![License AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-6b4fa0)
+
+</div>
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/art/divider-dark.svg">
+  <img src="../docs/art/divider-light.svg" width="900" alt="">
+</picture>
+</p>
+
+<a name="english"></a>
 
 ## English
 
-Version 0.5.0, for Android 8 and later. It is an early version: it has been tested on a simulated Android and on emulators, but
-**never on a real device**, so expect rough edges. The section [What has been tested](#what-has-been-tested) lists what was checked and what was not.
+Version 0.5.0, for Android 8 and later. It is an early version by a single author: it has been tested on a simulated
+Android and on emulators, but **never on a real device**, so expect rough edges. Read [Limits](#limits) and
+[What has been tested](#what-has-been-tested) before relying on it.
 
-Documents stay on the device. There are no ads, accounts or data collection. The only permission is network access, used
-only on request: to check whether a signing certificate was revoked, and to download extra languages for text recognition.
+Documents stay on the device. There is no data collection. The only permission is network access, used only on request:
+to check whether a signing certificate was revoked, and to download extra languages for text recognition.
 
-### What it does
+<p align="center"><a href="#main-features">Features</a> · <a href="#a-closer-look">A closer look</a> · <a href="#install">Install</a> · <a href="#limits">Limits</a> · <a href="#what-has-been-tested">Tested on</a></p>
 
-| | |
-|---|---|
-| Read | PDF, signed `.p7m`, EPUB, XPS and CBZ. Microsoft Office and LibreOffice documents (docx, xlsx, pptx, odt, ods, odp, rtf, csv, and the older doc, xls, ppt) open read-only and can be saved as PDF. One or two pages per row, contents and bookmarks, search, page colours, a single-column reading mode that can be read aloud. |
-| Annotate | Highlight, underline, strike through, pen, eraser, text, notes, shapes and arrows. |
-| Edit | Rewrite a paragraph in place and change its size, weight, colour and position. Move, resize, replace, remove and add images. |
-| Fill in and sign | Form fields, a signature drawn with the finger, text, tick marks, date, stamps, images. |
-| Scan | Photos taken with the device camera app; sheet edges are detected and can be corrected; several sheets go into one PDF. |
-| Recognise text | Tesseract 5.5, working offline. Italian and English are included, twelve more languages can be downloaded. The language of the interface is proposed first when it is available, and the last choice is remembered. 64-bit ARM only. |
-| Pages | Reorder, rotate, delete, duplicate, extract, insert, split, crop, watermark, page numbers, 2 or 4 pages per sheet, booklet. |
-| Convert and export | Word (paragraphs, headings, lists, tables, images), plain text, images, a lighter copy, comparison of two versions, merging PDFs and images. |
-| Protect and verify | Redaction that removes the content, AES-256 password, signature verification with the rules of [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), digital signature with a `.p12` certificate (PAdES, or CAdES in a `.p7m`). |
-| Languages | Italian, English, French, German, Spanish, Portuguese (Brazil). The app follows the device language and uses English for any other. It can be changed in Settings or, from Android 13, in the system's per-app language setting. Light or dark theme and font size also follow the device. |
-| Accessibility | Paragraphs, fields and links are exposed to TalkBack; anything that can be dragged also has buttons; controls are at least 48 dp; colour contrast is checked by the tests on all four themes. |
+<p align="center">
+<img src="docs/en/home.png" width="250" alt="The start screen: a search box for tools, a large button to open a document, six shortcuts and the recent documents">
+<img src="docs/en/reader.png" width="250" alt="The reader with a page of a document and the bar with Annotate, Sign, Edit, Pages and Tools">
+<img src="docs/en/tools.png" width="250" alt="The list of tools, grouped as Document and Read, with a search box">
+</p>
+
+<a name="main-features"></a>
+
+### <img src="../docs/art/features.svg" width="28" height="28" alt=""> Main features
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/read.svg" width="40" height="40" alt=""><br><b>Reading</b><br>PDF, signed <code>.p7m</code>, EPUB, XPS and CBZ. One or two pages per row, contents and bookmarks, search, page colours, a single-column reading mode that can be read aloud.</td>
+<td width="50%" valign="top"><img src="docs/art/office.svg" width="40" height="40" alt=""><br><b>Office documents</b><br>Microsoft Office and LibreOffice files (docx, xlsx, pptx, odt, ods, odp, rtf, csv, and the older doc, xls, ppt) open read-only and can be saved as PDF.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotating and filling in</b><br>Highlight, underline, strike through, pen, eraser, text, notes, shapes and arrows. Form fields, tick marks, date, stamps.</td>
+<td width="50%" valign="top"><img src="../docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrite a paragraph in place and change its size, weight, colour and position. Move, resize, replace, remove and add images.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/art/scan.svg" width="40" height="40" alt=""><br><b>Scanning</b><br>Photos taken with the device camera app; sheet edges are detected and can be corrected; several sheets go into one PDF.</td>
+<td width="50%" valign="top"><img src="../docs/art/ocr.svg" width="40" height="40" alt=""><br><b>Recognising text</b><br>Tesseract 5.5, offline. Italian and English are included, twelve more languages can be downloaded. 64-bit ARM only.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/art/pages.svg" width="40" height="40" alt=""><br><b>Pages</b><br>Reorder, rotate, delete, duplicate, extract, insert, split, crop, watermark, page numbers, 2 or 4 pages per sheet, booklet.</td>
+<td width="50%" valign="top"><img src="../docs/art/convert.svg" width="40" height="40" alt=""><br><b>Converting and exporting</b><br>Word (paragraphs, headings, lists, tables, images), plain text, images, a lighter copy, comparison of two versions, merging PDFs and images.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/sign.svg" width="40" height="40" alt=""><br><b>Signing and verifying</b><br>Signature drawn with the finger. Digital signature with a <code>.p12</code> certificate (PAdES, or CAdES in a <code>.p7m</code>). Verification with the rules of <a href="https://github.com/KonjikiNoYami1991/p7mreader">P7MReader</a>.</td>
+<td width="50%" valign="top"><img src="docs/art/protect.svg" width="40" height="40" alt=""><br><b>Protecting</b><br>Redaction that removes the content, AES-256 password.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/language.svg" width="40" height="40" alt=""><br><b>Languages</b><br>Italian, English, French, German, Spanish, Portuguese (Brazil). Follows the device language and uses English for any other.</td>
+<td width="50%" valign="top"><img src="../docs/art/access.svg" width="40" height="40" alt=""><br><b>Accessibility</b><br>Paragraphs, fields and links are exposed to TalkBack; anything that can be dragged also has buttons; controls are at least 48 dp; contrast is checked by the tests on all four themes.</td>
+</tr>
+</table>
 
 Where a tool asks for pages, the default is all pages. "From… to…" shows two numbers set to the first and last page; a list such as `1-3, 8` is also accepted.
 
-### Install
+<a name="a-closer-look"></a>
+
+### <img src="../docs/art/look.svg" width="28" height="28" alt=""> A closer look
+
+#### <img src="../docs/art/edit.svg" width="24" height="24" alt=""> Editing and annotating
+
+Tap a paragraph to rewrite it where it is; the page keeps its fonts where they allow it. Annotations have their own bar, with colours.
+
+<p align="center">
+<img src="docs/en/edit.png" width="250" alt="Edit mode: the paragraphs of the page are outlined and can be tapped, with the buttons Change, New text, Image and Redact">
+<img src="docs/en/annotate.png" width="250" alt="Annotate mode: Scroll, Highlight, Pen, Eraser, Text and Note, with five colours">
+</p>
+
+#### <img src="../docs/art/sign.svg" width="24" height="24" alt=""> Signing and pages
+
+Place a drawn signature, text, tick marks or the date, or sign digitally with a certificate file. Pages are reordered, rotated and duplicated from a grid.
+
+<p align="center">
+<img src="docs/en/sign.png" width="250" alt="Sign mode: Scroll, Sign, Text, Tick, Cross and Date">
+<img src="docs/en/pages.png" width="250" alt="Six page thumbnails selected, with the buttons Rotate, Back, Forward, Move to and Duplicate">
+</p>
+
+#### <img src="../docs/art/read.svg" width="24" height="24" alt=""> Easy reading
+
+The text of the document in a single column, with adjustable size, that can be read aloud paragraph by paragraph.
+
+<p align="center">
+<img src="docs/en/reading.png" width="250" alt="The text of a page in one large column, with the playback buttons at the bottom">
+</p>
+
+#### <img src="docs/art/office.svg" width="24" height="24" alt=""> Charts and formulas in office documents
+
+Charts are redrawn from the numbers saved in the document: they are readable, but do not look like the original. Formulas are written on one line.
+
+<p align="center"><img src="docs/charts.png" width="620" alt="A spreadsheet shown as a table, followed by a bar chart redrawn with two series and its title"></p>
+
+#### <img src="../docs/art/android.svg" width="24" height="24" alt=""> On a tablet
+
+On wide screens the modes move to the side and the page thumbnails stay in view.
+
+<p align="center"><img src="docs/en/tablet.png" width="820" alt="On a tablet: the modes in a column on the left, the page thumbnails next to them and two pages side by side in edit mode"></p>
+
+#### <img src="../docs/art/language.svg" width="24" height="24" alt=""> Languages
+
+The app follows the device language. It can be changed in Settings or, from Android 13, in the per-app language setting of the system. Light or dark theme and font size also follow the device. The translations were not reviewed by native speakers.
+
+<p align="center"><img src="docs/lingue.png" width="860" alt="The start screen in English, French, German, Spanish and Portuguese"></p>
+
+<a name="install"></a>
+
+### <img src="../docs/art/install.svg" width="28" height="28" alt=""> Install
 
 There is no published release yet and the app is not in any store. For now the way to get it is to build it, or to take the
 debug APK that GitHub Actions attaches to each run of the "Android" workflow (visible to those who can sign in to the repository):
@@ -49,7 +142,9 @@ cd android
 You need JDK 21, the Android 36 SDK and a connection to download the libraries. The tests that open PDFs need MuPDF built for
 the computer: `tools/mupdf-host.sh <folder>` builds it, then add `-Pmupdf=<folder>/build/java/release`. Without it they are skipped.
 
-### Limits
+<a name="limits"></a>
+
+### <img src="../docs/art/limits.svg" width="28" height="28" alt=""> Limits
 
 - Office and LibreOffice files can be read but not edited. The layout is that of a book, not of the original program. Charts are redrawn
   from their numbers (bars, lines, areas, pies, points; up to seven series) and do not look like the original. Formulas are written
@@ -65,7 +160,9 @@ the computer: `tools/mupdf-host.sh <folder>` builds it, then add `-Pmupdf=<folde
   7 `.p7m` test files it gives the same results as P7MReader.
 - The translations were not reviewed by native speakers. Corrections are welcome: each language is one text file in `app/src/main/assets/lingue`.
 
-### What has been tested
+<a name="what-has-been-tested"></a>
+
+### <img src="../docs/art/tested.svg" width="28" height="28" alt=""> What has been tested
 
 | | |
 |---|---|
@@ -79,35 +176,121 @@ the computer: `tools/mupdf-host.sh <folder>` builds it, then add `-Pmupdf=<folde
 | Real phone or tablet; Android versions other than 8, 15 and the simulated 16 | **not tested** |
 | Camera, voice, printing, stylus, TalkBack in use, revocation with real authorities | **not tested** |
 
-Source layout and licences are described [further down](#come-è-fatta), in Italian, and in the [licence table](#licenses--licenze).
+The source layout is described [further down](#come-è-fatta), in Italian; the licences are in the [table at the end](#licenses--licenze).
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/art/divider-dark.svg">
+  <img src="../docs/art/divider-light.svg" width="900" alt="">
+</picture>
+</p>
+
+<a name="italiano"></a>
 
 ## Italiano
 
-Versione 0.5.0, per Android 8 e successivi. È una versione iniziale: è stata provata con un Android simulato e su emulatori, ma
-**mai su un dispositivo vero**, quindi qualche spigolo c'è di sicuro. La sezione [Che cosa è stato provato](#che-cosa-è-stato-provato) dice che cosa è stato controllato e che cosa no.
+Versione 0.5.0, per Android 8 e successivi. È una versione iniziale, di un solo autore: è stata provata con un Android
+simulato e su emulatori, ma **mai su un dispositivo vero**, quindi qualche spigolo c'è di sicuro. Prima di farci affidamento
+conviene leggere [Limiti](#limiti) e [Che cosa è stato provato](#che-cosa-è-stato-provato).
 
-I documenti restano sul dispositivo. Non ci sono pubblicità, account o raccolta di dati. L'unico permesso è la rete, usata
-solo su richiesta: per controllare se un certificato di firma è stato revocato e per scaricare altre lingue per il riconoscimento del testo.
+I documenti restano sul dispositivo. Non c'è raccolta di dati. L'unico permesso è la rete, usata solo su richiesta:
+per controllare se un certificato di firma è stato revocato e per scaricare altre lingue per il riconoscimento del testo.
 
-### Che cosa fa
+<p align="center"><a href="#funzioni-principali">Funzioni</a> · <a href="#più-da-vicino">Più da vicino</a> · <a href="#installare">Installare</a> · <a href="#limiti">Limiti</a> · <a href="#che-cosa-è-stato-provato">Prove</a></p>
 
-| | |
-|---|---|
-| Leggi | PDF, `.p7m` firmati, EPUB, XPS e CBZ. I documenti di Microsoft Office e LibreOffice (docx, xlsx, pptx, odt, ods, odp, rtf, csv e i vecchi doc, xls, ppt) si aprono in sola lettura e si possono salvare come PDF. Una o due pagine per riga, indice e segnalibri, ricerca, colori delle pagine, lettura in colonna che si può ascoltare. |
-| Annota | Evidenziare, sottolineare, barrare, penna, gomma, testo, note, forme e frecce. |
-| Modifica | Riscrivere un paragrafo nella pagina e cambiarne corpo, grassetto, colore e posizione. Spostare, ridimensionare, sostituire, togliere e aggiungere immagini. |
-| Compila e firma | Campi dei moduli, firma disegnata col dito, testo, spunte, data, timbri, immagini. |
-| Scansiona | Foto fatte con l'app fotocamera del dispositivo; i bordi del foglio vengono trovati e si possono correggere; più fogli in un PDF. |
-| Riconosci il testo | Tesseract 5.5, senza internet. Italiano e inglese sono inclusi, altre dodici lingue si scaricano. Viene proposta la lingua dell'interfaccia, se c'è, e l'ultima scelta viene ricordata. Solo su ARM a 64 bit. |
-| Pagine | Riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri di pagina, 2 o 4 pagine per foglio, opuscolo. |
-| Converti ed esporta | Word (paragrafi, titoli, elenchi, tabelle, immagini), solo testo, immagini, copia più leggera, confronto fra due versioni, unione di PDF e immagini. |
-| Proteggi e verifica | Oscuramento che toglie il contenuto, password AES-256, verifica delle firme con le regole di [P7MReader](https://github.com/KonjikiNoYami1991/p7mreader), firma digitale con certificato `.p12` (PAdES, oppure CAdES in un `.p7m`). |
-| Lingue | Italiano, inglese, francese, tedesco, spagnolo, portoghese (Brasile). L'app segue la lingua del dispositivo e usa l'inglese per le altre. Si cambia da Impostazioni oppure, da Android 13, dalla voce «Lingue delle app» del sistema. Anche tema chiaro o scuro e dimensione dei caratteri seguono il dispositivo. |
-| Accessibilità | Paragrafi, campi e collegamenti sono elementi per TalkBack; ciò che si trascina ha anche dei pulsanti; i comandi misurano almeno 48 dp; il contrasto dei colori è controllato dalle prove sui quattro temi. |
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/it/home-dark.png">
+  <img src="docs/it/home.png" width="250" alt="La schermata iniziale: una casella per cercare gli strumenti, un pulsante grande per aprire un documento, sei scorciatoie e i documenti recenti">
+</picture>
+<img src="docs/it/reader.png" width="250" alt="Il lettore con una pagina di un documento e la barra con Annota, Firma, Modifica, Pagine e Strumenti">
+<img src="docs/it/tools.png" width="250" alt="L'elenco degli strumenti, raggruppati in Documento e Leggi, con una casella di ricerca">
+</p>
+
+<a name="funzioni-principali"></a>
+
+### <img src="../docs/art/features.svg" width="28" height="28" alt=""> Funzioni principali
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/read.svg" width="40" height="40" alt=""><br><b>Leggere</b><br>PDF, <code>.p7m</code> firmati, EPUB, XPS e CBZ. Una o due pagine per riga, indice e segnalibri, ricerca, colori delle pagine, lettura in colonna che si può ascoltare.</td>
+<td width="50%" valign="top"><img src="docs/art/office.svg" width="40" height="40" alt=""><br><b>Documenti d'ufficio</b><br>I file di Microsoft Office e LibreOffice (docx, xlsx, pptx, odt, ods, odp, rtf, csv e i vecchi doc, xls, ppt) si aprono in sola lettura e si possono salvare come PDF.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotare e compilare</b><br>Evidenziare, sottolineare, barrare, penna, gomma, testo, note, forme e frecce. Campi dei moduli, spunte, data, timbri.</td>
+<td width="50%" valign="top"><img src="../docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modificare</b><br>Riscrivere un paragrafo nella pagina e cambiarne corpo, grassetto, colore e posizione. Spostare, ridimensionare, sostituire, togliere e aggiungere immagini.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/art/scan.svg" width="40" height="40" alt=""><br><b>Scansionare</b><br>Foto fatte con l'app fotocamera del dispositivo; i bordi del foglio vengono trovati e si possono correggere; più fogli in un PDF.</td>
+<td width="50%" valign="top"><img src="../docs/art/ocr.svg" width="40" height="40" alt=""><br><b>Riconoscere il testo</b><br>Tesseract 5.5, senza internet. Italiano e inglese sono inclusi, altre dodici lingue si scaricano. Solo su ARM a 64 bit.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/art/pages.svg" width="40" height="40" alt=""><br><b>Pagine</b><br>Riordinare, ruotare, eliminare, duplicare, estrarre, inserire, dividere, ritagliare, filigrana, numeri di pagina, 2 o 4 pagine per foglio, opuscolo.</td>
+<td width="50%" valign="top"><img src="../docs/art/convert.svg" width="40" height="40" alt=""><br><b>Convertire ed esportare</b><br>Word (paragrafi, titoli, elenchi, tabelle, immagini), solo testo, immagini, copia più leggera, confronto fra due versioni, unione di PDF e immagini.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/sign.svg" width="40" height="40" alt=""><br><b>Firmare e verificare</b><br>Firma disegnata col dito. Firma digitale con certificato <code>.p12</code> (PAdES, oppure CAdES in un <code>.p7m</code>). Verifica con le regole di <a href="https://github.com/KonjikiNoYami1991/p7mreader">P7MReader</a>.</td>
+<td width="50%" valign="top"><img src="docs/art/protect.svg" width="40" height="40" alt=""><br><b>Proteggere</b><br>Oscuramento che toglie il contenuto, password AES-256.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="../docs/art/language.svg" width="40" height="40" alt=""><br><b>Lingue</b><br>Italiano, inglese, francese, tedesco, spagnolo, portoghese (Brasile). Segue la lingua del dispositivo e usa l'inglese per le altre.</td>
+<td width="50%" valign="top"><img src="../docs/art/access.svg" width="40" height="40" alt=""><br><b>Accessibilità</b><br>Paragrafi, campi e collegamenti sono elementi per TalkBack; ciò che si trascina ha anche dei pulsanti; i comandi misurano almeno 48 dp; il contrasto è controllato dalle prove sui quattro temi.</td>
+</tr>
+</table>
 
 Dove uno strumento chiede le pagine, senza indicazioni valgono tutte. «Da… a…» mostra due numeri messi sulla prima e sull'ultima pagina; si accetta anche un elenco come `1-3, 8`.
 
-### Installare
+<a name="più-da-vicino"></a>
+
+### <img src="../docs/art/look.svg" width="28" height="28" alt=""> Più da vicino
+
+#### <img src="../docs/art/edit.svg" width="24" height="24" alt=""> Modificare e annotare
+
+Si tocca un paragrafo e lo si riscrive dov'è; la pagina tiene i suoi caratteri dove lo permettono. Le annotazioni hanno una barra loro, con i colori.
+
+<p align="center">
+<img src="docs/it/edit.png" width="250" alt="Modifica: i paragrafi della pagina sono contornati e si possono toccare, con i pulsanti Cambia, Nuovo testo, Immagine e Oscura">
+<img src="docs/it/annotate.png" width="250" alt="Annota: Scorri, Evidenzia, Penna, Gomma, Testo e Nota, con cinque colori">
+</p>
+
+#### <img src="../docs/art/sign.svg" width="24" height="24" alt=""> Firmare e riordinare le pagine
+
+Si mettono una firma disegnata, testo, spunte o la data, oppure si firma digitalmente con un file di certificato. Le pagine si riordinano, ruotano e duplicano da una griglia.
+
+<p align="center">
+<img src="docs/it/sign.png" width="250" alt="Firma: Scorri, Firma, Testo, Spunta, Croce e Data">
+<img src="docs/it/pages.png" width="250" alt="Sei miniature di pagina selezionate, con i pulsanti Ruota, Indietro, Avanti, Sposta e Duplica">
+</p>
+
+#### <img src="../docs/art/read.svg" width="24" height="24" alt=""> Lettura facilitata
+
+Il testo del documento in una sola colonna, con il corpo regolabile, che si può ascoltare paragrafo per paragrafo.
+
+<p align="center">
+<img src="docs/it/reading.png" width="250" alt="Il testo di una pagina in una colonna grande, con i pulsanti di ascolto in basso">
+</p>
+
+#### <img src="docs/art/office.svg" width="24" height="24" alt=""> Grafici e formule nei documenti d'ufficio
+
+I grafici vengono ridisegnati dai numeri salvati nel documento: si leggono, ma non somigliano all'originale. Le formule sono scritte su una riga.
+
+<p align="center"><img src="docs/charts.png" width="620" alt="Un foglio di calcolo mostrato come tabella, seguito da un grafico a barre ridisegnato con due serie e il suo titolo"></p>
+
+#### <img src="../docs/art/android.svg" width="24" height="24" alt=""> Su un tablet
+
+Sugli schermi larghi le modalità passano di lato e le miniature delle pagine restano in vista.
+
+<p align="center"><img src="docs/it/tablet.png" width="820" alt="Su un tablet: le modalità in colonna a sinistra, accanto le miniature delle pagine e due pagine affiancate in modifica"></p>
+
+#### <img src="../docs/art/language.svg" width="24" height="24" alt=""> Lingue
+
+L'app segue la lingua del dispositivo. Si cambia da Impostazioni oppure, da Android 13, dalla voce «Lingue delle app» del sistema. Anche tema chiaro o scuro e dimensione dei caratteri seguono il dispositivo. Le traduzioni non sono state rilette da madrelingua.
+
+<p align="center"><img src="docs/lingue.png" width="860" alt="La schermata iniziale in inglese, francese, tedesco, spagnolo e portoghese"></p>
+
+<a name="installare"></a>
+
+### <img src="../docs/art/install.svg" width="28" height="28" alt=""> Installare
 
 Non c'è ancora una versione pubblicata e l'app non è in nessun negozio. Per ora si ottiene compilandola, oppure prendendo l'APK
 di prova che GitHub Actions allega a ogni esecuzione del workflow «Android» (visibile a chi può accedere al repository):
@@ -121,7 +304,9 @@ cd android
 Servono JDK 21, l'SDK di Android 36 e una connessione per scaricare le librerie. Le prove che aprono PDF hanno bisogno di MuPDF
 compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>`, poi si aggiunge `-Pmupdf=<cartella>/build/java/release`. Senza, vengono saltate.
 
-### Limiti
+<a name="limiti"></a>
+
+### <img src="../docs/art/limits.svg" width="28" height="28" alt=""> Limiti
 
 - I documenti di Office e LibreOffice si leggono ma non si modificano. L'impaginazione è quella di un libro, non quella del programma d'origine.
   I grafici vengono ridisegnati dai loro numeri (barre, linee, aree, torte, punti; fino a sette serie) e non somigliano all'originale.
@@ -137,7 +322,9 @@ compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>`, poi si a
   7 buste `.p7m` di prova dà gli stessi esiti di P7MReader.
 - Le traduzioni non sono state rilette da madrelingua. Le correzioni sono benvenute: ogni lingua è un file di testo in `app/src/main/assets/lingue`.
 
-### Che cosa è stato provato
+<a name="che-cosa-è-stato-provato"></a>
+
+### <img src="../docs/art/tested.svg" width="28" height="28" alt=""> Che cosa è stato provato
 
 | | |
 |---|---|
@@ -151,7 +338,9 @@ compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>`, poi si a
 | Telefono o tablet veri; versioni di Android diverse da 8, 15 e dal 16 simulato | **non provati** |
 | Fotocamera, voce, stampa, penna, TalkBack in uso, revoca con autorità vere | **non provati** |
 
-### Come è fatta
+<a name="come-è-fatta"></a>
+
+### <img src="../docs/art/develop.svg" width="28" height="28" alt=""> Come è fatta
 
 Kotlin e solo le classi di Android, senza AndroidX. In `app/src/main/kotlin`:
 
@@ -170,6 +359,15 @@ Kotlin e solo le classi di Android, senza AndroidX. In `app/src/main/kotlin`:
 `tools/icone.py` rifà le icone da quelle del computer; `tools/firme_di_prova.py` rifà i PDF firmati di prova e gli esiti attesi usando P7MReader.
 Per aggiungere una lingua basta un nuovo file in `assets/lingue`, il suo codice in `Lang.ALL` e in `res/xml/locales_config.xml`: una prova controlla che non manchi nessun testo.
 Per aggiornare la Trusted List si sostituisce `app/src/main/assets/TSL-IT.xml`.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/art/divider-dark.svg">
+  <img src="../docs/art/divider-light.svg" width="900" alt="">
+</picture>
+</p>
+
+<a name="licenses--licenze"></a>
 
 ## Licenses · Licenze
 
