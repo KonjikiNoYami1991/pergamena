@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 import pymupdf
 import pytest
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QEventLoop, QPoint, Qt, QTimer
+from PySide6.QtTest import QTest
 
 from pergamena import compress, squeeze
 from pergamena.settings import Settings
@@ -229,7 +230,35 @@ def test_window_presets_can_be_saved_renamed_deleted_restored(window, tmp_path, 
     assert names()[:5] == [n for n, _ in squeeze.BUILT_IN] and "PEC" in names()
     assert until(lambda: d.proc is None and d.items[0].info)
     view = compress.Compare(d, d.items[0].path, d.items[0].out, "", 1, 1)
-    assert view.views[1][1].pixmap().width() > 100
+    view.resize(900, 700)
+    view.show()
+    assert until(lambda: view.panes[0].viewport().width() > 200)
+    view.fit_page()
+    assert view.windowFlags() & Qt.WindowType.WindowMaximizeButtonHint       # si può allargare a tutto schermo
+    whole = view.level
+    width, _ = view.panes[1].extent()
+    assert width <= view.panes[1].viewport().width()                        # adattata: la pagina sta nella metà
+    view.set_zoom(8.0)
+    left, right = view.panes
+    assert view.level == 8 and view.zoom.currentText() == "800%" and right.extent()[0] > 4 * right.viewport().width()
+    image = right.picture()                     # si disegna solo il pezzo in vista, non la pagina intera
+    assert image is not None and image.width() <= right.viewport().width() * right.viewport().devicePixelRatioF() + 2
+    left.verticalScrollBar().setValue(300)
+    left.horizontalScrollBar().setValue(120)
+    assert (right.horizontalScrollBar().value(), right.verticalScrollBar().value()) == (120, 300)   # stesse coordinate
+    spot = right.spot(QPoint(100, 100))
+    view.zoom_by(1.25, right, QPoint(100, 100))
+    assert all(abs(a - b) < .01 for a, b in zip(spot, right.spot(QPoint(100, 100)), strict=True))   # punto fermo
+    QTest.keyClick(left, Qt.Key.Key_Minus)
+    QTest.keyClick(left, Qt.Key.Key_Down)
+    assert view.level == 8 and left.verticalScrollBar().value() == right.verticalScrollBar().value()
+    view.zoom.lineEdit().setText("250")
+    view._typed()
+    assert view.level == 2.5
+    view.set_zoom(1000)
+    assert view.level == view.HIGH              # oltre il massimo non si va
+    view.fit_page()
+    assert abs(view.level - whole) < .01 and not left.horizontalScrollBar().maximum()
     view.done(0)
 
 

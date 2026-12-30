@@ -14,9 +14,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import pymupdf
-from PySide6.QtCore import Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtCore import QPoint, QPointF, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QImage, QKeySequence, QPainter, QShortcut
 from PySide6.QtWidgets import (
+    QAbstractScrollArea,
     QAbstractItemView,
     QCheckBox,
     QComboBox,
@@ -27,9 +28,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
-    QLabel,
     QLineEdit,
-    QScrollArea,
     QSlider,
     QSpinBox,
     QTreeWidget,
@@ -44,7 +43,7 @@ from .engine import PdfError
 from .i18n import tr
 from .signing import free_name
 from .squeeze import BUILT_IN, DEFAULT, Recipe, human, local
-from .widgets import button, flow, label
+from .widgets import button, flow, icon_button, label
 
 OWN = tr("Impostazioni a mano")
 
@@ -652,66 +651,279 @@ class CompressDialog(_Runner):
         super().done(code)
 
 
+class _Pane(QAbstractScrollArea):
+    """Una pagina che si ingrandisce quanto vuoi: si disegna solo il pezzo in vista, con i punti veri del file."""
+
+    zoom_asked = Signal(float, QPoint)          # di quanto, e attorno a quale punto della metà
+    STEP = 48
+
+    def __init__(self, title: str) -> None:
+        super().__init__()
+        self.page: pymupdf.Page | None = None
+        self.scale = 1.0                        # punti dello schermo per ogni punto della pagina
+        self.grip: QPoint | None = None
+        self.shot: tuple | None = None          # ultimo disegno: (chiave, immagine)
+        self.setAccessibleName(title)
+        self.setAccessibleDescription(tr("Frecce per spostarti, più e meno per ingrandire e rimpicciolire."))
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setMinimumSize(280, 240)
+        self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def show_page(self, page: pymupdf.Page, scale: float) -> None:
+        self.page, self.scale = page, scale
+        self._bars()
+        self.viewport().update()
+
+    def extent(self) -> tuple[float, float]:
+        r = self.page.rect if self.page else pymupdf.Rect(0, 0, 1, 1)
+        return r.width * self.scale, r.height * self.scale
+
+    def _bars(self) -> None:
+        w, h = self.extent()
+        view = self.viewport().size()
+        for bar, full, seen in ((self.horizontalScrollBar(), w, view.width()),
+                                (self.verticalScrollBar(), h, view.height())):
+            bar.setRange(0, max(0, round(full - seen)))
+            bar.setPageStep(seen)
+            bar.setSingleStep(self.STEP)
+
+    def origin(self) -> tuple[float, float]:
+        """Dove cade l'angolo della pagina dentro la metà: al centro se è più piccola, altrimenti scorre."""
+        w, h = self.extent()
+        view = self.viewport().size()
+        x = (view.width() - w) / 2 if w < view.width() else -self.horizontalScrollBar().value()
+        y = (view.height() - h) / 2 if h < view.height() else -self.verticalScrollBar().value()
+        return x, y
+
+    def spot(self, pos: QPoint) -> tuple[float, float]:
+        """Il punto della pagina, in frazioni da 0 a 1, sotto un punto della metà."""
+        x, y = self.origin()
+        w, h = self.extent()
+        return (pos.x() - x) / w, (pos.y() - y) / h
+
+    def bring(self, spot: tuple[float, float], pos: QPoint) -> None:
+        """Porta quel punto della pagina sotto quel punto della metà."""
+        w, h = self.extent()
+        self.horizontalScrollBar().setValue(round(spot[0] * w - pos.x()))
+        self.verticalScrollBar().setValue(round(spot[1] * h - pos.y()))
+
+    def resizeEvent(self, event) -> None:
+        self._bars()
+        super().resizeEvent(event)
+
+    def scrollContentsBy(self, dx: int, dy: int) -> None:
+        self.viewport().update()
+
+    def picture(self) -> QImage | None:
+        """Il pezzo di pagina in vista, alla densità dello schermo."""
+        if self.page is None:
+            return None
+        ratio = self.viewport().devicePixelRatioF()
+        x, y = self.origin()
+        view = self.viewport().size()
+        r = self.page.rect
+        clip = pymupdf.Rect(r.x0 + max(0.0, -x) / self.scale, r.y0 + max(0.0, -y) / self.scale,
+                            r.x0 + (view.width() - x) / self.scale, r.y0 + (view.height() - y) / self.scale) & r
+        if clip.is_empty:
+            return None
+        key = (id(self.page), round(self.scale, 4), ratio, tuple(round(v, 2) for v in clip))
+        if not self.shot or self.shot[0] != key:
+            k = self.scale * ratio
+            pix = self.page.get_pixmap(matrix=pymupdf.Matrix(k, k), clip=clip, alpha=False)
+            image = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888).copy()
+            image.setDevicePixelRatio(ratio)
+            self.shot = (key, image)
+        return self.shot[1]
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self.viewport())
+        painter.fillRect(self.viewport().rect(), self.palette().mid())
+        image = self.picture()
+        if image is not None:
+            x, y = self.origin()
+            painter.drawImage(QPointF(max(0.0, x), max(0.0, y)), image)
+        painter.end()
+
+    # --- mouse e tastiera
+    def wheelEvent(self, event) -> None:
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            self.zoom_asked.emit(1.25 if event.angleDelta().y() > 0 else .8, event.position().toPoint())
+            event.accept()
+            return
+        super().wheelEvent(event)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.grip = event.position().toPoint()
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self.grip is not None:
+            now = event.position().toPoint()
+            for bar, move in ((self.horizontalScrollBar(), self.grip.x() - now.x()),
+                              (self.verticalScrollBar(), self.grip.y() - now.y())):
+                bar.setValue(bar.value() + move)
+            self.grip = now
+
+    def mouseReleaseEvent(self, event) -> None:
+        self.grip = None
+        self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        self.zoom_asked.emit(2.0, event.position().toPoint())
+
+    def keyPressEvent(self, event) -> None:
+        h, v = self.horizontalScrollBar(), self.verticalScrollBar()
+        moves = {Qt.Key.Key_Left: (h, -self.STEP), Qt.Key.Key_Right: (h, self.STEP), Qt.Key.Key_Up: (v, -self.STEP),
+                 Qt.Key.Key_Down: (v, self.STEP), Qt.Key.Key_PageUp: (v, -v.pageStep()),
+                 Qt.Key.Key_PageDown: (v, v.pageStep()), Qt.Key.Key_Home: (v, -v.maximum()),
+                 Qt.Key.Key_End: (v, v.maximum())}
+        if event.key() in moves:
+            bar, move = moves[event.key()]
+            bar.setValue(bar.value() + move)
+        elif event.key() in (Qt.Key.Key_Plus, Qt.Key.Key_Equal):
+            self.zoom_asked.emit(1.25, self.viewport().rect().center())
+        elif event.key() == Qt.Key.Key_Minus:
+            self.zoom_asked.emit(.8, self.viewport().rect().center())
+        else:
+            super().keyPressEvent(event)
+
+
 class Compare(QDialog):
-    """La stessa pagina prima e dopo, ingrandita quanto vuoi."""
+    """La stessa pagina prima e dopo, fianco a fianco: stesso punto e stesso ingrandimento nelle due metà."""
+
+    LOW, HIGH = .1, 32.0                        # dal 10% al 3200%
 
     def __init__(self, parent, before: str, after: str, password: str, size_a: int, size_b: int) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Prima e dopo"))
+        self.setWindowFlags(self.windowFlags() | Qt.WindowType.WindowMinMaxButtonsHint)   # si allarga a tutto schermo
+        self.setSizeGripEnabled(True)
         self.docs = [pymupdf.open(before), pymupdf.open(after)]
         for doc in self.docs:
             if doc.needs_pass:
                 doc.authenticate(password)
+        self.fit = True                         # finché non ingrandisci la pagina segue la finestra
+        self.level = 1.0                        # 1 = grandezza reale sullo schermo (96 punti per pollice)
         whole = QVBoxLayout(self)
         top = QHBoxLayout()
         self.page = QSpinBox()
         self.page.setRange(1, len(self.docs[0]))
         self.page.setPrefix(tr("Pagina "))
         self.page.setAccessibleName(tr("Pagina da confrontare"))
-        self.zoom = QComboBox()
-        for text, value in ((tr("Pagina intera"), 60), (tr("Come a schermo"), 110), (tr("Ingrandita due volte"), 220),
-                            (tr("Ingrandita quattro volte"), 440)):
-            self.zoom.addItem(text, value)
-        self.zoom.setCurrentIndex(2)
-        self.zoom.setAccessibleName(tr("Ingrandimento"))
         top.addWidget(self.page)
+        top.addSpacing(12)
+        self.less = icon_button("zoom-out", tr("Rimpicciolisci (Ctrl+-)"), lambda: self.zoom_by(.8))
+        self.more = icon_button("zoom-in", tr("Ingrandisci (Ctrl++)"), lambda: self.zoom_by(1.25))
+        self.zoom = QComboBox()
+        self.zoom.setEditable(True)
+        self.zoom.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.zoom.setAccessibleName(tr("Ingrandimento"))
+        self.zoom.setToolTip(tr("Scegli o scrivi una percentuale, dal 10 al 3200"))
+        self.zoom.addItem(tr("Adatta alla finestra"), 0)
+        for percent in (50, 100, 200, 400, 800, 1600, 3200):
+            self.zoom.addItem(f"{percent}%", percent)
+        self.zoom.setMinimumContentsLength(14)
+        top.addWidget(self.less)
         top.addWidget(self.zoom)
+        top.addWidget(self.more)
+        top.addWidget(button(tr("Adatta"), icon="maximize", slot=self.fit_page, tip=tr("Pagina intera (Ctrl+0)")))
+        top.addWidget(button("100%", slot=lambda: self.set_zoom(1.0), tip=tr("Grandezza reale (Ctrl+1)")))
         top.addStretch(1)
         whole.addLayout(top)
         both = QHBoxLayout()
-        self.views = []
+        self.panes: list[_Pane] = []
         for title in (tr("Prima: {0}").format(human(size_a)), tr("Dopo: {0}").format(human(size_b))):
             column = QVBoxLayout()
             column.addWidget(label(title))
-            area = QScrollArea()
-            picture = QLabel()
-            picture.setAccessibleName(title)
-            area.setWidget(picture)
-            area.setMinimumSize(380, 420)
-            column.addWidget(area, 1)
+            pane = _Pane(title)
+            pane.zoom_asked.connect(lambda factor, pos, pane=pane: self.zoom_by(factor, pane, pos))
+            column.addWidget(pane, 1)
             both.addLayout(column, 1)
-            self.views.append((area, picture))
+            self.panes.append(pane)
         whole.addLayout(both, 1)
         for bar in ("horizontalScrollBar", "verticalScrollBar"):       # le due metà scorrono insieme
-            a, b = (getattr(v[0], bar)() for v in self.views)
+            a, b = (getattr(pane, bar)() for pane in self.panes)
             a.valueChanged.connect(b.setValue)
             b.valueChanged.connect(a.setValue)
-        close = button(tr("Chiudi"), "primary", slot=self.accept)
-        whole.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        foot = QHBoxLayout()
+        foot.addWidget(label(tr("Trascina per spostarti. Ctrl e rotellina, doppio clic o i tasti più e meno per "
+                                "ingrandire: le due metà restano sullo stesso punto."), "small", True), 1)
+        foot.addWidget(button(tr("Chiudi"), "primary", slot=self.accept))
+        whole.addLayout(foot)
+        for keys, slot in (("Ctrl++", lambda: self.zoom_by(1.25)), ("Ctrl+=", lambda: self.zoom_by(1.25)),
+                           ("Ctrl+-", lambda: self.zoom_by(.8)), ("Ctrl+0", self.fit_page),
+                           ("Ctrl+1", lambda: self.set_zoom(1.0))):
+            QShortcut(QKeySequence(keys), self, activated=slot)
         self.page.valueChanged.connect(self.draw)
-        self.zoom.currentIndexChanged.connect(self.draw)
-        self.resize(900, 640)
+        self.zoom.activated.connect(self._picked)
+        self.zoom.lineEdit().editingFinished.connect(self._typed)
+        screen = (parent.screen() if parent else self.screen()).availableGeometry()
+        self.resize(min(1400, round(.85 * screen.width())), min(950, round(.85 * screen.height())))
         self.draw()
 
+    # --- ingrandimento
+    def _scale(self) -> float:
+        return self.level * 96 / 72
+
+    def _fitting(self) -> float:
+        """L'ingrandimento a cui la pagina sta tutta nella metà."""
+        page = self._pages()[0].rect
+        view = self.panes[0].viewport().size()
+        return max(self.LOW, min((view.width() - 8) / page.width, (view.height() - 8) / page.height) * 72 / 96)
+
+    def _pages(self) -> list[pymupdf.Page]:
+        return [doc[min(self.page.value(), len(doc)) - 1] for doc in self.docs]
+
     def draw(self) -> None:
-        for doc, (_, picture) in zip(self.docs, self.views, strict=True):
-            page = doc[min(self.page.value(), len(doc)) - 1]
-            pix = page.get_pixmap(dpi=self.zoom.currentData(), alpha=False)
-            image = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format.Format_RGB888)
-            picture.setPixmap(QPixmap.fromImage(image.copy()))
-            picture.adjustSize()
+        if self.fit:
+            self.level = self._fitting()
+        for page, pane in zip(self._pages(), self.panes, strict=True):
+            pane.show_page(page, self._scale())
+        text = tr("Adatta alla finestra") if self.fit else f"{round(100 * self.level)}%"
+        self.zoom.setEditText(text)
+        self.less.setEnabled(self.level > self.LOW + 1e-6)
+        self.more.setEnabled(self.level < self.HIGH - 1e-6)
+
+    def set_zoom(self, level: float, pane: _Pane | None = None, pos: QPoint | None = None) -> None:
+        """Cambia ingrandimento tenendo fermo il punto sotto il puntatore, o il centro della metà."""
+        pane = pane or self.panes[0]
+        pos = pos or pane.viewport().rect().center()
+        spot = pane.spot(pos)
+        self.fit, self.level = False, max(self.LOW, min(self.HIGH, level))
+        self.draw()
+        pane.bring(spot, pos)
+
+    def zoom_by(self, factor: float, pane: _Pane | None = None, pos: QPoint | None = None) -> None:
+        self.set_zoom(self.level * factor, pane, pos)
+
+    def fit_page(self) -> None:
+        self.fit = True
+        self.draw()
+
+    def _picked(self, index: int) -> None:
+        percent = self.zoom.itemData(index)
+        self.set_zoom(percent / 100) if percent else self.fit_page()
+
+    def _typed(self) -> None:
+        text = self.zoom.currentText().strip().rstrip("%").replace(",", ".")
+        try:
+            self.set_zoom(float(text) / 100)
+        except ValueError:
+            self.draw()                         # non è un numero: torna la scritta di prima
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if self.fit:
+            QTimer.singleShot(0, self.draw)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        QTimer.singleShot(0, self.draw)         # ora le metà hanno la loro misura vera
 
     def done(self, code: int) -> None:
+        for pane in self.panes:
+            pane.page = None
         for doc in self.docs:
             doc.close()
         super().done(code)
