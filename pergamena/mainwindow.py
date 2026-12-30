@@ -39,6 +39,7 @@ from . import (
     dialogs,
     edit_ops,
     marks,
+    objects,
     ocr,
     paths,
     reflow,
@@ -91,6 +92,7 @@ GROUPS = {
               (tr("Concludi"), ("flatten",))),
     "edit": ((tr("Testo"), ("t:edit_text", "t:text_new", "replace")),
              (tr("Immagini"), ("t:image", "t:image_new", "image_replace", "image_align", "image_export")),
+             (tr("Oggetti"), ("t:object", "object_group", "object_style")),
              (tr("Altro"), ("t:link", "t:qr_new", "delete_selected"))),
     "pages": ((tr("Ordina"), ("page_left", "page_right", "page_rotate_l", "page_rotate_r", "page_duplicate",
                           "page_delete")),
@@ -159,6 +161,9 @@ TOOLS = {
     "text_new": (tr("Nuovo testo"), tr("Aggiungi testo al documento"), "type", "", tr("Tocca il punto dove scrivere")),
     "image": (tr("Immagini"), tr("Sposta e ridimensiona immagini"), "image", "",
               tr("Tocca un'immagine: trascinala, ridimensionala dall'angolo o eliminala")),
+    "object": (tr("Oggetti"), tr("Sposta, ridimensiona ed elimina gli oggetti della pagina"), "mouse-pointer-2", "",
+               tr("Tocca una linea, un riquadro o un logo. Maiusc aggiunge, il doppio clic prende tutto il disegno, "
+                  "trascinando nel vuoto ne scegli tanti")),
     "image_new": (tr("Aggiungi"), tr("Aggiungi immagine"), "image-plus", '', tr(
             "Trascina l'area dove mettere l'immagine")),
     "qr_new": (tr("Codice QR"), tr("Aggiungi codice QR"), "qr-code", "", tr("Trascina l'area dove mettere il codice")),
@@ -322,6 +327,11 @@ class MainWindow(QMainWindow):
             short=tr("Allinea"),
             words=tr("centra destra sinistra"))
         act("image_export", tr("Estrai immagine…"), "download", self.export_image, short=tr("Estrai"))
+        act("object_group", tr("Scegli tutto il disegno"), "layers", self.object_group, short=tr("Tutto il disegno"),
+            tip=tr("Allarga la scelta a tutti i tratti dello stesso disegno, per esempio un logo"),
+            words=tr("gruppo logo vettoriale"))
+        act("object_style", tr("Colore e spessore degli oggetti…"), "palette", self.object_style, short=tr("Aspetto"),
+            words=tr("riempimento contorno tratto linea"))
         act("delete_selected", tr("Elimina elemento scelto"), "trash-2", self.view_delete, short=tr("Elimina"))
         # pagine
         act("page_left", tr("Sposta pagine prima"), "arrow-left", lambda: self.shift_pages(-1), "Alt+Shift+Left",
@@ -1176,6 +1186,8 @@ class MainWindow(QMainWindow):
             self.tab.grid.select_pages(list(range(self.pdf.count)))
         elif w is not self.view and hasattr(w, "selectAll"):
             w.selectAll()
+        elif self.tool == "object":
+            self.view.pick_all_objects()
         else:
             self.view.select_page_text()
 
@@ -1277,6 +1289,10 @@ class MainWindow(QMainWindow):
                 menu.addAction(self.acts["image_replace"])
                 menu.addAction(self.acts["image_align"])
                 menu.addAction(self.acts["image_export"])
+            menu.addAction(tr("Elimina"), view.delete_selected)
+        elif view.picked:
+            menu.addAction(self.acts["object_group"])
+            menu.addAction(self.acts["object_style"])
             menu.addAction(tr("Elimina"), view.delete_selected)
         elif view.selection:
             menu.addAction(self.acts["copy"])
@@ -1678,7 +1694,34 @@ class MainWindow(QMainWindow):
 
     def view_delete(self) -> None:
         if not self.view.delete_selected():
-            self.say(tr("Scegli prima un'immagine o un'annotazione."))
+            self.say(tr("Scegli prima un'immagine, un oggetto o un'annotazione."))
+
+    def _picked(self) -> list:
+        if self.tool != "object":
+            self.use_tool("object")
+        found = self.view.picked_objects()
+        if not found:
+            raise PdfError(tr("Scegli prima un oggetto: toccalo con lo strumento Oggetti, oppure premi Tab."))
+        return found
+
+    def object_group(self) -> None:
+        self._safe(lambda: (self._picked(), self.view.pick_group()))
+
+    def object_style(self) -> None:
+        self._safe(self._object_style)
+
+    def _object_style(self) -> None:
+        found = self._picked()
+        paths = [o for o in found if o.kind == "path"]
+        if not paths:
+            raise PdfError(tr("Colore e spessore si cambiano solo ai tracciati. Qui hai scelto immagini o disegni "
+                              "composti, che si possono spostare, ridimensionare ed eliminare."))
+        d = dialogs.ObjectStyleDialog(self, sum(o.fill for o in paths), sum(o.stroke for o in paths))
+        if not d.exec():
+            return
+        i = found[0].page
+        done = objects.restyle(self.pdf, i, [o.index for o in found], **d.values())
+        self.say(tr("Aspetto cambiato a {0} oggetti.").format(done), "ok")
 
     # ------------------------------------------------------------ pagine
     def chosen(self) -> list[int]:
@@ -2414,5 +2457,5 @@ class MainWindow(QMainWindow):
 
 
 def edit_tools() -> set[str]:
-    return {"link", "edit_text", "text_new", "image", "image_new", "qr_new", "redact", "redact_text",
+    return {"link", "edit_text", "text_new", "image", "object", "image_new", "qr_new", "redact", "redact_text",
             "field_text", "field_check", "field_combo"}

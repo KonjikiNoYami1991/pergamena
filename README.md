@@ -47,7 +47,7 @@ are listed under [Network](#network). It is a young project by a single author: 
 <td width="50%" valign="top"><img src="docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotating and filling in</b><br>Highlights, notes, stamps, pen, shapes, measurements to scale, form filling, handwritten signature and initials.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, creates and fixes links.</td>
+<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrites paragraphs of horizontal text, find and replace, moves and swaps images, moves, resizes, recolours and deletes the lines, boxes and vector drawings already on the page, creates and fixes links.</td>
 <td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Converting</b><br>PDF to Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, images, and back. OCR with Tesseract.</td>
 </tr>
 <tr>
@@ -197,7 +197,8 @@ native speakers yet: corrections are welcome.
   timestamp and long-term validity. Also on many files: one password request, an outcome for each file, only the
   failed ones are retried. Every signature is checked before it is saved.
 - **Edit**: rewrites paragraphs with style, colour, alignment and lists; find and replace; move, resize, align and
-  swap images; create and fix links.
+  swap images; select the graphic objects already on the page (one, several with Shift or a dragged box, a whole
+  drawing with a double click) to move, resize, recolour or delete them, with undo; create and fix links.
 - **Pages**: reorder, rotate, delete, duplicate, insert, extract, merge, crop, watermark, numbers, headers,
   letterhead, several pages per sheet, booklet, poster. Split by pages, ranges, bookmarks, blank pages or size.
 - **Convert**: PDF to Word, ODT, RTF, Excel, PowerPoint, EPUB, HTML, Markdown, text and images, keeping the style;
@@ -241,6 +242,15 @@ cut off or a control has no name.
 - Dates are written day/month/year in every language, and amounts in e-invoices keep the Italian format.
 - The language changes at the next start, not live. The text size is read from the system at startup.
 - Text editing works on horizontal text; table borders and images do not move with the text.
+- The Objects tool moves, resizes and deletes lines, boxes, vector drawings and images already on the page, and
+  changes the colour and line width of paths. What it does not do: it does not rotate objects; it does not change
+  the shape of a path point by point; text is handled only by the text tool, so a logo made of live text is not
+  picked up; colour gradients (shadings) cannot be selected; an object under a clipping mask cannot be dragged
+  outside the mask (the tool says so, and the whole clipped drawing can be moved instead); a drawing stored as a
+  single block (form) moves only as a whole, unless it covers most of the page; when an object is resized its line
+  width scales with it; the new colour is always RGB, also in CMYK documents; where objects overlap a click takes the
+  smallest one, and Tab steps through all of them; pages with more than 20,000 objects are refused. Which strokes belong to the same
+  drawing is a guess based on how the file is written and on what touches what: check the selection before moving.
 - Digital signature only with a certificate file. Smart cards, tokens and providers' remote signing are not
   supported: use the provider's program, then verify the result here. The handwritten signature is only a drawing.
 - Signature verification is technical: Pergamena is not a qualified validation service (art. 33 eIDAS).
@@ -333,7 +343,7 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 <td width="50%" valign="top"><img src="docs/art/annotate.svg" width="40" height="40" alt=""><br><b>Annotazioni e moduli</b><br>Evidenziazioni, note, timbri, penna, forme, misure in scala, compilazione dei moduli, firma e sigla a mano.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, crea e corregge i collegamenti.</td>
+<td width="50%" valign="top"><img src="docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modifica</b><br>Riscrive i paragrafi di testo orizzontale, trova e sostituisce, sposta e cambia le immagini, sposta, ridimensiona, ricolora ed elimina linee, riquadri e disegni vettoriali già nella pagina, crea e corregge i collegamenti.</td>
 <td width="50%" valign="top"><img src="docs/art/convert.svg" width="40" height="40" alt=""><br><b>Conversione</b><br>Da PDF a Word, LibreOffice, Excel, PowerPoint, EPUB, HTML, Markdown, immagini, e ritorno. OCR con Tesseract.</td>
 </tr>
 <tr>
@@ -483,7 +493,9 @@ riletti da madrelingua: le correzioni sono benvenute.
   temporale e validità a lungo termine. Anche su molti file: la password una volta sola, un esito per ogni file, si
   riprovano solo quelli non riusciti. Ogni firma viene controllata prima di essere salvata.
 - **Modifica**: riscrive i paragrafi con stile, colore, allineamento ed elenchi; trova e sostituisce; sposta,
-  ridimensiona, allinea e cambia le immagini; crea e corregge i collegamenti.
+  ridimensiona, allinea e cambia le immagini; sceglie gli oggetti grafici già nella pagina (uno, tanti con Maiusc o
+  con un riquadro, un disegno intero con il doppio clic) per spostarli, ridimensionarli, ricolorarli o eliminarli,
+  con annulla; crea e corregge i collegamenti.
 - **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, unisce, ritaglia, filigrana, numeri,
   intestazioni, carta intestata, più pagine per foglio, opuscolo, poster. Divide per pagine, intervalli, segnalibri,
   pagine vuote o peso.
@@ -528,6 +540,16 @@ se un'etichetta è tagliata o un controllo non ha nome.
 - Le date si scrivono giorno/mese/anno in tutte le lingue, e gli importi delle fatture restano nel formato italiano.
 - La lingua cambia alla prossima apertura, non subito. La grandezza dei testi del sistema si legge all'avvio.
 - La modifica del testo lavora su testo orizzontale; bordi di tabella e immagini non si spostano con il testo.
+- Lo strumento Oggetti sposta, ridimensiona ed elimina linee, riquadri, disegni vettoriali e immagini già nella
+  pagina, e cambia colore e spessore ai tracciati. Cosa non fa: non ruota gli oggetti; non cambia la forma di un
+  tracciato punto per punto; il testo si tocca solo con lo strumento del testo, quindi un logo fatto di testo vero
+  non viene preso; le sfumature di colore non si possono scegliere; un oggetto sotto una maschera di ritaglio non
+  si può trascinare fuori dalla maschera (lo strumento lo dice, e si può spostare tutto il disegno ritagliato); un
+  disegno salvato come blocco unico si sposta solo intero, a meno che copra quasi tutta la pagina; ridimensionando
+  un oggetto, lo spessore del tratto cambia in proporzione; il nuovo colore è sempre RGB, anche nei documenti
+  CMYK; dove gli oggetti si sovrappongono il clic prende il più piccolo, e Tab li scorre tutti; le pagine con più di 20.000 oggetti sono
+  rifiutate. Quali tratti fanno parte dello stesso disegno è una stima, basata su come è scritto il file e su cosa
+  si tocca: controlla la selezione prima di spostare.
 - Firma digitale solo con un certificato in un file. Smart card, chiavette e firma remota dei provider non ci sono:
   usa il programma del provider, poi verifica qui il risultato. La firma a mano è solo un disegno.
 - La verifica delle firme è tecnica: Pergamena non è un servizio di convalida qualificato (art. 33 eIDAS).

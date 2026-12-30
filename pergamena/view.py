@@ -21,7 +21,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QAbstractScrollArea, QComboBox, QLineEdit, QPlainTextEdit, QToolTip
 
-from . import edit_ops, reflow
+from . import edit_ops, objects, reflow
 from .editor import BlockEditor
 from .engine import MOVABLE, RESIZABLE, AnnotInfo, PdfDoc, SearchHit
 from .i18n import tr
@@ -82,6 +82,7 @@ class PageView(QAbstractScrollArea):
         self._sharp: tuple | None = None    # (pagina, area mostrata, pixmap)
         self._targets: dict[tuple, list] = {}
         self._hover: tuple | None = None
+        self.picked: tuple[int, tuple[int, ...]] | None = None      # oggetti grafici scelti: pagina, indici
         self._press: tuple | None = None
         self._drag: dict | None = None
         self._stroke: list[QPointF] = []
@@ -369,7 +370,7 @@ class PageView(QAbstractScrollArea):
         self.close_editor()
         if pages is None:
             self._cache.clear()
-            self.selection = self.selected = None
+            self.selection = self.selected = self.picked = None
             self.hits, self.hit_index = [], -1
             anchor = self._anchor()
             self._measure()
@@ -381,6 +382,8 @@ class PageView(QAbstractScrollArea):
                     self._cache[i].scale = -1       # resta visibile finché non arriva la nuova
             if self.selected and self.selected.page in pages:
                 self.selected = None
+            if self.picked and self.picked[0] in pages:
+                self._keep_picked()
         self._schedule()
         self._later_settle()
 
@@ -535,6 +538,8 @@ class PageView(QAbstractScrollArea):
             p.drawRoundedRect(self.model_to_view(i, self._hover[1].bbox).adjusted(-3, -2, 3, 2), 3, 3)
         if self.selected and self.selected.page == i:
             self._paint_selected(p)
+        if self.tool == "object":
+            self._paint_objects(p, i)
         if self._drag and self._drag["page"] == i:
             self._paint_drag(p)
         if self._stroke and self._press and self._press[0] == i:
@@ -696,7 +701,7 @@ class PageView(QAbstractScrollArea):
         return None
 
     def clear_selection(self) -> None:
-        self.selection = self.selected = None
+        self.selection = self.selected = self.picked = None
         self.selectionSettled.emit()
         self.viewport().update()
 
@@ -712,9 +717,12 @@ class PageView(QAbstractScrollArea):
         self.close_editor()
         if tool not in ("select", "image"):
             self.selected = None
+        if tool != "object":
+            self.picked = None
         cursor = {"hand": Qt.CursorShape.OpenHandCursor, "select": Qt.CursorShape.IBeamCursor,
                   "edit_text": Qt.CursorShape.IBeamCursor, "text_new": Qt.CursorShape.IBeamCursor,
-                  "image": Qt.CursorShape.ArrowCursor}.get(tool, Qt.CursorShape.CrossCursor)
+                  "image": Qt.CursorShape.ArrowCursor,
+                  "object": Qt.CursorShape.ArrowCursor}.get(tool, Qt.CursorShape.CrossCursor)
         if tool in MARKUP or tool == "redact_text":
             cursor = Qt.CursorShape.IBeamCursor
         self.viewport().setCursor(QCursor(cursor))
@@ -762,6 +770,9 @@ class PageView(QAbstractScrollArea):
             if r.contains(pos):
                 self._press = ("move", pos, r, None, False)
                 return
+        if self.tool == "object":
+            self._object_press(e, pos)
+            return
         here = self._locate(pos)
         if not here:
             self.clear_selection()
@@ -859,6 +870,8 @@ class PageView(QAbstractScrollArea):
                 new = r.translated(d)
             self._press = ("move", start, r, new, resize)
             self.viewport().update()
+        elif self._press and self._press[0] in ("omove", "band"):
+            self._object_drag(e, pos)
         elif self._press and self._press[0] == "text":
             i = self._press[1]
             here = self._locate(pos, clamp=i)
@@ -884,7 +897,13 @@ class PageView(QAbstractScrollArea):
 
     def _hover_at(self, e, pos) -> None:
         here = self._locate(pos)
-        if self.tool in ("edit_text", "image"):
+        if self.tool == "object":
+            t = self._object_at(*here) if here else None
+            hover = (here[0], t) if t else None
+            if (hover and hover[1].index) != (self._hover and self._hover[1].index):
+                self._hover = hover
+                self.viewport().update()
+        elif self.tool in ("edit_text", "image"):
             t = self._target_at(*here) if here else None
             hover = (here[0], t) if t else None
             if (hover and hover[1]) != (self._hover and self._hover[1]):
@@ -937,6 +956,8 @@ class PageView(QAbstractScrollArea):
             self.set_cursor_back()
         elif press and press[0] == "move" and press[3] is not None:
             self._commit_move(press[3], press[4])
+        elif press and press[0] in ("omove", "band"):
+            self._object_release(press, e)
         elif press and press[0] == "text":
             if self.selection and self.selection[1] == self.selection[2]:
                 self.selection = None
@@ -1033,12 +1054,218 @@ class PageView(QAbstractScrollArea):
         return self._try(lambda: self.pdf.add_markup(i, kind, rects, _rgb(self.color), self.settings.get("author")))
 
     def delete_selected(self) -> bool:
+        if self.picked:
+            (i, which), self.picked = self.picked, None
+            done = self._try(lambda: objects.delete(self.pdf, i, list(which)))
+            if done:
+                self._tell(tr("Eliminati {0} oggetti.").format(len(which)) if len(which) > 1 else tr(
+                    "Oggetto eliminato."))
+            self._later_settle()
+            return done
         sel, self.selected = self.selected, None
         if isinstance(sel, edit_ops.ImageTarget):
             return self._try(lambda: edit_ops.delete_image(self.pdf, sel))
         if sel is not None:
             return self._try(lambda: self.pdf.delete_annot(sel.page, sel.xref))
         return False
+
+    # ------------------------------------------------------------ oggetti grafici già nella pagina
+    def _objs(self, i: int) -> list:
+        key = (i, "object")
+        if key not in self._targets:
+            try:
+                self._targets[key] = objects.objects(self.pdf, i)
+            except Exception as exc:
+                self._targets[key] = []
+                self.failed.emit(exc)
+        return self._targets[key]
+
+    def _object_at(self, i: int, pt):
+        shown = pt * self.pdf.page(i).rotation_matrix
+        found = [o for o in self._objs(i) if shown in o.bbox + (-2, -2, 2, 2)]
+        return min(found, key=lambda o: (o.bbox.get_area(), -o.index), default=None)
+
+    def picked_objects(self) -> list:
+        if not self.picked:
+            return []
+        items = self._objs(self.picked[0])
+        return [items[k] for k in self.picked[1] if k < len(items)]
+
+    def _keep_picked(self) -> None:
+        """Dopo una modifica restano scelti gli stessi oggetti, se ci sono ancora."""
+        i, which = self.picked
+        which = tuple(k for k in which if k < len(self._objs(i)))
+        self.picked = (i, which) if which else None
+
+    def _picked_box(self) -> pymupdf.Rect | None:
+        box = None
+        for o in self.picked_objects():
+            box = pymupdf.Rect(o.bbox) if box is None else box | o.bbox
+        return box
+
+    def _tell(self, text: str) -> None:
+        self.setAccessibleDescription(text)
+        QAccessible.updateAccessibility(QAccessibleEvent(self, QAccessible.Event.DescriptionChanged))
+
+    def pick_objects(self, i: int, which) -> None:
+        which = tuple(sorted(set(which)))
+        self.picked = (i, which) if which else None
+        self._hover = None
+        if which:
+            kinds = {"path": tr("tracciato"), "image": tr("immagine"), "form": tr("disegno composto"),
+                     "group": tr("disegno ritagliato")}
+            if len(which) == 1:
+                o = self._objs(i)[which[0]]
+                text = tr("Scelto un oggetto: {0}, pagina {1}. Frecce per spostarlo, Canc per eliminarlo, Invio per "
+                          "prendere tutto il disegno.").format(kinds[o.kind], i + 1)
+            else:
+                text = tr("Scelti {0} oggetti a pagina {1}. Frecce per spostarli, Canc per "
+                          "eliminarli.").format(len(which), i + 1)
+            self._tell(text)
+        self.selectionSettled.emit()
+        self.viewport().update()
+
+    def pick_group(self) -> None:
+        """Allarga la scelta a tutto il disegno di cui gli oggetti fanno parte: un logo, uno schema."""
+        if not self.picked:
+            return
+        i, items = self.picked[0], self._objs(self.picked[0])
+        which = {o.index for one in self.picked_objects() for o in objects.group_of(items, one)}
+        self.pick_objects(i, which)
+
+    def pick_all_objects(self) -> None:
+        self.pick_objects(self._page, [o.index for o in self._objs(self._page)])
+
+    def _object_press(self, e, pos: QPointF) -> None:
+        shift = bool(e.modifiers() & (Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.ControlModifier))
+        box = self._picked_box()
+        if box is not None and not shift:
+            r = self._to_view(self.picked[0], box)
+            if self._handle(r).adjusted(-4, -4, 4, 4).contains(pos):
+                self._press = ("omove", pos, r, None, True)
+                return
+            if r.adjusted(-3, -3, 3, 3).contains(pos):
+                self._press = ("omove", pos, r, None, False)
+                return
+        here = self._locate(pos)
+        if not here:
+            self.clear_selection()
+            return
+        i, pt = here
+        one = self._object_at(i, pt)
+        if one is None:
+            self._press = ("band", pos, pos, i, shift)
+            return
+        if shift and self.picked and self.picked[0] == i:
+            self.pick_objects(i, set(self.picked[1]) ^ {one.index})
+        else:
+            self.pick_objects(i, [one.index])
+            r = self._to_view(i, one.bbox)
+            self._press = ("omove", pos, r, None, False)      # si può trascinare subito, senza un secondo tocco
+
+    def _object_drag(self, e, pos: QPointF) -> None:
+        if self._press[0] == "band":
+            _, start, _, i, shift = self._press
+            self._press = ("band", start, pos, i, shift)
+        else:
+            _, start, r, _, resize = self._press
+            d = pos - start
+            if abs(d.x()) + abs(d.y()) < 3:
+                return
+            if resize:
+                new = QRectF(r)
+                if e.modifiers() & Qt.KeyboardModifier.ShiftModifier and r.width() > 1:    # Maiusc tiene le proporzioni
+                    new.setSize(r.size() * max(.02, (r.width() + d.x()) / r.width()))
+                else:
+                    new.setSize(r.size().grownBy(_margins(d)).expandedTo(QRectF(0, 0, 4, 4).size()))
+            else:
+                new = r.translated(d)
+            self._press = ("omove", start, r, new, resize)
+        self.viewport().update()
+
+    def _object_release(self, press, e) -> None:
+        if press[0] == "band":
+            _, start, end, i, shift = press
+            band = QRectF(start, end).normalized()
+            if band.width() + band.height() < 6:
+                if not shift:
+                    self.clear_selection()
+                return
+            base, s = self._rects[i].translated(-self.offset()), self.zoom * self._unit()
+            area = pymupdf.Rect((band.left() - base.left()) / s, (band.top() - base.top()) / s,
+                                (band.right() - base.left()) / s, (band.bottom() - base.top()) / s)
+            inside = {o.index for o in self._objs(i) if area.contains(o.bbox)}
+            if shift and self.picked and self.picked[0] == i:
+                inside |= set(self.picked[1])
+            self.pick_objects(i, inside)
+            if not inside:
+                self.message.emit(tr("Nel riquadro non c'è un oggetto intero. Tocca l'oggetto, oppure trascina "
+                                     "tutto attorno."), "info")
+            return
+        _, start, r, new, resize = press
+        if new is None:
+            if not resize and self.picked and len(self.picked[1]) > 1:      # un tocco dentro la scelta: resta solo lui
+                here = self._locate(e.position())
+                one = self._object_at(*here) if here else None
+                if one is not None:
+                    self.pick_objects(here[0], [one.index])
+            return
+        i, which = self.picked
+        s = self.zoom * self._unit()
+        old = self._picked_box()
+        if resize:
+            target = pymupdf.Rect(old.x0, old.y0, old.x0 + new.width() / s, old.y0 + new.height() / s)
+            self._try(lambda: objects.fit(self.pdf, i, list(which), old, target))
+        else:
+            self._try(lambda: objects.move(self.pdf, i, list(which), (new.left() - r.left()) / s,
+                                           (new.top() - r.top()) / s))
+
+    def _paint_objects(self, p: QPainter, i: int) -> None:
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        if self._hover and self._hover[0] == i and not self._press:
+            p.setPen(QPen(QColor("#1c6ee8"), 1.5, Qt.PenStyle.DashLine))
+            p.drawRect(self._to_view(i, self._hover[1].bbox).adjusted(-2, -2, 2, 2))
+        if self._press and self._press[0] == "band" and self._press[3] == i:
+            p.setPen(QPen(QColor("#1c6ee8"), 1, Qt.PenStyle.DashLine))
+            p.setBrush(QColor(28, 110, 232, 28))
+            p.drawRect(QRectF(self._press[1], self._press[2]).normalized())
+            p.setBrush(Qt.BrushStyle.NoBrush)
+        if not self.picked or self.picked[0] != i:
+            return
+        found = self.picked_objects()
+        box = self._picked_box()
+        if box is None:
+            return
+        r = self._to_view(i, box)
+        moving = self._press and self._press[0] == "omove" and self._press[3] is not None
+        if moving:
+            r = self._press[3]
+        elif len(found) > 1:
+            p.setPen(QPen(QColor("#1c6ee8"), 1))
+            for o in found[:400]:
+                p.drawRect(self._to_view(i, o.bbox))
+        for color, width, style in (("#ffffff", 4, Qt.PenStyle.SolidLine), ("#1c6ee8", 2, Qt.PenStyle.SolidLine)):
+            p.setPen(QPen(QColor(color), width, style))         # bordo doppio: si vede su chiaro e su scuro
+            p.drawRect(r.adjusted(-2, -2, 2, 2))
+        p.setBrush(QColor("#ffffff"))
+        p.drawEllipse(self._handle(r))
+
+    def _step_object(self, forward: bool) -> bool:
+        i = self.picked[0] if self.picked else self._page
+        found = self._objs(i)
+        k = self.picked[1][-1 if forward else 0] + (1 if forward else -1) if self.picked else (
+            0 if forward else len(found) - 1)
+        while not 0 <= k < len(found):
+            i += 1 if forward else -1
+            if not 0 <= i < self.pdf.count:
+                self.picked = None
+                self.viewport().update()
+                return False
+            found = self._objs(i)
+            k = 0 if forward else len(found) - 1
+        self.show_rect(i, (found[k].bbox * self.pdf.page(i).derotation_matrix).normalize())
+        self.pick_objects(i, [k])
+        return True
 
     def _try(self, fn) -> bool:
         try:
@@ -1055,6 +1282,11 @@ class PageView(QAbstractScrollArea):
             return
         if self.tool in CLICK | DRAG_RECT | DRAG_LINE | PATH:   # due tocchi svelti restano due tocchi
             self.mousePressEvent(e)
+            return
+        if self.tool == "object" and here and e.button() == Qt.MouseButton.LeftButton:
+            one = self._object_at(*here)
+            if one:
+                self.pick_objects(here[0], [o.index for o in objects.group_of(self._objs(here[0]), one)])
             return
         if self.tool != "select" or not here or e.button() != Qt.MouseButton.LeftButton:
             return
@@ -1181,15 +1413,24 @@ class PageView(QAbstractScrollArea):
         elif k == Qt.Key.Key_End:
             self.go_to(self.pdf.count - 1)
         elif k == Qt.Key.Key_Escape:
-            if self._drag or self._points or self._stroke or self.selection or self.selected:
+            if self._drag or self._points or self._stroke or self.selection or self.selected or self.picked:
                 self._drag, self._points, self._stroke, self._press = None, None, [], None
                 self.clear_selection()
             else:
                 self.toolFinished.emit()
         elif k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self._hover and self.tool == "edit_text":
             self.blocks.open_block(self._hover[1])
+        elif k in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and self.picked:
+            self.delete_selected()
         elif k == Qt.Key.Key_Delete and self.selected:
             self.delete_selected()
+        elif self.picked and k in ARROWS and plain:
+            dx, dy = ARROWS[k]
+            n = 10 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
+            i, which = self.picked
+            self._try(lambda: objects.move(self.pdf, i, list(which), dx * n, dy * n))
+        elif self.tool == "object" and k in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and self.picked:
+            self.pick_group()
         elif self.selected and self._movable() and k in ARROWS and plain:
             dx, dy = ARROWS[k]
             n = 10 if e.modifiers() & Qt.KeyboardModifier.ShiftModifier else 1
@@ -1203,6 +1444,8 @@ class PageView(QAbstractScrollArea):
 
     def focusNextPrevChild(self, forward: bool) -> bool:
         """Con gli strumenti di modifica, Tab passa da un testo o da un'immagine alla successiva."""
+        if self.tool == "object" and self._step_object(forward):
+            return True
         if self.tool in ("edit_text", "image") and self._step_target(forward):
             return True
         return super().focusNextPrevChild(forward)

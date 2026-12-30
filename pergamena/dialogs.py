@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -264,6 +265,55 @@ class TextDialog(FormDialog):
     def get(cls, *args, **kw) -> str | None:
         d = cls(*args, **kw)
         return d.value() if d.exec() else None
+
+
+class ObjectStyleDialog(FormDialog):
+    """Colore e spessore dei tracciati scelti: si cambia solo ciò che è spuntato."""
+    ICON = ("palette", "edit")
+
+    def __init__(self, parent, filled: int, stroked: int) -> None:
+        super().__init__(parent, tr("Aspetto degli oggetti"),
+                         tr("Vale per i tracciati scelti: linee, riquadri, forme. Le immagini restano come sono."),
+                         tr("Applica"))
+        self.fill_on = QCheckBox(tr("Cambia il riempimento"))
+        self.fill = ColorButton("#1c5fd1", tr("Colore di riempimento"))
+        self.stroke_on = QCheckBox(tr("Cambia il colore del contorno"))
+        self.stroke = ColorButton("#000000", tr("Colore del contorno"))
+        self.width_on = QCheckBox(tr("Cambia lo spessore del contorno"))
+        self.width = QDoubleSpinBox()
+        self.width.setRange(0.1, 50)
+        self.width.setSingleStep(0.25)
+        self.width.setValue(1)
+        self.width.setSuffix(" pt")
+        self.width.setAccessibleName(tr("Spessore del contorno in punti"))
+        for box, field, some in ((self.fill_on, self.fill, filled), (self.stroke_on, self.stroke, stroked),
+                                 (self.width_on, self.width, stroked)):
+            field.setAccessibleName(field.accessibleName() or box.text())
+            field.setEnabled(False)
+            box.toggled.connect(field.setEnabled)
+            box.setEnabled(bool(some))
+            self.form.addRow(box, field)
+        if not filled:
+            self.fill_on.setToolTip(tr("Nessuno degli oggetti scelti ha un riempimento."))
+        if not stroked:
+            for box in (self.stroke_on, self.width_on):
+                box.setToolTip(tr("Nessuno degli oggetti scelti ha un contorno."))
+
+    def check(self) -> None:
+        if not (self.fill_on.isChecked() or self.stroke_on.isChecked() or self.width_on.isChecked()):
+            raise PdfError(tr("Spunta almeno una cosa da cambiare."))
+
+    def values(self) -> dict:
+        def rgb(value: str) -> tuple:
+            return tuple(int(value[k:k + 2], 16) / 255 for k in (1, 3, 5))
+        out = {}
+        if self.fill_on.isChecked():
+            out["fill"] = rgb(self.fill.color)
+        if self.stroke_on.isChecked():
+            out["stroke"] = rgb(self.stroke.color)
+        if self.width_on.isChecked():
+            out["width"] = self.width.value()
+        return out
 
 
 class ProtectDialog(FormDialog):
