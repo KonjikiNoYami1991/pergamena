@@ -3,7 +3,7 @@
 # su macOS crea Pergamena.app dai sorgenti (quelli accanto allo script, altrimenti main).
 #   curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 # Per una versione precisa: ... | PERGAMENA_VERSION=0.2.0 bash
-# Per togliere l'app su macOS: ./install.sh --uninstall (oppure si trascina nel Cestino).
+# Per togliere Pergamena: ... | bash -s -- --uninstall (su macOS si può anche trascinare l'app nel Cestino).
 # Codici di uscita: 0 fatto, 1 sistema non adatto, 2 scaricamento o controllo falliti.
 set -Eeuo pipefail
 
@@ -107,6 +107,23 @@ main() {
   elif command -v pacman >/dev/null; then family=arch
   else die 1 "non trovo apt, dnf o pacman: installa a mano da $repo/releases"; fi
 
+  if ((EUID != 0)); then
+    command -v sudo >/dev/null || die 1 "serve sudo, oppure lancia questo script come root"
+    sudo=(sudo)
+  fi
+  # da «curl | bash» lo standard input è lo script: le domande vanno al terminale
+  local tty=/dev/null yes=(-y) yes_arch=(--noconfirm)
+  if { : </dev/tty; } 2>/dev/null; then tty=/dev/tty yes=() yes_arch=(); fi
+  if [[ ${1:-} == --uninstall ]]; then
+    case $family in
+      deb) "${sudo[@]}" apt-get remove "${yes[@]}" pergamena ;;
+      rpm) "${sudo[@]}" dnf remove "${yes[@]}" pergamena ;;
+      arch) "${sudo[@]}" pacman -R "${yes_arch[@]}" pergamena ;;
+    esac <"$tty"
+    printf 'Pergamena rimossa. Le preferenze restano in ~/.config/pergamena\n'
+    return
+  fi
+
   version=${PERGAMENA_VERSION:-}
   if [[ -z $version ]]; then
     version=$(curl -fsSLI --connect-timeout 20 -o /dev/null -w '%{url_effective}' "$repo/releases/latest") ||
@@ -128,13 +145,6 @@ main() {
   fetch "$repo/releases/download/v$version/SHA256SUMS" "$dir/SHA256SUMS"
   (cd "$dir" && grep -F "$file" SHA256SUMS | sha256sum -c --status) || die 2 "il file scaricato è rovinato: riprova"
 
-  if ((EUID != 0)); then
-    command -v sudo >/dev/null || die 1 "serve sudo, oppure lancia questo script come root"
-    sudo=(sudo)
-  fi
-  # da «curl | bash» lo standard input è lo script: le domande vanno al terminale
-  local tty=/dev/null yes=(-y) yes_arch=(--noconfirm)
-  if { : </dev/tty; } 2>/dev/null; then tty=/dev/tty yes=() yes_arch=(); fi
   case $family in
     deb) "${sudo[@]}" apt-get update && "${sudo[@]}" apt-get install "${yes[@]}" "$dir/$file" ;;
     rpm) "${sudo[@]}" dnf install "${yes[@]}" "$dir/$file" ;;
