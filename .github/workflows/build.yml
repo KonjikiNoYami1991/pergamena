@@ -62,6 +62,7 @@ jobs:
             bash /install.sh
             QT_QPA_PLATFORM=offscreen pergamena --selftest
             bash /install.sh --uninstall
+            hash -r
             if command -v pergamena; then echo "pergamena è ancora installata"; exit 1; fi'
   desktop:
     strategy:
