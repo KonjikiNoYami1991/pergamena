@@ -674,6 +674,7 @@
 "Firme di «{0}»": "Signatures of «{0}»",
 "Firme rilevate": "Signatures found",
 "Firme: da ogni firma si va al suo punto nella pagina, si apre il documento com'era quando è stata messa, si vede e si salva il certificato con la catena contenuta nel file": "Signatures: from each signature you can go to its spot on the page, open the document as it was when it was applied, and view and save the certificate with the chain contained in the file",
+"Firme: in un pannello stretto i testi non vengono più tagliati a destra dal titolo lungo di una casella": "Signatures: in a narrow panel the texts are no longer cut off on the right by a long checkbox title",
 "Firme: nel pannello i testi lunghi non vengono più tagliati": "Signatures: long texts in the panel are no longer cut off",
 "Firmo {0} file…": "Signing {0} files…",
 "Firmo…": "Signing…",

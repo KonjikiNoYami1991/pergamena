@@ -91,6 +91,7 @@ def test_panel_goes_to_the_signature_opens_the_old_version_and_saves_the_certifi
     assert all(b.accessibleName() == "Azioni sulla firma di Persona di Prova" for b in menus)
     body = panel.findChild(QScrollArea)
     assert body.widget().width() <= body.viewport().width()      # nulla finisce sotto la barra di scorrimento
+    assert body.widget().minimumSizeHint().width() <= 180        # anche quando il pannello è stretto
     cut = [w.text()[:40] for w in body.widget().findChildren(QLabel)
            if w.isVisibleTo(panel) and w.height() < w.heightForWidth(w.width())]
     assert not cut, cut                                          # ogni testo ha tutte le sue righe

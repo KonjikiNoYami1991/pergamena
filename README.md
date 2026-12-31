@@ -50,11 +50,12 @@ are listed under [Network](#network). It is a young project by a single author: 
 
 | Version | What changed |
 |---|---|
+| **0.14.1** | In a narrow *Signatures* panel the texts are no longer cut off on the right. On `main`, not yet in a published version. |
 | **0.14.0** | *Signatures* panel: from each signature in a PDF you can go to its spot on the page, open the document as it was when it was applied, and view and save the certificate. |
 | **0.13.0** | **Objects** tool in *Edit*: lines, boxes, vector drawings and images already on the page can be selected, moved, resized, recoloured and deleted, with undo. [What it cannot do](#known-limits) is listed too. |
 | **0.12.4** | The before/after comparison in *Reduce file size* zooms from 10% to 3200% with both halves on the same spot, and its window can be enlarged to full screen. |
 
-Version 0.14.0 is the first published one: see the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest).
+The published version is 0.14.0: see the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest).
 
 <a name="main-features"></a>
 
@@ -126,6 +127,12 @@ Two versions side by side, with the differences in text and graphics marked and 
 Highlights, notes, stamps, pen, shapes and measurements to scale. Shown here with the dark theme.
 
 <p align="center"><img src="docs/en/dark.png" width="860" alt="A report open in the dark theme with the annotation tools: highlighter, note, stamp, pen and shapes"></p>
+
+#### <img src="docs/art/sign.svg" width="24" height="24" alt=""> Signatures in a signed PDF
+
+The *Signatures* panel lists who signed and the outcome of each check. From a signature you can go to its spot on the page, open the document as it was when it was signed, and view or save the certificate. The example uses test certificates, so the outcome is "not valid".
+
+<p align="center"><img src="docs/en/signatures.png" width="860" alt="A signed record with the Signatures panel on the left: two signers, the outcome of the checks, the Actions button, and the first signature framed on the page"></p>
 
 <a name="install"></a>
 
@@ -475,11 +482,12 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 
 | Versione | Cosa è cambiato |
 |---|---|
+| **0.14.1** | In un pannello *Firme* stretto i testi non vengono più tagliati a destra. Su `main`, non ancora in una versione pubblicata. |
 | **0.14.0** | Pannello *Firme*: da ogni firma di un PDF si va al suo punto nella pagina, si apre il documento com'era quando è stata messa, si vede e si salva il certificato. |
 | **0.13.0** | Strumento **Oggetti** in *Modifica*: linee, riquadri, disegni vettoriali e immagini già nella pagina si scelgono, si spostano, si ridimensionano, si ricolorano e si eliminano, con annulla. È scritto anche [cosa non sa fare](#limiti-noti). |
 | **0.12.4** | Il confronto prima e dopo di *Riduci il peso* ingrandisce dal 10% al 3200% con le due metà sullo stesso punto, e la finestra si allarga a tutto schermo. |
 
-La 0.14.0 è la prima versione pubblicata: vedi la [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest).
+La versione pubblicata è la 0.14.0: vedi la [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest).
 
 <a name="funzioni-principali"></a>
 
@@ -551,6 +559,12 @@ Due versioni affiancate, con le differenze nel testo e nella grafica segnate ed 
 Evidenziazioni, note, timbri, penna, forme e misure in scala. Qui con il tema scuro.
 
 <p align="center"><img src="docs/it/dark.png" width="860" alt="Una relazione aperta con il tema scuro e gli strumenti per annotare: evidenziatore, nota, timbro, penna e forme"></p>
+
+#### <img src="docs/art/sign.svg" width="24" height="24" alt=""> Le firme di un PDF firmato
+
+Il pannello *Firme* elenca chi ha firmato e l'esito di ogni controllo. Da una firma si va al suo punto nella pagina, si apre il documento com'era quando è stato firmato, si vede o si salva il certificato. L'esempio usa certificati di prova, quindi l'esito è «non valida».
+
+<p align="center"><img src="docs/it/signatures.png" width="860" alt="Un verbale firmato con il pannello Firme a sinistra: due firmatari, l'esito dei controlli, il pulsante Azioni e la prima firma incorniciata nella pagina"></p>
 
 <a name="installazione"></a>
 

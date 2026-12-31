@@ -122,8 +122,20 @@ jobs:
         run: |
           tag=v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' pergamena/__init__.py)
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          gh release view "$tag" >/dev/null 2>&1 ||
-            gh release create "$tag" --draft --title "Pergamena ${tag#v}" --notes-file RELEASE.md --target "$GITHUB_SHA"
+          # il testo della pagina nasce da packaging/release_notes.py: novità dall'ultima versione pubblicata
+          last=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+          since=${last#v}
+          if [[ -z $since || $since == "${tag#v}" ]]; then
+            python3 packaging/release_notes.py > notes.md
+          else
+            python3 packaging/release_notes.py --since "$since" > notes.md
+          fi
+          if draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null); then
+            # una bozza prende il testo nuovo; una versione già pubblicata non viene toccata
+            if [[ $draft == true ]]; then gh release edit "$tag" --notes-file notes.md; fi
+          else
+            gh release create "$tag" --draft --title "Pergamena ${tag#v}" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
   linux:
     needs: draft
     strategy:

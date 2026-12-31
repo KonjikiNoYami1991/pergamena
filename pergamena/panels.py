@@ -454,6 +454,20 @@ class CommentsPanel(QWidget):
         self._enable(self.list.currentRow())
 
 
+class _Press(QLabel):
+    """Titolo di una casella, che può andare a capo: un clic sul titolo vale come un clic sulla casella."""
+
+    def __init__(self, text: str, box: QCheckBox) -> None:
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setMinimumWidth(0)
+        self.box = box
+
+    def mouseReleaseEvent(self, e) -> None:
+        self.box.toggle()
+        self.box.setFocus()
+
+
 class _Tall(QWidget):
     """Contenuto di un'area che scorre: alto quanto serve ai testi che vanno a capo, alla larghezza che ha."""
 
@@ -529,9 +543,17 @@ class SignaturesPanel(QWidget):
         text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse
                                      | Qt.TextInteractionFlag.TextSelectableByKeyboard)
         text.hide()
-        switch = QCheckBox(title)
+        # la casella senza testo e il titolo in un'etichetta che va a capo: una casella con un titolo lungo
+        # allargherebbe tutto il pannello oltre lo spazio che ha, tagliando i testi a destra
+        switch = QCheckBox()
+        switch.setAccessibleName(title)
         switch.toggled.connect(text.setVisible)
-        self.body.addWidget(switch)
+        name = _Press(title, switch)
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(switch, 0, Qt.AlignmentFlag.AlignTop)
+        row.addWidget(name, 1)
+        self.body.addLayout(row)
         self.body.addWidget(text)
 
     def _actions(self, sig) -> None:
