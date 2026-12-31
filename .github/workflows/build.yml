@@ -36,6 +36,33 @@ jobs:
       - run: python -m pytest -q
         env:
           QT_QPA_PLATFORM: offscreen
+  # Il comando unico di installazione, provato su sistemi appena creati contro l'ultima versione pubblicata.
+  install:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:13
+            prepare: apt-get update -qq && apt-get install -y -qq curl ca-certificates
+          - image: ubuntu:24.04
+            prepare: apt-get update -qq && apt-get install -y -qq curl ca-certificates
+          - image: fedora:43
+            prepare: "true"
+          - image: archlinux:latest
+            prepare: pacman -Sy --noconfirm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Installa, prova e toglie
+        run: |
+          docker run --rm -v "$PWD/install.sh:/install.sh:ro" -e DEBIAN_FRONTEND=noninteractive "${{ matrix.image }}" bash -ec '
+            ${{ matrix.prepare }}
+            bash /install.sh
+            QT_QPA_PLATFORM=offscreen pergamena --selftest
+            bash /install.sh --uninstall
+            if command -v pergamena; then echo "pergamena è ancora installata"; exit 1; fi'
   desktop:
     strategy:
       fail-fast: false

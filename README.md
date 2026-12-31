@@ -54,7 +54,7 @@ are listed under [Network](#network). It is a young project by a single author: 
 | **0.13.0** | **Objects** tool in *Edit*: lines, boxes, vector drawings and images already on the page can be selected, moved, resized, recoloured and deleted, with undo. [What it cannot do](#known-limits) is listed too. |
 | **0.12.4** | The before/after comparison in *Reduce file size* zooms from 10% to 3200% with both halves on the same spot, and its window can be enlarged to full screen. |
 
-No release has been published yet: these versions are on the `main` branch.
+Version 0.14.0 is the first published one: see the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest).
 
 <a name="main-features"></a>
 
@@ -131,45 +131,103 @@ Highlights, notes, stamps, pen, shapes and measurements to scale. Shown here wit
 
 ### <img src="docs/art/install.svg" width="28" height="28" alt=""> Install
 
-Pergamena has no published release yet, so on every system it is installed from source. The script downloads
-[uv](https://docs.astral.sh/uv/), a private copy of Python and the libraries (about 250 MB), then checks that
-everything works. You do not need to install Python yourself.
+Pick your system. Each one has a single command that downloads and installs Pergamena, and a manual way for those
+who prefer to download the file themselves from the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest). Everything is 64-bit, and the
+files are not signed: read the note under each system.
 
-#### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 and 10 (64-bit)
+| System | One command | Or download |
+|---|---|---|
+| [Linux](#linux) | `curl … install.sh \| bash` | `.deb`, `.rpm` or `.pkg.tar.zst` |
+| [Windows](#windows) | `irm … install.ps1 \| iex` | portable `.zip` |
+| [macOS](#macos) | `curl … install.sh \| bash` | `.zip` with the app (blocked by Gatekeeper) |
 
-No administrator rights needed.
+<a name="linux"></a>
 
-```powershell
-irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
-```
+#### <img src="docs/art/linux.svg" width="24" height="24" alt=""> Linux
 
-Pergamena appears in the Start menu and under "Open with". To update, run the command again. To remove it:
-Settings > Apps.
-
-#### <img src="docs/art/mac.svg" width="24" height="24" alt=""> macOS 14 or later (Apple silicon)
+Paste this line in a terminal:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 ```
 
-The script builds `Pergamena.app` on your Mac and puts it in Applications. The app is not signed with an Apple
-certificate: it runs on the Mac that built it, while a copy moved to another Mac would be stopped by Gatekeeper.
+The script recognises the distribution family (Debian, Ubuntu and Mint; Fedora; Arch, Manjaro and EndeavourOS) and
+the processor (x86_64 or aarch64), downloads the right package of the latest version, checks its SHA-256 and
+installs it with your package manager, which asks for your password. Pergamena then appears in the applications menu.
 
-#### <img src="docs/art/linux.svg" width="24" height="24" alt=""> Linux (Debian, Fedora and Arch families, x86_64 and aarch64)
+- **Needs**: `curl`, and a 64-bit system with glibc 2.39 or later, that is Debian 13, Ubuntu 24.04, Mint 22,
+  Fedora 43, Arch, or later versions.
+- **Update**: run the same line again.
+- **Remove**: the same line with `--uninstall` at the end:
 
-Until a release is published, build the packages
-from source with Docker, then install the one for your distribution.
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash -s -- --uninstall
+  ```
+
+<details>
+<summary><b>By hand: download the package and install it</b></summary>
+
+Download from the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) the one file for your distribution, then run the one command
+that goes with it, in the folder where the file is. Files with `amd64` or `x86_64` in the name are for Intel and AMD
+processors, those with `arm64` or `aarch64` for ARM.
+
+Debian, Ubuntu, Mint (file ending in `.deb`):
 
 ```bash
-git clone https://github.com/KonjikiNoYami1991/pergamena && cd pergamena
-packaging/build-all.sh
-sudo apt install ./dist/pergamena_*.deb          # Debian 13, Ubuntu 24.04, Mint 22 and later
-sudo dnf install ./dist/pergamena-*.rpm          # Fedora 43 and later
-sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
+sudo apt install ./pergamena_*.deb
 ```
 
-Once a release exists, the same one-line `install.sh` command used on macOS recognises the distribution, downloads
-the latest package, checks it and installs it. A 64-bit system with glibc 2.39 or later is required.
+Fedora (file ending in `.rpm`):
+
+```bash
+sudo dnf install ./pergamena-*.rpm
+```
+
+Arch, Manjaro, EndeavourOS (file ending in `.pkg.tar.zst`):
+
+```bash
+sudo pacman -U ./pergamena-*.pkg.tar.zst
+```
+
+The Fedora package is not signed, so `dnf` may ask for confirmation.
+
+</details>
+
+<a name="windows"></a>
+
+#### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 and 10 (64-bit)
+
+Open PowerShell and paste this line. No administrator rights are needed.
+
+```powershell
+irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
+```
+
+The script downloads [uv](https://docs.astral.sh/uv/), a private copy of Python and the libraries (about 250 MB)
+into your user folder, then checks that everything works. Pergamena appears in the Start menu and under
+"Open with". To update, run the line again. To remove it: Settings > Apps.
+
+**Or download** `Pergamena-…-windows-x64.zip` from the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest), unzip it anywhere and open
+`pergamena.exe` inside the folder. Nothing is installed, and to remove it you delete the folder. The program is not
+signed, so the first time Windows SmartScreen shows a warning: choose "More info", then "Run anyway".
+
+<a name="macos"></a>
+
+#### <img src="docs/art/mac.svg" width="24" height="24" alt=""> macOS 14 or later (Apple silicon)
+
+Open Terminal and paste this line:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
+```
+
+The script builds `Pergamena.app` on your Mac and puts it in Applications; it takes a few minutes and needs Apple's
+command line tools (it tells you how to get them if they are missing). To update, run the line again. To remove it,
+drag the app to the Bin.
+
+This is the recommended way because the app is not signed with an Apple certificate: one built on your Mac runs,
+while the ready-made `Pergamena-…-macos-arm64.zip` on the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) is stopped by Gatekeeper
+when downloaded with a browser. There is no version for Intel Macs.
 
 #### <img src="docs/art/android.svg" width="24" height="24" alt=""> Android (phones and tablets, Android 8 and later)
 
@@ -178,19 +236,15 @@ look, reading, annotation, editing, scanning with OCR, signing and verification.
 simulated Android, never on a real device.
 
 <details>
-<summary><b>Processors, ready-made packages and optional programs</b></summary>
+<summary><b>Processors and optional programs</b></summary>
 
 Everything is 64-bit; there are no 32-bit builds.
 
 | System | Intel and AMD (x86_64) | 64-bit ARM |
 |---|---|---|
 | Linux | deb, rpm and Arch packages | deb, rpm and Arch packages (aarch64) |
-| Windows | `install.ps1`, or the portable folder | the same x64 build, emulated by Windows 11 on ARM |
+| Windows | `install.ps1`, or the portable zip | the same x64 build, emulated by Windows 11 on ARM |
 | macOS | not available: the libraries used are no longer published for Intel Macs | Apple silicon (M1 and later) |
-
-When a release is published it also contains `Pergamena-…-windows-x64.zip` (unzip anywhere and open
-`pergamena.exe`) and `Pergamena-…-macos-arm64.zip`. Neither is signed: Windows SmartScreen and Gatekeeper warn the
-first time. The Fedora package is not signed either.
 
 Some features use programs already on your system; when one is missing, Pergamena tells you how to get it.
 
@@ -201,6 +255,23 @@ Some features use programs already on your system; when one is missing, Pergamen
 
 Text recognition (Tesseract) is inside Pergamena with Italian and English; other languages are downloaded from the
 OCR window. On Arch, voice and PDF/A come with `sudo pacman -S speech-dispatcher espeak-ng ghostscript`.
+
+</details>
+
+<details>
+<summary><b>Building the Linux packages from source</b></summary>
+
+Only needed if you want to make the packages yourself. It requires Docker, `dpkg-deb` and `rpmbuild` (on Debian and
+Ubuntu: `sudo apt install docker.io dpkg-dev rpm`), and builds for the processor of the machine it runs on.
+
+```bash
+git clone https://github.com/KonjikiNoYami1991/pergamena
+cd pergamena
+packaging/build-all.sh
+```
+
+The three packages (`.deb`, `.rpm`, `.pkg.tar.zst`) end up in `dist/`; install the one for your distribution as
+described under "By hand" above.
 
 </details>
 
@@ -408,7 +479,7 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 | **0.13.0** | Strumento **Oggetti** in *Modifica*: linee, riquadri, disegni vettoriali e immagini già nella pagina si scelgono, si spostano, si ridimensionano, si ricolorano e si eliminano, con annulla. È scritto anche [cosa non sa fare](#limiti-noti). |
 | **0.12.4** | Il confronto prima e dopo di *Riduci il peso* ingrandisce dal 10% al 3200% con le due metà sullo stesso punto, e la finestra si allarga a tutto schermo. |
 
-Non c'è ancora una release pubblicata: queste versioni sono sul ramo `main`.
+La 0.14.0 è la prima versione pubblicata: vedi la [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest).
 
 <a name="funzioni-principali"></a>
 
@@ -485,44 +556,105 @@ Evidenziazioni, note, timbri, penna, forme e misure in scala. Qui con il tema sc
 
 ### <img src="docs/art/install.svg" width="28" height="28" alt=""> Installazione
 
-Pergamena non ha ancora una versione pubblicata, quindi su ogni sistema si installa dai sorgenti. Lo script scarica
-[uv](https://docs.astral.sh/uv/), una copia privata di Python e le librerie (circa 250 MB), poi controlla che tutto
-funzioni. Python non va installato a mano.
+Scegli il tuo sistema. Per ognuno c'è un solo comando che scarica e installa Pergamena, e una via manuale per chi
+preferisce scaricare il file dalla [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest). Tutto è a 64 bit, e i file non sono
+firmati: leggi la nota sotto ogni sistema.
 
-#### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 e 10 (64 bit)
+| Sistema | Un solo comando | Oppure scarichi |
+|---|---|---|
+| [Linux](#linux-it) | `curl … install.sh \| bash` | `.deb`, `.rpm` o `.pkg.tar.zst` |
+| [Windows](#windows-it) | `irm … install.ps1 \| iex` | `.zip` portatile |
+| [macOS](#macos-it) | `curl … install.sh \| bash` | `.zip` con l'app (bloccata da Gatekeeper) |
 
-Senza diritti di amministratore.
+<a name="linux-it"></a>
 
-```powershell
-irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
-```
+#### <img src="docs/art/linux.svg" width="24" height="24" alt=""> Linux
 
-Pergamena compare nel menu Start e in «Apri con». Per aggiornare ripeti il comando. Per toglierla: Impostazioni > App.
-
-#### <img src="docs/art/mac.svg" width="24" height="24" alt=""> macOS 14 o successivo (Apple silicon)
+Incolla questa riga in un terminale:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 ```
 
-Lo script crea `Pergamena.app` sul tuo Mac e la mette in Applicazioni. L'app non è firmata con un certificato Apple:
-funziona sul Mac che l'ha creata, mentre una copia portata su un altro Mac verrebbe bloccata da Gatekeeper.
+Lo script riconosce la famiglia della distribuzione (Debian, Ubuntu e Mint; Fedora; Arch, Manjaro ed EndeavourOS) e
+il processore (x86_64 o aarch64), scarica il pacchetto giusto dell'ultima versione, ne controlla l'impronta SHA-256
+e lo installa con il gestore dei pacchetti, che ti chiede la password. Poi Pergamena compare nel menu delle
+applicazioni.
 
-#### <img src="docs/art/linux.svg" width="24" height="24" alt=""> Linux (famiglie Debian, Fedora e Arch, x86_64 e aarch64)
+- **Serve**: `curl`, e un sistema a 64 bit con glibc 2.39 o successiva, cioè Debian 13, Ubuntu 24.04, Mint 22,
+  Fedora 43, Arch, o versioni successive.
+- **Aggiornare**: ripeti la stessa riga.
+- **Togliere**: la stessa riga con `--uninstall` in fondo:
 
-Finché non c'è una versione pubblicata, i pacchetti si
-creano dai sorgenti con Docker, poi si installa quello della propria distribuzione.
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash -s -- --uninstall
+  ```
+
+<details>
+<summary><b>A mano: scarica il pacchetto e installalo</b></summary>
+
+Scarica dalla [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) il solo file della tua distribuzione, poi lancia il solo
+comando che lo riguarda, nella cartella in cui si trova il file. I file con `amd64` o `x86_64` nel nome sono per i
+processori Intel e AMD, quelli con `arm64` o `aarch64` per ARM.
+
+Debian, Ubuntu, Mint (file che finisce in `.deb`):
 
 ```bash
-git clone https://github.com/KonjikiNoYami1991/pergamena && cd pergamena
-packaging/build-all.sh
-sudo apt install ./dist/pergamena_*.deb          # Debian 13, Ubuntu 24.04, Mint 22 e successivi
-sudo dnf install ./dist/pergamena-*.rpm          # Fedora 43 e successive
-sudo pacman -U ./dist/pergamena-*.pkg.tar.zst    # Arch, Manjaro, EndeavourOS
+sudo apt install ./pergamena_*.deb
 ```
 
-Quando esisterà una versione, lo stesso comando `install.sh` usato su macOS riconoscerà la distribuzione, scaricherà
-l'ultimo pacchetto, lo controllerà e lo installerà. Serve un sistema a 64 bit con glibc 2.39 o successiva.
+Fedora (file che finisce in `.rpm`):
+
+```bash
+sudo dnf install ./pergamena-*.rpm
+```
+
+Arch, Manjaro, EndeavourOS (file che finisce in `.pkg.tar.zst`):
+
+```bash
+sudo pacman -U ./pergamena-*.pkg.tar.zst
+```
+
+Il pacchetto Fedora non è firmato, quindi `dnf` può chiedere una conferma.
+
+</details>
+
+<a name="windows-it"></a>
+
+#### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 e 10 (64 bit)
+
+Apri PowerShell e incolla questa riga. Non servono diritti di amministratore.
+
+```powershell
+irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
+```
+
+Lo script scarica [uv](https://docs.astral.sh/uv/), una copia privata di Python e le librerie (circa 250 MB) nella
+tua cartella utente, poi controlla che tutto funzioni. Pergamena compare nel menu Start e in «Apri con». Per
+aggiornare ripeti la riga. Per toglierla: Impostazioni > App.
+
+**Oppure scarica** `Pergamena-…-windows-x64.zip` dalla [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest), estrailo dove vuoi e
+apri `pergamena.exe` dentro la cartella. Non si installa nulla, e per toglierla basta cancellare la cartella. Il
+programma non è firmato, quindi la prima volta Windows SmartScreen mostra un avviso: scegli «Ulteriori
+informazioni», poi «Esegui comunque».
+
+<a name="macos-it"></a>
+
+#### <img src="docs/art/mac.svg" width="24" height="24" alt=""> macOS 14 o successivo (Apple silicon)
+
+Apri il Terminale e incolla questa riga:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
+```
+
+Lo script crea `Pergamena.app` sul tuo Mac e la mette in Applicazioni; ci vogliono alcuni minuti e servono gli
+strumenti a riga di comando di Apple (se mancano, dice come averli). Per aggiornare ripeti la riga. Per toglierla,
+trascina l'app nel Cestino.
+
+È la via consigliata perché l'app non è firmata con un certificato Apple: quella creata sul tuo Mac funziona,
+mentre `Pergamena-…-macos-arm64.zip` già pronta nella [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) viene fermata da
+Gatekeeper quando la si scarica con un browser. Non esiste una versione per i Mac Intel.
 
 #### <img src="docs/art/android.svg" width="24" height="24" alt=""> Android (telefoni e tablet, da Android 8)
 
@@ -531,7 +663,7 @@ aspetto, lettura, annotazioni, modifica, scansione con OCR, firma e verifica. È
 simulato, mai su un dispositivo vero.
 
 <details>
-<summary><b>Processori, pacchetti già pronti e programmi facoltativi</b></summary>
+<summary><b>Processori e programmi facoltativi</b></summary>
 
 Tutto è a 64 bit; non esistono versioni a 32 bit.
 
@@ -540,10 +672,6 @@ Tutto è a 64 bit; non esistono versioni a 32 bit.
 | Linux | pacchetti deb, rpm e Arch | pacchetti deb, rpm e Arch (aarch64) |
 | Windows | `install.ps1`, oppure la cartella portatile | la stessa versione x64, che Windows 11 per ARM fa girare in emulazione |
 | macOS | non previsto: le librerie usate non si pubblicano più per i Mac Intel | Apple silicon (M1 e successivi) |
-
-Quando una versione viene pubblicata contiene anche `Pergamena-…-windows-x64.zip` (si scompatta dove vuoi e si apre
-`pergamena.exe`) e `Pergamena-…-macos-arm64.zip`. Nessuno dei due è firmato: Windows SmartScreen e Gatekeeper
-avvisano alla prima apertura. Nemmeno il pacchetto Fedora è firmato.
 
 Alcune funzioni usano programmi già presenti nel sistema; se ne manca uno, Pergamena dice come averlo.
 
@@ -554,6 +682,23 @@ Alcune funzioni usano programmi già presenti nel sistema; se ne manca uno, Perg
 
 Il riconoscimento del testo (Tesseract) è già dentro Pergamena con italiano e inglese; le altre lingue si scaricano
 dalla finestra dell'OCR. Su Arch voce e PDF/A arrivano con `sudo pacman -S speech-dispatcher espeak-ng ghostscript`.
+
+</details>
+
+<details>
+<summary><b>Creare i pacchetti Linux dai sorgenti</b></summary>
+
+Serve solo se vuoi costruire i pacchetti da te. Richiede Docker, `dpkg-deb` e `rpmbuild` (su Debian e Ubuntu:
+`sudo apt install docker.io dpkg-dev rpm`), e crea i pacchetti per il processore della macchina su cui gira.
+
+```bash
+git clone https://github.com/KonjikiNoYami1991/pergamena
+cd pergamena
+packaging/build-all.sh
+```
+
+I tre pacchetti (`.deb`, `.rpm`, `.pkg.tar.zst`) finiscono in `dist/`; installa quello della tua distribuzione come
+descritto in «A mano» qui sopra.
 
 </details>
 
