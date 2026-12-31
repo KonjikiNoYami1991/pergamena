@@ -151,7 +151,7 @@ Paste this line in a terminal:
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 ```
 
-The script recognises the distribution family (Debian, Ubuntu and Mint; Fedora; Arch, Manjaro and EndeavourOS) and
+The script recognises the distribution family (Debian, Ubuntu and Mint; Fedora; Arch, CachyOS, Manjaro and EndeavourOS) and
 the processor (x86_64 or aarch64), downloads the right package of the latest version, checks its SHA-256 and
 installs it with your package manager, which asks for your password. Pergamena then appears in the applications menu.
 
@@ -410,9 +410,9 @@ The network is used only for the things below; the document itself is not sent:
 
 | System | Tested |
 |---|---|
-| Linux x86_64 | the whole test suite, OCR, conversions, PDF/A, packages for the Debian family |
+| Linux x86_64 | the whole test suite, OCR, conversions, PDF/A, the one-command install on new Debian 13, Ubuntu 24.04, Fedora 43 and Arch systems at every change |
 | Linux aarch64, Windows x64, macOS arm64 | packages built on GitHub, with the test suite and the built-in self-check run on those machines |
-| In people's hands | installed by the author on a Windows PC and on a Mac; no systematic manual testing; screen readers, printers and audio not tried |
+| In people's hands | installed by the author on a Windows PC, on a Mac and on CachyOS (Arch family, with the one command); no systematic manual testing; screen readers, printers and audio not tried |
 
 <a name="development-and-translations"></a>
 
@@ -576,7 +576,7 @@ Incolla questa riga in un terminale:
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.sh | bash
 ```
 
-Lo script riconosce la famiglia della distribuzione (Debian, Ubuntu e Mint; Fedora; Arch, Manjaro ed EndeavourOS) e
+Lo script riconosce la famiglia della distribuzione (Debian, Ubuntu e Mint; Fedora; Arch, CachyOS, Manjaro ed EndeavourOS) e
 il processore (x86_64 o aarch64), scarica il pacchetto giusto dell'ultima versione, ne controlla l'impronta SHA-256
 e lo installa con il gestore dei pacchetti, che ti chiede la password. Poi Pergamena compare nel menu delle
 applicazioni.
@@ -844,9 +844,9 @@ La rete serve solo a queste cose; il documento in sé non viene inviato:
 
 | Sistema | Provato |
 |---|---|
-| Linux x86_64 | tutte le prove automatiche, OCR, conversioni, PDF/A, pacchetti per la famiglia Debian |
+| Linux x86_64 | tutte le prove automatiche, OCR, conversioni, PDF/A, il comando unico di installazione su sistemi Debian 13, Ubuntu 24.04, Fedora 43 e Arch appena creati, a ogni modifica |
 | Linux aarch64, Windows x64, macOS arm64 | pacchetti costruiti su GitHub, con le prove automatiche e il controllo interno eseguiti su quelle macchine |
-| In mano alle persone | installata dall'autore su un PC Windows e su un Mac; nessuna prova manuale sistematica; screen reader, stampanti e audio non provati |
+| In mano alle persone | installata dall'autore su un PC Windows, su un Mac e su CachyOS (famiglia Arch, con il comando unico); nessuna prova manuale sistematica; screen reader, stampanti e audio non provati |
 
 <a name="sviluppo-e-traduzioni"></a>
 
