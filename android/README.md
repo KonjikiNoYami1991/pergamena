@@ -130,17 +130,53 @@ The app follows the device language. It can be changed in Settings or, from Andr
 
 ### <img src="../docs/art/install.svg" width="28" height="28" alt=""> Install
 
-There is no published release yet and the app is not in any store. For now the way to get it is to build it, or to take the
-debug APK that GitHub Actions attaches to each run of the "Android" workflow (visible to those who can sign in to the repository):
+**There is nothing ready to download yet.** No APK has been published and the app is not in any store, so for now
+installing it means building it yourself on a computer. That takes about half an hour the first time and some familiarity
+with developer tools. If that is not for you, the honest advice is to wait for a published version.
+
+#### 1. Build the APK
+
+You need a computer (Linux, macOS or Windows) with:
+
+- [Git](https://git-scm.com/), to download the source;
+- [Android Studio](https://developer.android.com/studio), which brings the JDK and the Android SDK with it. Without Android Studio:
+  JDK 21 and the Android SDK with platform 36, and the `ANDROID_HOME` variable pointing to the SDK;
+- an internet connection: the first build downloads the libraries.
 
 ```sh
-cd android
-./gradlew assembleDebug          # APK in app/build/outputs/apk/debug
-./gradlew testDebugUnitTest      # tests
+git clone https://github.com/KonjikiNoYami1991/pergamena
+cd pergamena/android
+./gradlew assembleDebug
 ```
 
-You need JDK 21, the Android 36 SDK and a connection to download the libraries. The tests that open PDFs need MuPDF built for
-the computer: `tools/mupdf-host.sh <folder>` builds it, then add `-Pmupdf=<folder>/build/java/release`. Without it they are skipped.
+On Windows the last line is `gradlew.bat assembleDebug`. With Android Studio you can instead open the `android` folder and press Run.
+
+The APKs appear in `app/build/outputs/apk/debug`. Take the one with `arm64-v8a` in its name (`app-arm64-v8a-debug.apk`), which fits almost every phone and tablet
+from 2017 onwards and is the only one with text recognition; the one with `universal` in its name works on every processor but is larger.
+
+#### 2. Put it on the device
+
+Either of the two:
+
+- **With a cable.** On the device turn on Developer options and USB debugging, connect it and run
+  `adb install app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (`adb` comes with the Android SDK).
+- **Without a cable.** Copy the APK to the device, open it from the file manager and allow that app to install unknown apps
+  when Android asks.
+
+This is a debug build signed with a key made on your computer: it works, but it is not a published version, and an APK built
+on another computer cannot update it (uninstall first). Installing on a real device has **not been tested** by the author.
+
+#### For developers: run the tests
+
+Not needed to use the app.
+
+```sh
+./gradlew testDebugUnitTest
+```
+
+The tests that open PDFs need MuPDF built for the computer: `tools/mupdf-host.sh <folder>` builds it (Linux, with a C compiler
+and the FreeType and OpenSSL headers), then add `-Pmupdf=<folder>/build/java/release` to the line above. Without it those tests are skipped.
+`./gradlew connectedDebugAndroidTest` runs six more tests on a connected device or emulator.
 
 <a name="limits"></a>
 
@@ -292,17 +328,53 @@ L'app segue la lingua del dispositivo. Si cambia da Impostazioni oppure, da Andr
 
 ### <img src="../docs/art/install.svg" width="28" height="28" alt=""> Installare
 
-Non c'è ancora una versione pubblicata e l'app non è in nessun negozio. Per ora si ottiene compilandola, oppure prendendo l'APK
-di prova che GitHub Actions allega a ogni esecuzione del workflow «Android» (visibile a chi può accedere al repository):
+**Per ora non c'è niente di pronto da scaricare.** Nessun APK è stato pubblicato e l'app non è in nessun negozio, quindi
+oggi installarla vuol dire compilarla da sé su un computer. La prima volta serve una mezz'ora e un po' di confidenza con gli
+strumenti da sviluppatore. Se non fa per te, il consiglio onesto è aspettare una versione pubblicata.
+
+#### 1. Costruire l'APK
+
+Serve un computer (Linux, macOS o Windows) con:
+
+- [Git](https://git-scm.com/), per scaricare i sorgenti;
+- [Android Studio](https://developer.android.com/studio), che porta con sé il JDK e l'SDK di Android. Senza Android Studio:
+  JDK 21 e l'SDK di Android con la piattaforma 36, e la variabile `ANDROID_HOME` che indica l'SDK;
+- una connessione a internet: la prima costruzione scarica le librerie.
 
 ```sh
-cd android
-./gradlew assembleDebug          # APK in app/build/outputs/apk/debug
-./gradlew testDebugUnitTest      # prove
+git clone https://github.com/KonjikiNoYami1991/pergamena
+cd pergamena/android
+./gradlew assembleDebug
 ```
 
-Servono JDK 21, l'SDK di Android 36 e una connessione per scaricare le librerie. Le prove che aprono PDF hanno bisogno di MuPDF
-compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>`, poi si aggiunge `-Pmupdf=<cartella>/build/java/release`. Senza, vengono saltate.
+Su Windows l'ultima riga è `gradlew.bat assembleDebug`. Con Android Studio si può invece aprire la cartella `android` e premere Run.
+
+Gli APK compaiono in `app/build/outputs/apk/debug`. Va preso quello con `arm64-v8a` nel nome (`app-arm64-v8a-debug.apk`), adatto a quasi tutti i telefoni e tablet
+dal 2017 in poi e l'unico con il riconoscimento del testo; quello con `universal` nel nome funziona su ogni processore ma pesa di più.
+
+#### 2. Metterlo sul dispositivo
+
+Uno dei due modi:
+
+- **Con il cavo.** Sul dispositivo si attivano le Opzioni sviluppatore e il Debug USB, lo si collega e si lancia
+  `adb install app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` (`adb` fa parte dell'SDK di Android).
+- **Senza cavo.** Si copia l'APK sul dispositivo, lo si apre dal gestore dei file e si permette a quell'app di installare
+  app sconosciute quando Android lo chiede.
+
+È una versione di prova firmata con una chiave creata sul tuo computer: funziona, ma non è una versione pubblicata, e un APK
+costruito su un altro computer non la può aggiornare (va prima disinstallata). L'installazione su un dispositivo vero **non è stata provata** dall'autore.
+
+#### Per chi sviluppa: eseguire le prove
+
+Non serve per usare l'app.
+
+```sh
+./gradlew testDebugUnitTest
+```
+
+Le prove che aprono PDF hanno bisogno di MuPDF compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>` (Linux, con un
+compilatore C e i file di sviluppo di FreeType e OpenSSL), poi si aggiunge `-Pmupdf=<cartella>/build/java/release` alla riga qui sopra.
+Senza, quelle prove vengono saltate. `./gradlew connectedDebugAndroidTest` esegue altre sei prove su un dispositivo collegato o un emulatore.
 
 <a name="limiti"></a>
 
