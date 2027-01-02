@@ -74,6 +74,7 @@ param([switch]$Uninstall)
                 if ($left -and $left.ValueCount -eq 0 -and $left.SubKeyCount -eq 0) { Remove-Item -LiteralPath $path }
             }
         }
+        if ($known) { $known.Close() }
         $own = @($progIds | Select-Object -Unique | ForEach-Object { "$classes\$_" })
         foreach ($path in $own + $application + $appPath + 'HKCU:\Software\Pergamena' + $entry) {
             if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }

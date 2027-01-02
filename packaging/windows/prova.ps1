@@ -43,7 +43,7 @@ function Setup([string]$Version, [string[]]$Arguments, [bool]$Works = $true) {
 function Package([string]$Version) { '"{0}"' -f (Join-Path $Dist "Pergamena-$Version-windows-x64.msi") }
 function Value([string]$Key, [string]$Name) {
     $item = Get-Item -LiteralPath "Registry::$Key" -ErrorAction SilentlyContinue
-    if ($item) { $item.GetValue($Name) }
+    if ($item) { $item.GetValue($Name); $item.Close() }       # una chiave tenuta aperta non si lascia cancellare
 }
 function Selftest([string]$Folder) {
     $out = Join-Path $logs 'selftest.txt'
@@ -54,7 +54,7 @@ function Selftest([string]$Folder) {
 }
 function Installed([string]$Hive) {      # versioni elencate in Impostazioni > App
     @(Get-ChildItem "Registry::$Hive\$uninstall" -ErrorAction SilentlyContinue |
-        Where-Object { $_.GetValue('DisplayName') -eq 'Pergamena' } | ForEach-Object { $_.GetValue('DisplayVersion') })
+        Where-Object { $_.GetValue('DisplayName') -eq 'Pergamena' } | ForEach-Object { $_.GetValue('DisplayVersion'); $_.Close() })
 }
 $kinds = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'tipi.json') | ConvertFrom-Json -AsHashtable
 $kinds.Remove('_')
@@ -89,6 +89,7 @@ function Clean([string]$Hive, [string]$Folder) {
     Assert ($null -eq (Value "$Hive\Software\RegisteredApplications" 'Pergamena')) 'tolta dalle app predefinite'
 }
 function Remove-Setup([string]$Folder) {
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers()
     $done = Start-Process (Join-Path $Folder 'unins000.exe') '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
     Assert ($done.ExitCode -eq 0) "disinstallatore di $Folder"
     for ($i = 0; $i -lt 20 -and (Test-Path $Folder); $i++) { Start-Sleep -Milliseconds 500 }
