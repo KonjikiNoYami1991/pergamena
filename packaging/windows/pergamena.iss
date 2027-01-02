@@ -123,11 +123,12 @@ Source: "..\..\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Pergamena"; Filename: "{app}\pergamena.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppKey}"
 Name: "{autodesktop}\Pergamena"; Filename: "{app}\pergamena.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppKey}"; Tasks: desktop
 
+[Registry]
+; per prima: il disinstallatore va dall'ultima riga alla prima, e questa chiave si toglie solo quando è vuota
+Root: HKA; Subkey: "Software\Pergamena"; Flags: uninsdeletekeyifempty
+
 ; registrazione dei tipi di file: messaggi e righe di registro creati da tipi.py
 #include Types
-
-[Registry]
-Root: HKA; Subkey: "Software\Pergamena"; Flags: uninsdeletekeyifempty
 
 [Run]
 Filename: "{app}\pergamena.exe"; Description: "{cm:LaunchProgram,Pergamena}"; Flags: nowait postinstall skipifsilent runasoriginaluser
