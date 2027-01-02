@@ -11,8 +11,8 @@ android {
         applicationId = "io.github.pergamena_pdf.pergamena"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.5.0"
+        versionCode = 9
+        versionName = "0.6.0"
         // Solo per le prove sull'emulatore: nell'app non entra nessuna libreria AndroidX.
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

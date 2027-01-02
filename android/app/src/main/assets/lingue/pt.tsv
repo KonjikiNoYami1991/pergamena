@@ -523,7 +523,10 @@ Foto non leggibile	Foto ilegível
 Foglio {0} di {1}	Folha {0} de {1}
 Fotocamera	Câmera
 Galleria	Galeria
+Foglio {0} di {1}, {2}	Folha {0} de {1}, {2}
 Foglio {0}, {1}	Folha {0}, {1}
+Foglio precedente	Folha anterior
+Foglio successivo	Folha seguinte
 Metti i quattro angoli sui bordi del foglio.	Coloque os quatro cantos nas margens da folha.
 Tutta la foto	Toda a foto
 Va bene così	Está bem assim
@@ -532,10 +535,9 @@ Fotografa un altro foglio	Fotografar outra folha
 Aggiungi foto dalla galleria	Adicionar fotos da galeria
 Bordi	Margens
 Correggi i bordi	Corrigir as margens
-Prima	Anterior
-Foglio precedente	Folha anterior
-Dopo	Seguinte
-Foglio successivo	Folha seguinte
+Ingrandisci il foglio	Ampliar a folha
+Riduci	Reduzir
+Riduci il foglio	Reduzir a folha
 Elimina questo foglio	Excluir esta folha
 Scansione {0}	Digitalização {0}
 Nome	Nome
@@ -547,6 +549,7 @@ Non riuscito	Falhou
 Buttare la scansione?	Descartar a digitalização?
 Il foglio fotografato andrà perso.	A folha fotografada será perdida.
 I {0} fogli fotografati andranno persi.	As {0} folhas fotografadas serão perdidas.
+Ingrandimento {0} per cento	Ampliação {0} por cento
 in alto a sinistra	em cima à esquerda
 in alto a destra	em cima à direita
 in basso a destra	embaixo à direita

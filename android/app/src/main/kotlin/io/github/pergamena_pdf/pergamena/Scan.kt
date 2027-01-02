@@ -35,7 +35,10 @@ object Scan {
         val (r, v, u) = Triple(middle(16), middle(8), middle(0))
         val g = IntArray(w * h) { px[it].let { c -> min(255, (Math.abs((c shr 16 and 255) - r) + Math.abs((c shr 8 and 255) - v) + Math.abs((c and 255) - u)) / 2) } }
         // Una soglia bassa prende anche le fasce scure del foglio, una alta regge i tavoli venati: vince il foglio più grande.
-        return listOf(14, 26, 45, otsu(g)).mapNotNull { sheet(g, w, h, it) }.maxByOrNull { it.second }?.first ?: all
+        val blob = listOf(14, 26, 45, otsu(g)).mapNotNull { sheet(g, w, h, it) }.maxByOrNull { it.second }?.first
+        // I bordi sono più precisi e reggono tavoli difficili; la macchia di colore resta quando i bordi non convincono.
+        val edges = runCatching { SheetEdges.find(b) }.getOrNull()
+        return edges?.takeIf { it.second >= SURE || blob == null && it.second >= SURE * .7f }?.first ?: blob ?: all
     }
 
     /** I quattro angoli della macchia più grande oltre la soglia e la sua area, se ha davvero la forma di un foglio. */
@@ -66,6 +69,8 @@ object Scan {
         val area = q.indices.sumOf { i -> q[i].let { a -> q[(i + 1) % 4].let { c -> (a.x * c.y - c.x * a.y).toDouble() } } } / 2 * w * h
         return if (area > 0 && best.size / area in .8..1.1) q to area else null
     }
+
+    private const val SURE = .45f
 
     private fun otsu(g: IntArray): Int {
         val hist = IntArray(256)

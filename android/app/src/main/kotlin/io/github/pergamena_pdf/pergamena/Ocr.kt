@@ -142,8 +142,19 @@ class Tesseract(ctx: Context, languages: String) : Recognizer {
     }
 }
 
-/** Vero se la pagina è un'immagine senza testo: quelle da passare all'OCR. */
-fun Engine.needsOcr(i: Int): Boolean = pieces(i).sumOf { it.text.length } < 20 && inked(i) != null
+/**
+ * Vero se nella pagina c'è qualcosa da leggere che non è ancora testo: una pagina che è tutta un'immagine, oppure
+ * un'immagine (una schermata, una foto, una figura) dentro una pagina che per il resto il testo lo ha già.
+ */
+fun Engine.needsOcr(i: Int): Boolean = pieces(i).let { p -> p.sumOf { it.text.length } < 20 && inked(i) != null || unread(i, p.map { it.box }).isNotEmpty() }
+
+/** Le immagini abbastanza grandi da contenere scritte e su cui non c'è ancora nessun testo. */
+private fun Engine.unread(i: Int, text: List<Box>): List<Box> {
+    val (w, h) = size(i)
+    return pictures(i).map { it.box }.filter { b ->
+        b.width > 60 && b.height > 24 && b.width * b.height > w * h * .015f && text.none { b.contains((it.x0 + it.x1) / 2, (it.y0 + it.y1) / 2) }
+    }
+}
 
 private fun Engine.gray(i: Int, k: Float): Gray {
     val (w, h) = size(i)
@@ -174,7 +185,15 @@ fun Engine.recognize(i: Int, r: Recognizer): Int {
         r.read(g.px, g.w, g.h).filter { it.text.isNotBlank() }.let { l -> if (l.isEmpty()) 0f else l.map { it.confidence }.average().toFloat() }
     }
     val m = ready.toSource
-    val words = r.read(ready.image.px, ready.image.w, ready.image.h).filter { it.confidence > 25 && it.text.isNotBlank() && it.box.height > 3 }
+    // Dove il testo c'è già non se ne aggiunge un secondo: si tengono solo le parole lette dentro le immagini.
+    val old = pieces(i).map { it.box }
+    val words = r.read(ready.image.px, ready.image.w, ready.image.h).filter { it.confidence > 25 && it.text.isNotBlank() && it.box.height > 3 }.filter { s ->
+        val cx = (s.box.x0 + s.box.x1) / 2
+        val cy = (s.box.y0 + s.box.y1) / 2
+        val x = (m[0] * cx + m[2] * cy + m[4]) / k
+        val y = (m[1] * cx + m[3] * cy + m[5]) / k
+        old.none { it.contains(x, y, 1f) }
+    }
     if (words.isEmpty()) return 0
     // Le parole della stessa riga prendono la stessa linea di base e lo stesso corpo, così si selezionano insieme.
     val lines = ArrayList<ArrayList<Seen>>()

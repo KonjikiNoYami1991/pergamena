@@ -30,9 +30,11 @@ Un lettore ed editor PDF per telefoni e tablet, parte di [Pergamena](../README.m
 
 ## English
 
-Version 0.5.0, for Android 8 and later. It is an early version by a single author: it has been tested on a simulated
-Android and on emulators, but **never on a real device**, so expect rough edges. Read [Limits](#limits) and
-[What has been tested](#what-has-been-tested) before relying on it.
+Version 0.6.0, for Android 8 and later. It is an early version by a single author: it has been tested on a simulated
+Android and on emulators, and installed on one real phone, where most functions have not been checked yet, so expect
+rough edges. Read [Limits](#limits) and [What has been tested](#what-has-been-tested) before relying on it.
+
+There is no version for iPhone or iPad; the main README explains [why](../README.md#iphone-and-ipad).
 
 Documents stay on the device. There is no data collection. The only permission is network access, used only on request:
 to check whether a signing certificate was revoked, and to download extra languages for text recognition.
@@ -59,7 +61,7 @@ to check whether a signing certificate was revoked, and to download extra langua
 <td width="50%" valign="top"><img src="../docs/art/edit.svg" width="40" height="40" alt=""><br><b>Editing</b><br>Rewrite a paragraph in place and change its size, weight, colour and position. Move, resize, replace, remove and add images.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/scan.svg" width="40" height="40" alt=""><br><b>Scanning</b><br>Photos taken with the device camera app; sheet edges are detected and can be corrected; several sheets go into one PDF.</td>
+<td width="50%" valign="top"><img src="docs/art/scan.svg" width="40" height="40" alt=""><br><b>Scanning</b><br>Photos taken with the device camera app; sheet edges are detected and can be corrected; several sheets go into one PDF, and you move between them by swiping or with the arrows. Images (JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP, TIFF) open as one-page PDFs.</td>
 <td width="50%" valign="top"><img src="../docs/art/ocr.svg" width="40" height="40" alt=""><br><b>Recognising text</b><br>Tesseract 5.5, offline. Italian and English are included, twelve more languages can be downloaded. 64-bit ARM only.</td>
 </tr>
 <tr>
@@ -180,7 +182,7 @@ Not needed to use the app.
 
 The tests that open PDFs need MuPDF built for the computer: `tools/mupdf-host.sh <folder>` builds it (Linux, with a C compiler
 and the FreeType and OpenSSL headers), then add `-Pmupdf=<folder>/build/java/release` to the line above. Without it those tests are skipped.
-`./gradlew connectedDebugAndroidTest` runs six more tests on a connected device or emulator.
+`./gradlew connectedDebugAndroidTest` runs seven more tests on a connected device or emulator.
 
 <a name="limits"></a>
 
@@ -206,14 +208,16 @@ and the FreeType and OpenSSL headers), then add `-Pmupdf=<folder>/build/java/rel
 
 | | |
 |---|---|
-| PDF engine, editor, signatures, revocation, scanning, office documents, screens | 105 tests with Robolectric (simulated Android 16) and MuPDF built for the computer |
+| PDF engine, editor, signatures, revocation, scanning, office documents, screens | 110 tests with Robolectric (simulated Android 16) and MuPDF built for the computer |
 | Signatures created by the app | also accepted by Poppler (`pdfsig`) and OpenSSL |
 | Languages | every screen and dialog opened in each language on a narrow phone with enlarged fonts, checking for clipped text and text left in Italian |
 | Text recognition | with desktop Tesseract; the Android library has **not** been run (it exists only for ARM, the emulators are x86_64) |
 | Test APK | built and signed with alternative tools, because Google's SDK was not available where the app is developed |
-| Build with Gradle and the official plugin | on GitHub Actions at every change to `android/`: the debug APK is built and the tests above are run (six are skipped there: they need desktop Tesseract, a sample file or the network) |
-| Emulators with Android 8 and Android 15 (x86_64), on GitHub Actions | six tests: MuPDF's native library, office documents, charts, signing and verifying, device language, opening a PDF in the reader |
-| Real phone or tablet; Android versions other than 8, 15 and the simulated 16 | **not tested** |
+| Build with Gradle and the official plugin | on GitHub Actions at every change to `android/`: the debug APK is built and the tests above are run (some are skipped there: they need desktop Tesseract, a sample file or the network) |
+| Emulators with Android 8 and Android 15 (x86_64), on GitHub Actions | seven tests: MuPDF's native library, office documents, charts, signing and verifying, device language, opening a PDF in the reader, images |
+| Sheet edge detection | ten synthetic photos (wood, tiles, shadows, paper almost the colour of the table, sheet leaving the frame); not measured on real photos |
+| Real phone | version 0.5.0 installed and opened on one phone; there, images did not open, which 0.6.0 fixes; the fix has not been confirmed on the phone yet |
+| Tablets; Android versions other than 8, 15 and the simulated 16; HEIC and AVIF files (only WebP was decoded in tests) | **not tested** |
 | Camera, voice, printing, stylus, TalkBack in use, revocation with real authorities | **not tested** |
 
 The source layout is described [further down](#come-è-fatta), in Italian; the licences are in the [table at the end](#licenses--licenze).
@@ -229,9 +233,12 @@ The source layout is described [further down](#come-è-fatta), in Italian; the l
 
 ## Italiano
 
-Versione 0.5.0, per Android 8 e successivi. È una versione iniziale, di un solo autore: è stata provata con un Android
-simulato e su emulatori, ma **mai su un dispositivo vero**, quindi qualche spigolo c'è di sicuro. Prima di farci affidamento
-conviene leggere [Limiti](#limiti) e [Che cosa è stato provato](#che-cosa-è-stato-provato).
+Versione 0.6.0, per Android 8 e successivi. È una versione iniziale, di un solo autore: è stata provata con un Android
+simulato e su emulatori, e installata su un solo telefono vero, dove quasi tutte le funzioni restano da verificare, quindi
+qualche spigolo c'è di sicuro. Prima di farci affidamento conviene leggere [Limiti](#limiti) e
+[Che cosa è stato provato](#che-cosa-è-stato-provato).
+
+Non esiste una versione per iPhone o iPad; il README principale spiega [perché](../README.md#iphone-e-ipad).
 
 I documenti restano sul dispositivo. Non c'è raccolta di dati. L'unico permesso è la rete, usata solo su richiesta:
 per controllare se un certificato di firma è stato revocato e per scaricare altre lingue per il riconoscimento del testo.
@@ -261,7 +268,7 @@ per controllare se un certificato di firma è stato revocato e per scaricare alt
 <td width="50%" valign="top"><img src="../docs/art/edit.svg" width="40" height="40" alt=""><br><b>Modificare</b><br>Riscrivere un paragrafo nella pagina e cambiarne corpo, grassetto, colore e posizione. Spostare, ridimensionare, sostituire, togliere e aggiungere immagini.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/art/scan.svg" width="40" height="40" alt=""><br><b>Scansionare</b><br>Foto fatte con l'app fotocamera del dispositivo; i bordi del foglio vengono trovati e si possono correggere; più fogli in un PDF.</td>
+<td width="50%" valign="top"><img src="docs/art/scan.svg" width="40" height="40" alt=""><br><b>Scansionare</b><br>Foto fatte con l'app fotocamera del dispositivo; i bordi del foglio vengono trovati e si possono correggere; più fogli in un PDF, e fra l'uno e l'altro si passa strisciando o con le frecce. Le immagini (JPEG, PNG, WebP, HEIC, AVIF, GIF, BMP, TIFF) si aprono come PDF di una pagina.</td>
 <td width="50%" valign="top"><img src="../docs/art/ocr.svg" width="40" height="40" alt=""><br><b>Riconoscere il testo</b><br>Tesseract 5.5, senza internet. Italiano e inglese sono inclusi, altre dodici lingue si scaricano. Solo su ARM a 64 bit.</td>
 </tr>
 <tr>
@@ -382,7 +389,7 @@ Non serve per usare l'app.
 
 Le prove che aprono PDF hanno bisogno di MuPDF compilato per il computer: lo prepara `tools/mupdf-host.sh <cartella>` (Linux, con un
 compilatore C e i file di sviluppo di FreeType e OpenSSL), poi si aggiunge `-Pmupdf=<cartella>/build/java/release` alla riga qui sopra.
-Senza, quelle prove vengono saltate. `./gradlew connectedDebugAndroidTest` esegue altre sei prove su un dispositivo collegato o un emulatore.
+Senza, quelle prove vengono saltate. `./gradlew connectedDebugAndroidTest` esegue altre sette prove su un dispositivo collegato o un emulatore.
 
 <a name="limiti"></a>
 
@@ -408,14 +415,16 @@ Senza, quelle prove vengono saltate. `./gradlew connectedDebugAndroidTest` esegu
 
 | | |
 |---|---|
-| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 105 prove, con Robolectric (Android 16 simulato) e MuPDF compilato per il computer |
+| Motore PDF, editor, firme, revoca, scansione, documenti d'ufficio, schermate | 110 prove, con Robolectric (Android 16 simulato) e MuPDF compilato per il computer |
 | Firme create dall'app | accettate anche da Poppler (`pdfsig`) e OpenSSL |
 | Lingue | ogni schermata e finestra aperta in ogni lingua su un telefono stretto con i caratteri ingranditi, cercando testi tagliati o rimasti in italiano |
 | Riconoscimento del testo | con Tesseract per computer; la libreria per Android **non** è stata eseguita (esiste solo per ARM, gli emulatori sono x86_64) |
 | APK di prova | costruito e firmato con strumenti alternativi, perché l'SDK di Google non era disponibile dove l'app viene sviluppata |
-| Costruzione con Gradle e il plugin ufficiale | su GitHub Actions a ogni modifica di `android/`: si costruisce l'APK di prova e si eseguono le prove qui sopra (sei lì vengono saltate: richiedono Tesseract per computer, un file d'esempio o la rete) |
-| Emulatori con Android 8 e Android 15 (x86_64), su GitHub Actions | sei prove: la libreria nativa di MuPDF, documenti d'ufficio, grafici, firma e verifica, lingua del dispositivo, apertura di un PDF nel lettore |
-| Telefono o tablet veri; versioni di Android diverse da 8, 15 e dal 16 simulato | **non provati** |
+| Costruzione con Gradle e il plugin ufficiale | su GitHub Actions a ogni modifica di `android/`: si costruisce l'APK di prova e si eseguono le prove qui sopra (alcune lì vengono saltate: richiedono Tesseract per computer, un file d'esempio o la rete) |
+| Emulatori con Android 8 e Android 15 (x86_64), su GitHub Actions | sette prove: la libreria nativa di MuPDF, documenti d'ufficio, grafici, firma e verifica, lingua del dispositivo, apertura di un PDF nel lettore, immagini |
+| Ricerca dei bordi del foglio | dieci foto sintetiche (legno, piastrelle, ombre, carta quasi del colore del tavolo, foglio che esce dalla foto); non misurata su foto vere |
+| Telefono vero | versione 0.5.0 installata e aperta su un telefono; lì le immagini non si aprivano, cosa che la 0.6.0 corregge; la correzione non è ancora stata confermata sul telefono |
+| Tablet; versioni di Android diverse da 8, 15 e dal 16 simulato; file HEIC e AVIF (nelle prove è stato decodificato solo WebP) | **non provati** |
 | Fotocamera, voce, stampa, penna, TalkBack in uso, revoca con autorità vere | **non provati** |
 
 <a name="come-è-fatta"></a>

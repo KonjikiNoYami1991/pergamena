@@ -1,5 +1,8 @@
 package io.github.pergamena_pdf.pergamena
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -17,15 +20,17 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.GestureDetector
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
@@ -43,6 +48,7 @@ class ScanActivity : Activity() {
     private var adjusting = false
     private var shot: File? = null
     private var turn = 0
+    private var sheet: SheetView? = null
 
     private lateinit var title: TextView
     private lateinit var stage: FrameLayout
@@ -182,6 +188,7 @@ class ScanActivity : Activity() {
     // ---- ciò che si vede
 
     private fun show() {
+        sheet = null
         stage.removeAllViews()
         under.removeAllViews()
         val s = sheets.getOrNull(now)
@@ -203,15 +210,44 @@ class ScanActivity : Activity() {
             r.onSuccess { b ->
                 stage.removeAllViews()
                 if (cut) stage.addView(Corners(this, ui, b, s.corners) { s.corners = it }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
-                else stage.addView(ImageView(this).apply {
-                    setImageBitmap(b)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setPadding(ui.dp(16), ui.dp(16), ui.dp(16), ui.dp(16))
-                    contentDescription = t("Foglio {0}, {1}", now + 1, s.look.label)
-                }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                else review(s, b)
             }.onFailure { ui.message(t("Foto non leggibile"), it.readable()) }
         }
         if (cut) controlsCut(s) else controls(s)
+    }
+
+    /** Il foglio pronto: si passa ai vicini strisciando, con le frecce ai lati, con la tastiera o con le azioni di TalkBack. */
+    private fun review(s: Sheet, b: Bitmap) {
+        val many = sheets.size > 1
+        val view = SheetView(this, ui, b, now > 0, now < sheets.size - 1, ::go).apply {
+            contentDescription = if (many) t("Foglio {0} di {1}, {2}", now + 1, sheets.size, s.look.label) else t("Foglio {0}, {1}", now + 1, s.look.label)
+        }
+        sheet = view
+        stage.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        if (!many) return
+        fun arrow(icon: Int, name: String, side: Int, on: Boolean, step: Int) = stage.addView(ui.iconButton(icon, name) { go(step) }.apply {
+            background = ui.touch(ui.p.surface, 24)
+            elevation = ui.dpf(3f)
+            isEnabled = on
+            alpha = if (on) 1f else .45f
+        }, FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.CENTER_VERTICAL or side).apply { marginStart = ui.dp(8); marginEnd = ui.dp(8) })
+        arrow(R.drawable.ic_chevron_left, t("Foglio precedente"), Gravity.START, now > 0, -1)
+        arrow(R.drawable.ic_chevron_right, t("Foglio successivo"), Gravity.END, now < sheets.size - 1, 1)
+        // Il contatore si legge anche senza guardare il titolo; chi usa TalkBack lo sente già nel nome del foglio.
+        stage.addView(ui.text("${now + 1} / ${sheets.size}", 14f, ui.p.text).apply {
+            background = ui.box(ui.p.surface, 14, ui.p.border)
+            setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = ui.dp(8) })
+    }
+
+    private fun go(step: Int) {
+        val to = now + step
+        if (to !in sheets.indices) return
+        now = to
+        show()
+        @Suppress("DEPRECATION")
+        stage.announceForAccessibility(t("Foglio {0} di {1}", now + 1, sheets.size))
     }
 
     private fun page(s: Sheet, limit: Int): Bitmap {
@@ -241,10 +277,8 @@ class ScanActivity : Activity() {
         t(R.drawable.ic_images, t("Galleria"), t("Aggiungi foto dalla galleria")) { gallery() }
         t(R.drawable.ic_crop, t("Bordi"), t("Correggi i bordi")) { adjusting = true; show() }
         t(R.drawable.ic_rotate_cw, t("Ruota")) { s.turn += 90; show() }
-        if (sheets.size > 1) {
-            t(R.drawable.ic_chevron_left, t("Prima"), t("Foglio precedente"), now > 0) { now--; show() }
-            t(R.drawable.ic_chevron_right, t("Dopo"), t("Foglio successivo"), now < sheets.size - 1) { now++; show() }
-        }
+        t(R.drawable.ic_zoom_in, t("Ingrandisci"), t("Ingrandisci il foglio")) { sheet?.zoomBy(1) }
+        t(R.drawable.ic_zoom_out, t("Riduci"), t("Riduci il foglio")) { sheet?.zoomBy(-1) }
         t(R.drawable.ic_trash_2, t("Elimina"), t("Elimina questo foglio")) {
             sheets.removeAt(now).photo.delete()
             now = now.coerceIn(0, maxOf(0, sheets.size - 1))
@@ -305,6 +339,201 @@ class ScanActivity : Activity() {
 
     companion object {
         const val GALLERY = "io.github.pergamena_pdf.gallery"
+    }
+}
+
+/**
+ * Un foglio già ritagliato. Strisciando di lato si passa al vicino; con due dita o col doppio tocco si ingrandisce e poi si
+ * sposta. Ogni gesto ha il suo pari: le frecce ai lati e i pulsanti sotto, i tasti, le azioni di TalkBack.
+ */
+@SuppressLint("ViewConstructor")
+class SheetView(ctx: Context, private val ui: Ui, private val page: Bitmap, private val before: Boolean, private val after: Boolean, private val go: (Int) -> Unit) : View(ctx) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val fit = RectF()
+    private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
+    var zoom = 1f
+        private set
+    private var ox = 0f
+    private var oy = 0f
+    private var drag = 0f
+    private var last = PointF()
+    private var moving = false
+    private var leaving = false
+    private var run: ValueAnimator? = null
+
+    private val pinch = ScaleGestureDetector(ctx, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(d: ScaleGestureDetector): Boolean {
+            zoomTo(zoom * d.scaleFactor, d.focusX, d.focusY)
+            return true
+        }
+    })
+    private val taps = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDoubleTap(e: MotionEvent): Boolean {
+            zoomTo(if (zoom > 1.05f) 1f else 2.5f, e.x, e.y)
+            return true
+        }
+
+        override fun onFling(a: MotionEvent?, b: MotionEvent, vx: Float, vy: Float): Boolean {
+            if (zoom > 1.05f || leaving || Math.abs(vx) < ui.dpf(600f) || Math.abs(vx) < Math.abs(vy) * 1.5f) return false
+            val step = if (vx < 0) 1 else -1
+            if (if (step > 0) after else before) leave(step)
+            return true
+        }
+    })
+
+    init {
+        isFocusable = true
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val pad = ui.dpf(16f)
+        val k = minOf((w - 2 * pad) / page.width, (h - 2 * pad) / page.height).coerceAtLeast(.01f)
+        fit.set((w - page.width * k) / 2, (h - page.height * k) / 2, (w + page.width * k) / 2, (h + page.height * k) / 2)
+        clamp()
+    }
+
+    override fun onDraw(c: Canvas) {
+        val cx = width / 2f + ox + drag
+        val cy = height / 2f + oy
+        val hw = fit.width() * zoom / 2
+        val hh = fit.height() * zoom / 2
+        c.drawBitmap(page, null, RectF(cx - hw, cy - hh, cx + hw, cy + hh), paint)
+    }
+
+    private fun clamp() {
+        val mx = maxOf(0f, (fit.width() * zoom - width) / 2 + ui.dpf(16f))
+        val my = maxOf(0f, (fit.height() * zoom - height) / 2 + ui.dpf(16f))
+        ox = if (zoom <= 1f) 0f else ox.coerceIn(-mx, mx)
+        oy = if (zoom <= 1f) 0f else oy.coerceIn(-my, my)
+        invalidate()
+    }
+
+    /** Ingrandisce tenendo fermo il punto indicato. */
+    fun zoomTo(value: Float, x: Float = width / 2f, y: Float = height / 2f) {
+        val z = value.coerceIn(1f, 6f)
+        val k = z / zoom
+        ox = (x - width / 2f) * (1 - k) + ox * k
+        oy = (y - height / 2f) * (1 - k) + oy * k
+        zoom = z
+        drag = 0f
+        clamp()
+    }
+
+    /** Un passo in più o in meno, per i pulsanti, i tasti e TalkBack. */
+    fun zoomBy(step: Int) {
+        zoomTo(if (step > 0) zoom * 1.5f else zoom / 1.5f)
+        @Suppress("DEPRECATION")
+        announceForAccessibility(t("Ingrandimento {0} per cento", Math.round(zoom * 100)))
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (leaving) return true
+        pinch.onTouchEvent(e)
+        taps.onTouchEvent(e)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                run?.cancel()
+                last = PointF(e.x, e.y)
+                moving = false
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> {
+                // Con due dita si ingrandisce: il trascinamento riparte dal dito che resta.
+                val keep = if (e.actionMasked == MotionEvent.ACTION_POINTER_UP && e.actionIndex == 0) 1 else 0
+                last = PointF(e.getX(keep), e.getY(keep))
+                drag = 0f
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> if (e.pointerCount == 1 && !pinch.isInProgress) {
+                val dx = e.x - last.x
+                val dy = e.y - last.y
+                if (!moving && Math.hypot(dx.toDouble(), dy.toDouble()) < slop) return true
+                moving = true
+                parent?.requestDisallowInterceptTouchEvent(true)
+                last = PointF(e.x, e.y)
+                if (zoom > 1.05f) {
+                    ox += dx
+                    oy += dy
+                    clamp()
+                } else {
+                    // Dove non c'è un altro foglio il dito tira a vuoto, così si capisce che si è in fondo.
+                    val next = drag + dx
+                    drag = if (next > 0 && !before || next < 0 && !after) drag + dx / 4 else next
+                    invalidate()
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!leaving) {
+                val far = width / 5f
+                when {
+                    e.actionMasked == MotionEvent.ACTION_UP && drag < -far && after -> leave(1)
+                    e.actionMasked == MotionEvent.ACTION_UP && drag > far && before -> leave(-1)
+                    drag != 0f -> slide(0f) {}
+                }
+            }
+        }
+        return true
+    }
+
+    private fun leave(step: Int) {
+        leaving = true
+        slide(-step * width.toFloat()) { go(step) }
+    }
+
+    private fun slide(to: Float, then: () -> Unit) {
+        run?.cancel()
+        run = ValueAnimator.ofFloat(drag, to).apply {
+            duration = 160
+            addUpdateListener { drag = it.animatedValue as Float; invalidate() }
+            addListener(object : AnimatorListenerAdapter() {
+                private var stopped = false
+                override fun onAnimationCancel(a: Animator) { stopped = true }
+                override fun onAnimationEnd(a: Animator) { if (!stopped) then() }
+            })
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        run?.cancel()
+    }
+
+    override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        when (code) {
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_PAGE_UP -> if (zoom > 1.05f && code == KeyEvent.KEYCODE_DPAD_LEFT) pan(1f, 0f) else if (before) go(-1) else return super.onKeyDown(code, e)
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_PAGE_DOWN -> if (zoom > 1.05f && code == KeyEvent.KEYCODE_DPAD_RIGHT) pan(-1f, 0f) else if (after) go(1) else return super.onKeyDown(code, e)
+            KeyEvent.KEYCODE_DPAD_UP -> if (zoom > 1.05f) pan(0f, 1f) else return super.onKeyDown(code, e)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (zoom > 1.05f) pan(0f, -1f) else return super.onKeyDown(code, e)
+            KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_EQUALS, KeyEvent.KEYCODE_NUMPAD_ADD, KeyEvent.KEYCODE_ZOOM_IN -> zoomBy(1)
+            KeyEvent.KEYCODE_MINUS, KeyEvent.KEYCODE_NUMPAD_SUBTRACT, KeyEvent.KEYCODE_ZOOM_OUT -> zoomBy(-1)
+            else -> return super.onKeyDown(code, e)
+        }
+        return true
+    }
+
+    private fun pan(dx: Float, dy: Float) {
+        ox += dx * width / 6
+        oy += dy * height / 6
+        clamp()
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        if (before) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.precedente, t("Foglio precedente")))
+        if (after) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.successivo, t("Foglio successivo")))
+        info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.ingrandisci, t("Ingrandisci il foglio")))
+        if (zoom > 1.05f) info.addAction(AccessibilityNodeInfo.AccessibilityAction(R.id.riduci, t("Riduci il foglio")))
+    }
+
+    override fun performAccessibilityAction(action: Int, args: Bundle?): Boolean {
+        when (action) {
+            R.id.precedente -> go(-1)
+            R.id.successivo -> go(1)
+            R.id.ingrandisci -> zoomBy(1)
+            R.id.riduci -> zoomBy(-1)
+            else -> return super.performAccessibilityAction(action, args)
+        }
+        return true
     }
 }
 

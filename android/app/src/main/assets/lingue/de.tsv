@@ -523,7 +523,10 @@ Foto non leggibile	Foto nicht lesbar
 Foglio {0} di {1}	Blatt {0} von {1}
 Fotocamera	Kamera
 Galleria	Galerie
+Foglio {0} di {1}, {2}	Blatt {0} von {1}, {2}
 Foglio {0}, {1}	Blatt {0}, {1}
+Foglio precedente	Vorheriges Blatt
+Foglio successivo	Nächstes Blatt
 Metti i quattro angoli sui bordi del foglio.	Die vier Ecken auf die Ränder des Blatts setzen.
 Tutta la foto	Ganzes Foto
 Va bene così	Passt so
@@ -532,10 +535,9 @@ Fotografa un altro foglio	Ein weiteres Blatt fotografieren
 Aggiungi foto dalla galleria	Fotos aus der Galerie hinzufügen
 Bordi	Ränder
 Correggi i bordi	Ränder korrigieren
-Prima	Zurück
-Foglio precedente	Vorheriges Blatt
-Dopo	Weiter
-Foglio successivo	Nächstes Blatt
+Ingrandisci il foglio	Blatt vergrößern
+Riduci	Verkleinern
+Riduci il foglio	Blatt verkleinern
 Elimina questo foglio	Dieses Blatt löschen
 Scansione {0}	Scan {0}
 Nome	Name
@@ -547,6 +549,7 @@ Non riuscito	Fehlgeschlagen
 Buttare la scansione?	Scan verwerfen?
 Il foglio fotografato andrà perso.	Das fotografierte Blatt geht verloren.
 I {0} fogli fotografati andranno persi.	Die {0} fotografierten Blätter gehen verloren.
+Ingrandimento {0} per cento	Vergrößerung {0} Prozent
 in alto a sinistra	oben links
 in alto a destra	oben rechts
 in basso a destra	unten rechts

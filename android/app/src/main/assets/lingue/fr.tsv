@@ -523,7 +523,10 @@ Foto non leggibile	Photo illisible
 Foglio {0} di {1}	Feuille {0} sur {1}
 Fotocamera	Appareil photo
 Galleria	Galerie
+Foglio {0} di {1}, {2}	Feuille {0} sur {1}, {2}
 Foglio {0}, {1}	Feuille {0}, {1}
+Foglio precedente	Feuille précédente
+Foglio successivo	Feuille suivante
 Metti i quattro angoli sui bordi del foglio.	Placez les quatre coins sur les bords de la feuille.
 Tutta la foto	Toute la photo
 Va bene così	C'est bon ainsi
@@ -532,10 +535,9 @@ Fotografa un altro foglio	Photographier une autre feuille
 Aggiungi foto dalla galleria	Ajouter des photos de la galerie
 Bordi	Bords
 Correggi i bordi	Corriger les bords
-Prima	Précédent
-Foglio precedente	Feuille précédente
-Dopo	Suivant
-Foglio successivo	Feuille suivante
+Ingrandisci il foglio	Agrandir la feuille
+Riduci	Réduire
+Riduci il foglio	Réduire la feuille
 Elimina questo foglio	Supprimer cette feuille
 Scansione {0}	Numérisation {0}
 Nome	Nom
@@ -547,6 +549,7 @@ Non riuscito	Échec
 Buttare la scansione?	Abandonner la numérisation ?
 Il foglio fotografato andrà perso.	La feuille photographiée sera perdue.
 I {0} fogli fotografati andranno persi.	Les {0} feuilles photographiées seront perdues.
+Ingrandimento {0} per cento	Zoom {0} pour cent
 in alto a sinistra	en haut à gauche
 in alto a destra	en haut à droite
 in basso a destra	en bas à droite

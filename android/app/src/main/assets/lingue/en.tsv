@@ -523,7 +523,10 @@ Foto non leggibile	Unreadable photo
 Foglio {0} di {1}	Sheet {0} of {1}
 Fotocamera	Camera
 Galleria	Gallery
+Foglio {0} di {1}, {2}	Sheet {0} of {1}, {2}
 Foglio {0}, {1}	Sheet {0}, {1}
+Foglio precedente	Previous sheet
+Foglio successivo	Next sheet
 Metti i quattro angoli sui bordi del foglio.	Put the four corners on the edges of the sheet.
 Tutta la foto	Whole photo
 Va bene così	That's fine
@@ -532,10 +535,9 @@ Fotografa un altro foglio	Photograph another sheet
 Aggiungi foto dalla galleria	Add photos from the gallery
 Bordi	Edges
 Correggi i bordi	Adjust the edges
-Prima	Previous
-Foglio precedente	Previous sheet
-Dopo	Next
-Foglio successivo	Next sheet
+Ingrandisci il foglio	Zoom in on the sheet
+Riduci	Zoom out
+Riduci il foglio	Zoom out of the sheet
 Elimina questo foglio	Delete this sheet
 Scansione {0}	Scan {0}
 Nome	Name
@@ -547,6 +549,7 @@ Non riuscito	Failed
 Buttare la scansione?	Discard the scan?
 Il foglio fotografato andrà perso.	The photographed sheet will be lost.
 I {0} fogli fotografati andranno persi.	The {0} photographed sheets will be lost.
+Ingrandimento {0} per cento	Zoom {0} per cent
 in alto a sinistra	top left
 in alto a destra	top right
 in basso a destra	bottom right

@@ -304,6 +304,123 @@ class ScanTest {
         for ((k, v) in got) assertTrue("$k: $v", v >= .9f)
     }
 
+    /** Una pagina che ha già il suo testo e in più una schermata: si leggono solo le parole dentro l'immagine, senza doppioni. */
+    @Test fun leggeLeImmaginiDentroLePagineConTesto() {
+        val demo = System.getProperty("demo")
+        assumeTrue(demo != null && File("/usr/bin/tesseract").exists())
+        val shot = Bitmap.createBitmap(900, 300, Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(shot).apply {
+            drawColor(0xff1e2430.toInt())
+            val p = android.graphics.Paint(1).apply { color = 0xffe8e8e8.toInt(); textSize = 44f }
+            drawText("Aggiornamento completato", 40f, 110f, p)
+            drawText("Riavvia il dispositivo domani", 40f, 200f, p)
+        }
+        val png = File(dir.root, "schermata.png").also { f -> f.outputStream().use { shot.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        val pdf = File(dir.root, "misto.pdf").also { File(demo!!).copyTo(it) }
+        Engine.open(pdf).use { e ->
+            assertFalse(e.needsOcr(0))
+            val (w, h) = e.size(0)
+            e.addPicture(0, png, Box(w * .2f, h * .62f, w * .8f, h * .62f + w * .2f))
+            assertTrue("l'immagine senza testo va letta", e.needsOcr(0))
+            val before = e.plainText()
+            val n = ShellTesseract(dir.root).use { e.recognize(0, it) }
+            val after = e.plainText()
+            println("MISTO $n parole nuove")
+            assertTrue("$n", n in 5..9)
+            assertTrue(after, after.contains("Aggiornamento") && after.contains("dispositivo"))
+            // Il testo che c'era resta una volta sola.
+            val word = "costanza"
+            assertEquals(before.split(word).size, after.split(word).size)
+            assertFalse(e.needsOcr(0))
+        }
+    }
+
+    /** Fogli difficili da trovare: poco contrasto, tavolo venato, ombre, oggetti accanto, foglio che esce dalla foto. */
+    @Test fun ritaglioDifficile() {
+        val w = 1200
+        val h = 1600
+        val rnd = java.util.Random(7)
+        fun photo(table: (android.graphics.Canvas) -> Unit, q: FloatArray, paper: Int = 0xfff4f1ea.toInt(), after: (android.graphics.Canvas) -> Unit = {}): Bitmap {
+            val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = android.graphics.Canvas(b)
+            table(c)
+            val sheet = Bitmap.createBitmap(600, 850, Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(sheet).apply {
+                drawColor(paper)
+                val p = android.graphics.Paint(1).apply { color = 0xff222222.toInt(); textSize = 26f }
+                for (i in 0 until 22) drawText("Riga numero $i del foglio di prova, ritaglio", 50f, 90f + i * 34, p)
+            }
+            val m = android.graphics.Matrix()
+            m.setPolyToPoly(floatArrayOf(0f, 0f, 600f, 0f, 600f, 850f, 0f, 850f), 0, q, 0, 4)
+            c.drawBitmap(sheet, m, android.graphics.Paint(3))
+            after(c)
+            // Un po' di grana, come in ogni foto vera.
+            val px = IntArray(w * h)
+            b.getPixels(px, 0, w, 0, 0, w, h)
+            for (i in px.indices) {
+                val n = (rnd.nextGaussian() * 5).toInt()
+                val v = px[i]
+                px[i] = 0xff shl 24 or ((v shr 16 and 255) + n).coerceIn(0, 255).shl(16) or ((v shr 8 and 255) + n).coerceIn(0, 255).shl(8) or ((v and 255) + n).coerceIn(0, 255)
+            }
+            b.setPixels(px, 0, w, 0, 0, w, h)
+            return b
+        }
+        fun flat(color: Int): (android.graphics.Canvas) -> Unit = { it.drawColor(color) }
+        val wood: (android.graphics.Canvas) -> Unit = { c ->
+            c.drawColor(0xff8a6a48.toInt())
+            val p = android.graphics.Paint()
+            var y = 0f
+            while (y < h) {
+                val t = 6f + rnd.nextInt(30)
+                p.color = if (rnd.nextBoolean()) 0xff6f5338.toInt() else 0xffa07c55.toInt()
+                c.drawRect(0f, y, w.toFloat(), y + t / 2, p)
+                y += t
+            }
+        }
+        val tiles: (android.graphics.Canvas) -> Unit = { c ->
+            c.drawColor(0xffcfc8bb.toInt())
+            val p = android.graphics.Paint().apply { color = 0xff8d877c.toInt(); strokeWidth = 8f }
+            for (i in 0..5) { c.drawLine(i * 330f + 40, 0f, i * 330f + 40, h.toFloat(), p); c.drawLine(0f, i * 330f + 70, w.toFloat(), i * 330f + 70, p) }
+        }
+        val q = floatArrayOf(190f, 210f, 1010f, 260f, 1060f, 1390f, 130f, 1330f)
+        val cases = linkedMapOf(
+            "scuro" to (photo(flat(0xff3a2f28.toInt()), q) to q),
+            "chiaro" to (photo(flat(0xffd9d2c6.toInt()), q) to q),
+            "quasi uguale" to (photo(flat(0xffe9e5dc.toInt()), q) to q),
+            "legno" to (photo(wood, q) to q),
+            "piastrelle" to (photo(tiles, q) to q),
+            "ombra" to (photo(flat(0xff70665c.toInt()), q) { c ->
+                c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0x00000000, 0x99000000.toInt(), android.graphics.Shader.TileMode.CLAMP) })
+                c.drawCircle(1100f, 300f, 320f, android.graphics.Paint(1).apply { color = 0x55000000 })
+            } to q),
+            "oggetti" to (photo(flat(0xff55606b.toInt()), q) { c ->
+                c.drawRoundRect(20f, 1420f, 420f, 1590f, 20f, 20f, android.graphics.Paint(1).apply { color = 0xff101010.toInt() })
+                c.drawRect(1080f, 30f, 1190f, 700f, android.graphics.Paint(1).apply { color = 0xffe8e2d2.toInt() })
+            } to q),
+            "carta colorata" to (photo(flat(0xff2f3b35.toInt()), q, 0xfff2d98a.toInt()) to q),
+            "fuori dalla foto" to floatArrayOf(150f, 180f, 1050f, 200f, 1120f, 1750f, 90f, 1720f).let { o -> photo(flat(0xff3a2f28.toInt()), o) to floatArrayOf(150f, 180f, 1050f, 200f, 1110f, 1600f, 95f, 1600f) },
+            "quasi tutta" to floatArrayOf(25f, 30f, 1170f, 22f, 1178f, 1570f, 18f, 1580f).let { o -> photo(flat(0xff3a2f28.toInt()), o) to o },
+        )
+        val got = linkedMapOf<String, Int>()
+        var slow = 0L
+        for ((name, c) in cases) {
+            val (b, want) = c
+            val found = Scan.corners(b)
+            val t0 = System.nanoTime()
+            SheetEdges.find(b)
+            slow = maxOf(slow, (System.nanoTime() - t0) / 1000000)
+            got[name] = (0 until 4).maxOf { Math.hypot((found[it].x * w - want[it * 2]).toDouble(), (found[it].y * h - want[it * 2 + 1]).toDouble()).toInt() }
+            System.getProperty("shots")?.let { s ->
+                val k = android.graphics.Canvas(b)
+                val path = android.graphics.Path().apply { found.forEachIndexed { i, p -> if (i == 0) moveTo(p.x * w, p.y * h) else lineTo(p.x * w, p.y * h) }; close() }
+                k.drawPath(path, android.graphics.Paint(1).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 8f; color = 0xffff2a2a.toInt() })
+                File(s, "ritaglio-${name.replace(' ', '-')}.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 70, it) }
+            }
+        }
+        println("RITAGLIO $got, al più $slow ms")
+        for ((k, v) in got) assertTrue("$k: sbaglia di $v punti", v <= 30)
+    }
+
     @Test fun leggeUnaPaginaStorta() = turned(8f, "storta")
     @Test fun leggeUnaPaginaCoricata() = turned(90f, "coricata")
     @Test fun leggeUnaPaginaCapovolta() = turned(184f, "capovolta")

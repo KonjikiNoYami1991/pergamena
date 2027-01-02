@@ -523,7 +523,10 @@ Foto non leggibile	Foto ilegible
 Foglio {0} di {1}	Hoja {0} de {1}
 Fotocamera	Cámara
 Galleria	Galería
+Foglio {0} di {1}, {2}	Hoja {0} de {1}, {2}
 Foglio {0}, {1}	Hoja {0}, {1}
+Foglio precedente	Hoja anterior
+Foglio successivo	Hoja siguiente
 Metti i quattro angoli sui bordi del foglio.	Pon las cuatro esquinas sobre los bordes de la hoja.
 Tutta la foto	Toda la foto
 Va bene così	Así está bien
@@ -532,10 +535,9 @@ Fotografa un altro foglio	Fotografiar otra hoja
 Aggiungi foto dalla galleria	Añadir fotos de la galería
 Bordi	Bordes
 Correggi i bordi	Corregir los bordes
-Prima	Anterior
-Foglio precedente	Hoja anterior
-Dopo	Siguiente
-Foglio successivo	Hoja siguiente
+Ingrandisci il foglio	Ampliar la hoja
+Riduci	Reducir
+Riduci il foglio	Reducir la hoja
 Elimina questo foglio	Eliminar esta hoja
 Scansione {0}	Escaneo {0}
 Nome	Nombre
@@ -547,6 +549,7 @@ Non riuscito	Fallido
 Buttare la scansione?	¿Descartar el escaneo?
 Il foglio fotografato andrà perso.	La hoja fotografiada se perderá.
 I {0} fogli fotografati andranno persi.	Las {0} hojas fotografiadas se perderán.
+Ingrandimento {0} per cento	Ampliación {0} por ciento
 in alto a sinistra	arriba a la izquierda
 in alto a destra	arriba a la derecha
 in basso a destra	abajo a la derecha

@@ -1,6 +1,10 @@
 <resources>
     <item name="su" type="id"/>
     <item name="giu" type="id"/>
+    <item name="precedente" type="id"/>
+    <item name="successivo" type="id"/>
+    <item name="ingrandisci" type="id"/>
+    <item name="riduci" type="id"/>
     <item name="sinistra" type="id"/>
     <item name="destra" type="id"/>
 </resources>

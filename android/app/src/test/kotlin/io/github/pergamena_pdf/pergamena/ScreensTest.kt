@@ -603,6 +603,63 @@ class ScreensTest {
         c.pause().stop().destroy()
     }
 
+    /** Più fogli: si passa dall'uno all'altro strisciando, con le frecce ai lati, con i tasti e con le azioni di TalkBack. */
+    @Test fun scansioneDiPiuFogli() {
+        val c = Robolectric.buildActivity(ScanActivity::class.java).setup()
+        val a = c.get()
+        fun title(s: String) = views(a.window.decorView).any { (it as? TextView)?.text?.toString() == s }
+        fun sheet() = views(a.window.decorView).filterIsInstance<SheetView>().firstOrNull()
+        repeat(3) { n ->
+            if (n > 0) tap(a, "Fotografa un altro foglio")
+            val asked = shadowOf(a).nextStartedActivityForResult
+            File(File(app.cacheDir, "foto"), asked.intent.clipData!!.getItemAt(0).uri.lastPathSegment!!).outputStream().use { sheetPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            shadowOf(a).receiveResult(asked.intent, Activity.RESULT_OK, null)
+            until("bordi $n", 30) { views(a.window.decorView).any { it is Corners } }
+            tap(a, "Va bene così")
+            until("foglio $n", 30) { sheet() != null }
+        }
+        assertTrue(title("Foglio 3 di 3"))
+        assertEquals("Foglio 3 di 3, Documento", sheet()!!.contentDescription)
+        shot(a, "scansione-fogli")
+        accessible(a)
+        fun swipe(from: Float, to: Float) {
+            val v = sheet()!!
+            val t0 = android.os.SystemClock.uptimeMillis()
+            fun send(action: Int, k: Float, dt: Long) = v.dispatchTouchEvent(android.view.MotionEvent.obtain(t0, t0 + dt, action, v.width * k, v.height / 2f, 0))
+            send(android.view.MotionEvent.ACTION_DOWN, from, 0)
+            for (i in 1..8) send(android.view.MotionEvent.ACTION_MOVE, from + (to - from) * i / 8, i * 40L)
+            send(android.view.MotionEvent.ACTION_UP, to, 400)
+        }
+        // Dal terzo verso destra si torna al secondo; oltre l'ultimo non succede nulla.
+        swipe(.2f, .8f)
+        until("secondo", 20) { title("Foglio 2 di 3") && sheet() != null }
+        swipe(.8f, .2f)
+        until("terzo", 20) { title("Foglio 3 di 3") && sheet() != null }
+        swipe(.8f, .2f)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        assertTrue(title("Foglio 3 di 3"))
+        // Un movimento breve non cambia foglio.
+        swipe(.5f, .6f)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        assertTrue(title("Foglio 3 di 3"))
+        tap(a, "Foglio precedente")
+        until("freccia", 20) { title("Foglio 2 di 3") && sheet() != null }
+        assertTrue(sheet()!!.performAccessibilityAction(R.id.precedente, null))
+        until("talkback", 20) { title("Foglio 1 di 3") && sheet() != null }
+        assertFalse(views(a.window.decorView).first { it.contentDescription == "Foglio precedente" }.isEnabled)
+        assertTrue(sheet()!!.onKeyDown(android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DPAD_RIGHT)))
+        until("tasto", 20) { title("Foglio 2 di 3") && sheet() != null }
+        // Ingrandito, il dito sposta il foglio invece di cambiarlo.
+        tap(a, "Ingrandisci il foglio")
+        assertEquals(1.5f, sheet()!!.zoom, .01f)
+        swipe(.8f, .2f)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        assertTrue(title("Foglio 2 di 3"))
+        tap(a, "Riduci il foglio")
+        assertEquals(1f, sheet()!!.zoom, .01f)
+        c.pause().stop().destroy()
+    }
+
     private fun sheetPhoto(): Bitmap {
         val b = Bitmap.createBitmap(1200, 1600, Bitmap.Config.ARGB_8888).apply { eraseColor(0xff5d4037.toInt()) }
         val k = Canvas(b)
