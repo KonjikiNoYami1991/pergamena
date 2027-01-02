@@ -19,6 +19,8 @@
 | [Inter](https://github.com/rsms/inter), [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) | OFL-1.1 | caratteri |
 | [Caveat](https://github.com/googlefonts/caveat), [Great Vibes](https://github.com/googlefonts/great-vibes) | OFL-1.1 | firma scritta (sottoinsieme latino) |
 | [PyInstaller](https://pyinstaller.org) | GPL-2.0 con eccezione | creazione del programma autonomo |
+| [Inno Setup](https://jrsoftware.org/isinfo.php) | licenza Inno Setup | setup per Windows |
+| [WiX Toolset 5](https://github.com/wixtoolset/wix) | MS-RL | creazione del pacchetto MSI, non ne resta codice nel programma |
 
 Ghostscript, LibreOffice, speech-dispatcher ed espeak-ng, se presenti, sono programmi separati del sistema.
 MuPDF è AGPL: chi distribuisce Pergamena o una versione modificata deve offrire anche i sorgenti.

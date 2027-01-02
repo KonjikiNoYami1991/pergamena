@@ -122,6 +122,46 @@ Options
 Msi '/x', (Package $next)
 Clean 'HKEY_LOCAL_MACHINE' $other
 
+Title 'Come fa un criterio di gruppo: percorso di rete, account SYSTEM, pacchetto prima annunciato e poi installato'
+# Un dominio vero qui non c'è. Questi sono i passi che l'estensione «Installazione software» chiede a Windows Installer.
+New-SmbShare -Name PergamenaProva -Path $Dist -ReadAccess 'Everyone' | Out-Null
+try {
+    $share = "\\$env:COMPUTERNAME\PergamenaProva"
+    function AsSystem([string]$Arguments) {
+        $script:step++
+        $log = Join-Path $logs "$($script:step)-system.log"
+        $task = @{
+            TaskName = 'PergamenaProva'
+            Action = New-ScheduledTaskAction -Execute 'msiexec.exe' -Argument "$Arguments /qn /norestart /l*v `"$log`""
+            Principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -RunLevel Highest
+        }
+        Register-ScheduledTask @task -Force | Out-Null
+        Start-ScheduledTask -TaskName PergamenaProva
+        do { Start-Sleep 1; $state = (Get-ScheduledTask -TaskName PergamenaProva).State } while ($state -eq 'Running')
+        $code = (Get-ScheduledTaskInfo -TaskName PergamenaProva).LastTaskResult
+        Unregister-ScheduledTask -TaskName PergamenaProva -Confirm:$false
+        Assert ($code -eq 0) "SYSTEM: msiexec $Arguments -> $code"
+    }
+    function Code([string]$Version) {
+        $com = New-Object -ComObject WindowsInstaller.Installer
+        $db = $com.OpenDatabase((Package $Version).Trim('"'), 0)
+        $view = $db.OpenView("SELECT ``Value`` FROM ``Property`` WHERE ``Property`` = 'ProductCode'")
+        $view.Execute()
+        $view.Fetch().StringData(1)
+        $view.Close()
+    }
+    foreach ($version in $now, $next) {
+        AsSystem "/jm `"$share\Pergamena-$version-windows-x64.msi`" /t `"$share\prova.mst`""
+        AsSystem "/i $(Code $version)"
+        Assert ((@(Installed 'HKEY_LOCAL_MACHINE') -join ' ') -eq $version) "installata la $version"
+        Options
+    }
+    AsSystem "/x $(Code $next)"
+    Clean 'HKEY_LOCAL_MACHINE' $other
+} finally {
+    Remove-SmbShare -Name PergamenaProva -Force
+}
+
 Title 'Setup per il solo utente, aggiornamento, rimozione'
 Setup $now @('/CURRENTUSER')
 Assert ((Installed 'HKEY_CURRENT_USER') -contains $now) 'in App'

@@ -146,7 +146,7 @@ files are not signed: read the note under each system.
 | System | One command | Or download |
 |---|---|---|
 | [Linux](#linux) | `curl … install.sh \| bash` | `.deb`, `.rpm` or `.pkg.tar.zst` |
-| [Windows](#windows) | `irm … install.ps1 \| iex` | portable `.zip` |
+| [Windows](#windows) | `irm … install.ps1 \| iex` | setup `.exe`, portable `.zip`, or `.msi` for many PCs |
 | [macOS](#macos) | `curl … install.sh \| bash` | `.zip` with the app (blocked by Gatekeeper) |
 
 <a name="linux"></a>
@@ -205,7 +205,13 @@ The Fedora package is not signed, so `dnf` may ask for confirmation.
 
 #### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 and 10 (64-bit)
 
-Open PowerShell and paste this line. No administrator rights are needed.
+**With the setup.** Download `Pergamena-…-windows-x64-setup.exe` from the
+[Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) and open it.
+It asks whether to install only for you, without administrator rights, or for the whole computer. To update, open the
+setup of the new version. To remove it: Settings > Apps. Details and silent options are in the
+[setup guide](docs/en/windows-setup.md).
+
+**With one command.** Open PowerShell and paste this line. No administrator rights are needed.
 
 ```powershell
 irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
@@ -215,9 +221,14 @@ The script downloads [uv](https://docs.astral.sh/uv/), a private copy of Python 
 into your user folder, then checks that everything works. Pergamena appears in the Start menu and under
 "Open with". To update, run the line again. To remove it: Settings > Apps.
 
-**Or download** `Pergamena-…-windows-x64.zip` from the [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest), unzip it anywhere and open
-`pergamena.exe` inside the folder. Nothing is installed, and to remove it you delete the folder. The program is not
-signed, so the first time Windows SmartScreen shows a warning: choose "More info", then "Run anyway".
+**Without installing.** Download `Pergamena-…-windows-x64.zip`, unzip it anywhere and open `pergamena.exe` inside the
+folder. To remove it you delete the folder.
+
+**On many PCs.** `Pergamena-…-windows-x64.msi` is for Group Policy, scripts and similar tools: the
+[MSI guide](docs/en/windows-msi.md) explains its parameters.
+
+None of these files is signed, so the first time Windows SmartScreen shows a warning: choose "More info", then "Run
+anyway".
 
 <a name="macos"></a>
 
@@ -270,7 +281,7 @@ Everything is 64-bit; there are no 32-bit builds.
 | System | Intel and AMD (x86_64) | 64-bit ARM |
 |---|---|---|
 | Linux | deb, rpm and Arch packages | deb, rpm and Arch packages (aarch64) |
-| Windows | `install.ps1`, or the portable zip | the same x64 build, emulated by Windows 11 on ARM |
+| Windows | setup, MSI, `install.ps1`, or the portable zip | the same x64 build, emulated by Windows 11 on ARM |
 | macOS | not available: the libraries used are no longer published for Intel Macs | Apple silicon (M1 and later) |
 
 Some features use programs already on your system; when one is missing, Pergamena tells you how to get it.
@@ -605,7 +616,7 @@ firmati: leggi la nota sotto ogni sistema.
 | Sistema | Un solo comando | Oppure scarichi |
 |---|---|---|
 | [Linux](#linux-it) | `curl … install.sh \| bash` | `.deb`, `.rpm` o `.pkg.tar.zst` |
-| [Windows](#windows-it) | `irm … install.ps1 \| iex` | `.zip` portatile |
+| [Windows](#windows-it) | `irm … install.ps1 \| iex` | setup `.exe`, `.zip` portatile, o `.msi` per molti PC |
 | [macOS](#macos-it) | `curl … install.sh \| bash` | `.zip` con l'app (bloccata da Gatekeeper) |
 
 <a name="linux-it"></a>
@@ -665,7 +676,13 @@ Il pacchetto Fedora non è firmato, quindi `dnf` può chiedere una conferma.
 
 #### <img src="docs/art/windows.svg" width="24" height="24" alt=""> Windows 11 e 10 (64 bit)
 
-Apri PowerShell e incolla questa riga. Non servono diritti di amministratore.
+**Con il setup.** Scarica `Pergamena-…-windows-x64-setup.exe` dalla
+[pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) e aprilo.
+Chiede se installare solo per te, senza diritti di amministratore, o per tutto il computer. Per aggiornare apri il setup
+della versione nuova. Per toglierla: Impostazioni > App. I dettagli e le opzioni silenziose sono nella
+[guida al setup](docs/it/windows-setup.md).
+
+**Con un solo comando.** Apri PowerShell e incolla questa riga. Non servono diritti di amministratore.
 
 ```powershell
 irm https://raw.githubusercontent.com/KonjikiNoYami1991/pergamena/main/install.ps1 | iex
@@ -675,9 +692,13 @@ Lo script scarica [uv](https://docs.astral.sh/uv/), una copia privata di Python 
 tua cartella utente, poi controlla che tutto funzioni. Pergamena compare nel menu Start e in «Apri con». Per
 aggiornare ripeti la riga. Per toglierla: Impostazioni > App.
 
-**Oppure scarica** `Pergamena-…-windows-x64.zip` dalla [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest), estrailo dove vuoi e
-apri `pergamena.exe` dentro la cartella. Non si installa nulla, e per toglierla basta cancellare la cartella. Il
-programma non è firmato, quindi la prima volta Windows SmartScreen mostra un avviso: scegli «Ulteriori
+**Senza installare.** Scarica `Pergamena-…-windows-x64.zip`, estrailo dove vuoi e apri `pergamena.exe` dentro la
+cartella. Per toglierla basta cancellare la cartella.
+
+**Su molti PC.** `Pergamena-…-windows-x64.msi` è per i criteri di gruppo, gli script e strumenti simili: la
+[guida all'MSI](docs/it/windows-msi.md) spiega i parametri.
+
+Nessuno di questi file è firmato, quindi la prima volta Windows SmartScreen mostra un avviso: scegli «Ulteriori
 informazioni», poi «Esegui comunque».
 
 <a name="macos-it"></a>
@@ -731,7 +752,7 @@ Tutto è a 64 bit; non esistono versioni a 32 bit.
 | Sistema | Intel e AMD (x86_64) | ARM a 64 bit |
 |---|---|---|
 | Linux | pacchetti deb, rpm e Arch | pacchetti deb, rpm e Arch (aarch64) |
-| Windows | `install.ps1`, oppure la cartella portatile | la stessa versione x64, che Windows 11 per ARM fa girare in emulazione |
+| Windows | setup, MSI, `install.ps1`, oppure la cartella portatile | la stessa versione x64, che Windows 11 per ARM fa girare in emulazione |
 | macOS | non previsto: le librerie usate non si pubblicano più per i Mac Intel | Apple silicon (M1 e successivi) |
 
 Alcune funzioni usano programmi già presenti nel sistema; se ne manca uno, Pergamena dice come averlo.
