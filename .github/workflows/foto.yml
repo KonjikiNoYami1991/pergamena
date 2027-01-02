@@ -1,0 +1,38 @@
+name: foto temporanee
+on:
+  push:
+    branches: [prova-foto]
+permissions:
+  contents: read
+jobs:
+  foto:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        cosa: [foto, caso]
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: |
+          pip install -q PySide6-Essentials
+          curl.exe -sLo p.zip https://github.com/KonjikiNoYami1991/pergamena/releases/download/v0.15.0/Pergamena-0.15.0-windows-x64.zip
+          Expand-Archive p.zip app
+          python packaging/icona.py p.ico
+          New-Item -ItemType Directory foto | Out-Null
+          packaging/windows/build.ps1 -App app/Pergamena -Icon p.ico -Out pk -Fast
+      - if: matrix.cosa == 'foto'
+        run: tmpfoto/foto.ps1 (Get-Item pk/*setup.exe).FullName "$PWD\foto"
+      - if: matrix.cosa == 'caso'
+        run: tmpfoto/caso.ps1 (Get-Item pk/*setup.exe).FullName
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.cosa }}
+          path: foto
