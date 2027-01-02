@@ -227,8 +227,8 @@ if it is.
 
 ## What has been tested
 
-On a GitHub Windows machine, at every change to the installers: silent installation, every parameter through a transform,
-update with the parameters kept, refusal of a lower version, replacement of the setup's copy, removal, and the program's
+On a GitHub Windows machine, at every change to the installers: silent installation, every parameter both on the command
+line and through a transform, update with the parameters kept, refusal of a lower version, replacement of the setup's copy, removal, and the program's
 self-check after each installation. The steps a computer policy takes are tried too: package and transform on a network
 share, SYSTEM account, package first advertised and then installed, then the same for the update. On a Windows 11 PC,
 the startup script above was run as SYSTEM twice: the second time it did not install again.

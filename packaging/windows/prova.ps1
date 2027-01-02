@@ -158,6 +158,22 @@ try {
     }
     AsSystem "/x $(Code $next)"
     Clean 'HKEY_LOCAL_MACHINE' $other
+
+    Title 'SYSTEM, silenzioso, tutti i parametri sulla riga di comando'
+    AsSystem ("/i `"$share\Pergamena-$now-windows-x64.msi`" INSTALLFOLDER=`"$other`" DESKTOPSHORTCUT=1 " +
+        'STARTMENUSHORTCUT=0 FILEASSOC=0 APPLANGUAGE=de VERIFYONLINE=0')
+    Options
+    Title 'Aggiornamento con parametri nuovi: cambiano quelli scritti, resta la cartella'
+    AsSystem ("/i `"$share\Pergamena-$next-windows-x64.msi`" DESKTOPSHORTCUT=0 STARTMENUSHORTCUT=1 FILEASSOC=1 " +
+        'APPLANGUAGE=fr VERIFYONLINE=1')
+    Assert (Test-Path "$other\pergamena.exe") 'cartella rimasta'
+    Assert (-not (Test-Path $deskAll)) 'non più sul desktop'
+    Assert (Test-Path $startAll) 'nel menu Start'
+    Assert ($null -ne (Value 'HKEY_LOCAL_MACHINE\Software\Classes\.pdf\OpenWithProgids' 'Pergamena.Documento')) 'in Apri con'
+    Assert ((Value 'HKEY_LOCAL_MACHINE\Software\Pergamena\Defaults' 'verify_online') -eq '1') 'verifica in rete accesa'
+    Assert ((Selftest $other) -match 'lingua: fr ') 'lingua cambiata'
+    AsSystem "/x $(Code $next)"
+    Clean 'HKEY_LOCAL_MACHINE' $other
 } finally {
     Remove-SmbShare -Name PergamenaProva -Force
 }

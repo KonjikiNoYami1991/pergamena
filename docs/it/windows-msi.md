@@ -236,8 +236,8 @@ di uscita è `0`.
 
 ## Che cosa è stato provato
 
-Su una macchina Windows di GitHub, a ogni modifica degli installatori: installazione silenziosa, ogni parametro attraverso una
-trasformazione, aggiornamento con i parametri conservati, rifiuto di una versione più bassa, sostituzione della copia del
+Su una macchina Windows di GitHub, a ogni modifica degli installatori: installazione silenziosa, ogni parametro sia sulla riga
+di comando sia in una trasformazione, aggiornamento con i parametri conservati, rifiuto di una versione più bassa, sostituzione della copia del
 setup, rimozione, e il controllo interno del programma dopo ogni installazione. Si provano anche i passi che fa un criterio del computer:
 pacchetto e trasformazione in una condivisione di rete, account SYSTEM, pacchetto prima annunciato e poi installato, e lo
 stesso per l'aggiornamento. Su un PC con Windows 11 lo script di avvio qui sopra è stato eseguito due volte come SYSTEM: la
