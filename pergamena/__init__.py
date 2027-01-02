@@ -2,9 +2,15 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.15.0"
+__version__ = "0.16.0"
 __build_date__ = "2027-01-02"
 CHANGELOG = (
+    ("0.16.0", "2027-01-02", (
+        "Windows: un programma di installazione (setup) per tutto il computer o solo per te, che installa e "
+        "aggiorna, e un pacchetto MSI per i criteri di gruppo",
+        "Windows: setup e MSI registrano Pergamena tra i programmi che aprono i PDF e gli altri formati che legge",
+        "Le immagini WebP, già proposte nella finestra Apri, ora si aprono davvero",
+    )),
     ("0.15.0", "2027-01-02", (
         "Modifica del testo: le lettere che il carattere del documento non ha vengono scritte con la stessa "
         "famiglia installata sul computer, con lo stesso peso, corsivo e larghezza; se manca, con un carattere "
