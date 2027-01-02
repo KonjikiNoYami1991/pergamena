@@ -243,6 +243,25 @@ See [android/](android/README.md). Same six languages, same
 look, reading, annotation, editing, scanning with OCR, signing and verification. It has only ever been tried on a
 simulated Android, never on a real device.
 
+<a name="iphone-and-ipad"></a>
+
+#### iPhone and iPad: not planned
+
+There is no version for iOS or iPadOS, and none is planned. The reasons:
+
+- **Getting it onto a device.** Outside the App Store, an app installed with a free Apple account
+  [stops opening after 7 days and only 3 such apps fit on a device](https://faq.altstore.io/altstore-world/your-altstore).
+  Offering it from a website is allowed in the EU only to organisations that meet
+  [Apple's criteria](https://developer.apple.com/support/web-distribution-eu), such as a stock exchange listing, a
+  one-million-dollar letter of credit or an app with over a million installs a year: a one-person project meets
+  none of them.
+- **The licence.** Pergamena is AGPL because the PDF library it is built on (MuPDF) is. In 2010 the Free Software
+  Foundation held that the App Store terms are incompatible with the GPL, and a
+  [GPL program was removed from the store](https://lwn.net/Articles/391423). Whether this still holds for an AGPL
+  app today has not been checked with a lawyer, so the store is not a path to rely on.
+- **The work.** The Android code cannot be reused: it would be a new app written almost from scratch, with no
+  Apple device to try it on.
+
 <details>
 <summary><b>Processors and optional programs</b></summary>
 
@@ -684,6 +703,25 @@ Gatekeeper quando la si scarica con un browser. Non esiste una versione per i Ma
 Vedi [android/](android/README.md). Stesse sei lingue, stesso
 aspetto, lettura, annotazioni, modifica, scansione con OCR, firma e verifica. È stata provata solo con Android
 simulato, mai su un dispositivo vero.
+
+<a name="iphone-e-ipad"></a>
+
+#### iPhone e iPad: non in programma
+
+Non esiste una versione per iOS o iPadOS, e non è in programma. I motivi:
+
+- **Farla arrivare su un dispositivo.** Fuori dall'App Store, un'app installata con un account Apple gratuito
+  [smette di aprirsi dopo 7 giorni e su un dispositivo ce ne stanno solo 3](https://faq.altstore.io/altstore-world/your-altstore).
+  Distribuirla da un sito è permesso nell'UE solo alle organizzazioni che rispettano i
+  [criteri di Apple](https://developer.apple.com/support/web-distribution-eu), per esempio la quotazione in borsa,
+  una lettera di credito da un milione di dollari o un'app con più di un milione di installazioni l'anno: un
+  progetto di una sola persona non ne rispetta nessuno.
+- **La licenza.** Pergamena è AGPL perché lo è la libreria PDF su cui si basa (MuPDF). Nel 2010 la Free Software
+  Foundation ha ritenuto le condizioni dell'App Store incompatibili con la GPL, e un
+  [programma GPL è stato tolto dallo store](https://lwn.net/Articles/391423). Se questo valga ancora oggi per
+  un'app AGPL non è stato verificato con un legale, quindi lo store non è una strada su cui contare.
+- **Il lavoro.** Il codice Android non si può riusare: sarebbe un'app nuova, scritta quasi da zero, e senza un
+  dispositivo Apple su cui provarla.
 
 <details>
 <summary><b>Processori e programmi facoltativi</b></summary>
