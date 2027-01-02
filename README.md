@@ -207,7 +207,7 @@ The Fedora package is not signed, so `dnf` may ask for confirmation.
 
 **With the setup.** Download `Pergamena-…-windows-x64-setup.exe` from the
 [Releases page](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) and open it.
-It asks whether to install only for you, without administrator rights, or for the whole computer. To update, open the
+It installs for the whole computer, in Program Files, or only for you, without administrator rights. To update, open the
 setup of the new version. To remove it: Settings > Apps. Details and silent options are in the
 [setup guide](docs/en/windows-setup.md).
 
@@ -678,7 +678,7 @@ Il pacchetto Fedora non è firmato, quindi `dnf` può chiedere una conferma.
 
 **Con il setup.** Scarica `Pergamena-…-windows-x64-setup.exe` dalla
 [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases/latest) e aprilo.
-Chiede se installare solo per te, senza diritti di amministratore, o per tutto il computer. Per aggiornare apri il setup
+Installa per tutto il computer, in Programmi, oppure solo per te, senza diritti di amministratore. Per aggiornare apri il setup
 della versione nuova. Per toglierla: Impostazioni > App. I dettagli e le opzioni silenziose sono nella
 [guida al setup](docs/it/windows-setup.md).
 

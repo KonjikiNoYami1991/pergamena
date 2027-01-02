@@ -9,20 +9,21 @@ version 1809 or later, or Windows 11.
 **The file is not digitally signed.** The first time, SmartScreen shows a warning: choose "More info", then "Run
 anyway". To check the download, compare `Get-FileHash <file>` in PowerShell with the line in `SHA256SUMS`.
 
-## Only for me, or for the whole computer
+## For the whole computer, or only for me
 
 It is the first question the setup asks.
 
-| | Only for me | For the whole computer |
+| | For the whole computer (suggested) | Only for me |
 |---|---|---|
-| Administrator rights | not needed | needed |
-| Who can use it | you | everyone with an account on the PC |
-| Folder | `%LOCALAPPDATA%\Programs\Pergamena` | `C:\Program Files\Pergamena` |
+| Administrator rights | needed | not needed |
+| Who can use it | everyone with an account on the PC | you |
+| Folder | `C:\Program Files\Pergamena` | `%LOCALAPPDATA%\Programs\Pergamena` |
 
-The setup then asks whether to list Pergamena under "Open with" and in Default apps, and whether to put an icon on the
-desktop. It speaks Italian, English, French, German, Spanish and Brazilian Portuguese, following Windows.
+The setup then asks whether to register Pergamena for the [files it opens](windows-msi.md#types-of-file), so that it appears
+under "Open with" and in Default apps, and whether to put an icon on the desktop. It speaks Italian, English, French, German, Spanish and Brazilian Portuguese, following Windows.
 
-To make Pergamena your PDF program: Settings > Apps > Default apps > Pergamena. Windows does not let a setup do it for you.
+Windows does not let a setup choose the default program for you. On its last page the setup can open the right page of
+Settings; you find it later under Settings > Apps > Default apps > Pergamena.
 
 ## Updating
 
@@ -62,12 +63,13 @@ Pergamena-<version>-windows-x64-setup.exe /CURRENTUSER /VERYSILENT /SUPPRESSMSGB
 | `/VERYSILENT` | shows nothing |
 | `/SUPPRESSMSGBOXES` | answers messages by itself, with the cautious choice |
 | `/NORESTART` | never restarts the computer |
-| `/TASKS="assoc,desktop"` | `assoc`: "Open with" and Default apps; `desktop`: icon on the desktop. `/TASKS=""` for neither |
+| `/TASKS="assoc,desktop"` | `assoc`: registration for the files it opens; `desktop`: icon on the desktop. `/TASKS=""` for neither |
 | `/DIR="D:\Programs\Pergamena"` | another folder, used only by Pergamena |
 | `/LANG=en` | language of the setup: `en`, `it`, `fr`, `de`, `es`, `pt` |
 | `/LOG="C:\path\setup.log"` | writes a log |
 
-An update without `/CURRENTUSER` or `/ALLUSERS` uses the mode of the installed copy. Exit code `0` means done; any other
+Without `/CURRENTUSER` or `/ALLUSERS`, an update uses the mode of the installed copy, and a first installation is for the whole
+computer. Exit code `0` means done; any other
 code means that Pergamena was not installed. The full list is in the
 [Inno Setup documentation](https://jrsoftware.org/ishelp/topic_setupcmdline.htm).
 

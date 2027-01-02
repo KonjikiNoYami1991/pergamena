@@ -25,7 +25,8 @@ SetupIconFile={#Icon}
 DefaultDirName={autopf}\Pergamena
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
-PrivilegesRequired=lowest
+; la prima scelta proposta è «per tutti», in Programmi; «solo per me» non chiede diritti di amministratore
+PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 SetupArchitecture=x64
 ArchitecturesAllowed=x64compatible
@@ -51,18 +52,18 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
 [CustomMessages]
-en.Assoc=Show Pergamena under "Open with" and in Default apps (PDF, P7M, XPS, EPUB)
-it.Assoc=Mostra Pergamena in «Apri con» e fra le app predefinite (PDF, P7M, XPS, EPUB)
-fr.Assoc=Afficher Pergamena dans « Ouvrir avec » et dans les applications par défaut (PDF, P7M, XPS, EPUB)
-de.Assoc=Pergamena unter „Öffnen mit“ und in den Standard-Apps anzeigen (PDF, P7M, XPS, EPUB)
-es.Assoc=Mostrar Pergamena en «Abrir con» y en las aplicaciones predeterminadas (PDF, P7M, XPS, EPUB)
-pt.Assoc=Mostrar o Pergamena em "Abrir com" e nos aplicativos padrão (PDF, P7M, XPS, EPUB)
-en.Document=Pergamena document
-it.Document=Documento di Pergamena
-fr.Document=Document Pergamena
-de.Document=Pergamena-Dokument
-es.Document=Documento de Pergamena
-pt.Document=Documento do Pergamena
+en.Assoc=Register Pergamena for the files it opens: PDF, signed files, e-books, images, text and Office documents
+en.Defaults=Choose the files that Pergamena opens by default (Windows Settings)
+it.Assoc=Registra Pergamena per i file che apre: PDF, file firmati, libri elettronici, immagini, testi e documenti da ufficio
+it.Defaults=Scegli i file che Pergamena apre come predefinita (Impostazioni di Windows)
+fr.Assoc=Enregistrer Pergamena pour les fichiers qu'il ouvre : PDF, fichiers signés, livres numériques, images, textes et documents bureautiques
+fr.Defaults=Choisir les fichiers que Pergamena ouvre par défaut (Paramètres de Windows)
+de.Assoc=Pergamena für die Dateien registrieren, die es öffnet: PDF, signierte Dateien, E-Books, Bilder, Texte und Office-Dokumente
+de.Defaults=Auswählen, welche Dateien Pergamena standardmäßig öffnet (Windows-Einstellungen)
+es.Assoc=Registrar Pergamena para los archivos que abre: PDF, archivos firmados, libros electrónicos, imágenes, textos y documentos de oficina
+es.Defaults=Elegir los archivos que Pergamena abre de forma predeterminada (Configuración de Windows)
+pt.Assoc=Registrar o Pergamena para os arquivos que ele abre: PDF, arquivos assinados, livros digitais, imagens, textos e documentos de escritório
+pt.Defaults=Escolher os arquivos que o Pergamena abre por padrão (Configurações do Windows)
 en.About=Read, annotate, edit, sign and protect PDF files
 it.About=Leggi, annota, modifica, firma e proteggi i PDF
 fr.About=Lire, annoter, modifier, signer et protéger les PDF
@@ -111,31 +112,16 @@ Source: "..\..\THIRD-PARTY.md"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Pergamena"; Filename: "{app}\pergamena.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppKey}"
 Name: "{autodesktop}\Pergamena"; Filename: "{app}\pergamena.exe"; Comment: "{cm:About}"; AppUserModelID: "{#AppKey}"; Tasks: desktop
 
+; registrazione dei tipi di file: messaggi e righe di registro creati da tipi.py
+#include Types
+
 [Registry]
-; gli stessi nomi di install.ps1 e dell'MSI: «Apri con» e app predefinite. Quella predefinita la sceglie l'utente.
-#define Classes "Software\Classes"
-#define Id "Pergamena.Documento"
-Root: HKA; Subkey: "{#Classes}\{#Id}"; ValueType: string; ValueData: "{cm:Document}"; Flags: uninsdeletekey; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\{#Id}"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "{cm:Document}"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\{#Id}\DefaultIcon"; ValueType: string; ValueData: "{app}\pergamena.exe,0"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\{#Id}\Application"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Pergamena"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\{#Id}\Application"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: "{app}\pergamena.exe,0"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\{#Id}\shell\open\command"; ValueType: string; ValueData: """{app}\pergamena.exe"" ""%1"""; Tasks: assoc
 Root: HKA; Subkey: "Software\Pergamena"; Flags: uninsdeletekeyifempty
-Root: HKA; Subkey: "Software\Pergamena\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Pergamena"; Flags: uninsdeletekey; Tasks: assoc
-Root: HKA; Subkey: "Software\Pergamena\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "{cm:About}"; Tasks: assoc
-Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Pergamena"; ValueData: "Software\Pergamena\Capabilities"; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\.pdf\OpenWithProgids"; ValueType: string; ValueName: "{#Id}"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "Software\Pergamena\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "{#Id}"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\.p7m\OpenWithProgids"; ValueType: string; ValueName: "{#Id}"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "Software\Pergamena\Capabilities\FileAssociations"; ValueType: string; ValueName: ".p7m"; ValueData: "{#Id}"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\.xps\OpenWithProgids"; ValueType: string; ValueName: "{#Id}"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "Software\Pergamena\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xps"; ValueData: "{#Id}"; Tasks: assoc
-Root: HKA; Subkey: "{#Classes}\.epub\OpenWithProgids"; ValueType: string; ValueName: "{#Id}"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assoc
-Root: HKA; Subkey: "Software\Pergamena\Capabilities\FileAssociations"; ValueType: string; ValueName: ".epub"; ValueData: "{#Id}"; Tasks: assoc
 
 [Run]
 Filename: "{app}\pergamena.exe"; Description: "{cm:LaunchProgram,Pergamena}"; Flags: nowait postinstall skipifsilent runasoriginaluser
+Filename: "ms-settings:defaultapps?registeredAppMachine=Pergamena"; Description: "{cm:Defaults}"; Flags: shellexec nowait postinstall skipifsilent runasoriginaluser unchecked; Tasks: assoc; Check: IsAdminInstallMode
+Filename: "ms-settings:defaultapps?registeredAppUser=Pergamena"; Description: "{cm:Defaults}"; Flags: shellexec nowait postinstall skipifsilent runasoriginaluser unchecked; Tasks: assoc; Check: not IsAdminInstallMode
 
 [Code]
 const
@@ -205,5 +191,15 @@ begin
       Log('Resta qualcosa in ' + Old);
   end;
   RegDeleteKeyIncludingSubkeys(HKCU, Uninst + 'Pergamena');
+  { le sue associazioni, che portano a un programma che non c'è più: se servono, il setup le riscrive }
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Pergamena');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Microsoft\Windows\CurrentVersion\App Paths\pergamena.exe');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Applications\pergamena.exe');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Pergamena.Documento');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Pergamena.Firmato');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Pergamena.Immagine');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Pergamena.Testo');
+  RegDeleteKeyIncludingSubkeys(HKCU, 'Software\Classes\Pergamena.Ufficio');
+  RegDeleteValue(HKCU, 'Software\RegisteredApplications', 'Pergamena');
   Log('Tolta la copia installata con install.ps1.');
 end;

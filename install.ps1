@@ -27,8 +27,8 @@ param([switch]$Uninstall)
     $icon = Join-Path $root 'pergamena.ico'
     $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pergamena.lnk'
     $classes = 'HKCU:\Software\Classes'
-    $progId = 'Pergamena.Documento'
-    $extensions = '.pdf', '.p7m', '.xps', '.epub'
+    $application = "$classes\Applications\pergamena.exe"
+    $appPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\App Paths\pergamena.exe'
     $capabilities = 'HKCU:\Software\Pergamena\Capabilities'
     $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Pergamena'
 
@@ -62,12 +62,21 @@ param([switch]$Uninstall)
     if ($running.Count) { throw 'Pergamena e'' aperta: chiudila e riprova.' }
 
     if ($Remove) {
-        foreach ($path in "$classes\$progId", 'HKCU:\Software\Pergamena', $entry) {
-            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
-        }
-        foreach ($ext in $extensions) {
+        $known = Get-Item -LiteralPath "$capabilities\FileAssociations" -ErrorAction SilentlyContinue
+        $progIds = @('Pergamena.Documento')
+        foreach ($ext in @(if ($known) { $known.GetValueNames() })) {
+            $progId = $known.GetValue($ext)
+            $progIds += $progId
             $key = "$classes\$ext\OpenWithProgids"
             if (Test-Path -LiteralPath $key) { Remove-ItemProperty -LiteralPath $key -Name $progId -ErrorAction SilentlyContinue }
+            foreach ($path in $key, "$classes\$ext") {           # le chiavi rimaste vuote
+                $left = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+                if ($left -and $left.ValueCount -eq 0 -and $left.SubKeyCount -eq 0) { Remove-Item -LiteralPath $path }
+            }
+        }
+        $own = @($progIds | Select-Object -Unique | ForEach-Object { "$classes\$_" })
+        foreach ($path in $own + $application + $appPath + 'HKCU:\Software\Pergamena' + $entry) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
         }
         Remove-ItemProperty -LiteralPath 'HKCU:\Software\RegisteredApplications' -Name 'Pergamena' -ErrorAction SilentlyContinue
         if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }
@@ -130,17 +139,32 @@ param([switch]$Uninstall)
         $link.Description = 'Leggi, annota, modifica, firma e proteggi i PDF'
         $link.Save()
 
-        # 'Apri con' e App predefinite; la scelta del programma predefinito resta all'utente
-        Set-Key "$classes\$progId" @{ '(default)' = 'Documento'; FriendlyTypeName = 'Documento' }
-        Set-Key "$classes\$progId\DefaultIcon" @{ '(default)' = $icon }
-        Set-Key "$classes\$progId\Application" @{ ApplicationName = 'Pergamena'; ApplicationIcon = $icon }
-        Set-Key "$classes\$progId\shell\open\command" @{ '(default)' = "`"$exe`" `"%1`"" }
-        Set-Key $capabilities @{ ApplicationName = 'Pergamena'; ApplicationDescription = 'Lettore ed editor PDF' }
-        $types = @{}
-        foreach ($ext in $extensions) {
-            Set-Key "$classes\$ext\OpenWithProgids" @{ $progId = '' }
-            $types[$ext] = $progId
+        # 'Apri con' e App predefinite, gli stessi tipi del setup e dell'MSI; la scelta del programma predefinito
+        # resta all'utente
+        $kinds = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $source 'packaging\windows\tipi.json') | ConvertFrom-Json
+        $language = (Get-UICulture).TwoLetterISOLanguageName
+        $command = "`"$exe`" `"%1`""
+        $types = @{}; $supported = @{}
+        foreach ($kind in $kinds.PSObject.Properties | Where-Object { $_.Name -ne '_' }) {
+            $progId = $kind.Name
+            $called = $kind.Value.PSObject.Properties[$language]
+            $called = if ($called) { $called.Value } else { $kind.Value.en }
+            Set-Key "$classes\$progId" @{ '(default)' = $called; FriendlyTypeName = $called }
+            Set-Key "$classes\$progId\DefaultIcon" @{ '(default)' = $icon }
+            Set-Key "$classes\$progId\Application" @{ ApplicationName = 'Pergamena'; ApplicationIcon = $icon }
+            Set-Key "$classes\$progId\shell\open\command" @{ '(default)' = $command }
+            foreach ($ext in $kind.Value.types) {
+                Set-Key "$classes\$ext\OpenWithProgids" @{ $progId = '' }
+                $types[$ext] = $progId
+                $supported[$ext] = ''
+            }
         }
+        Set-Key $application @{ FriendlyAppName = 'Pergamena' }
+        Set-Key "$application\DefaultIcon" @{ '(default)' = $icon }
+        Set-Key "$application\shell\open\command" @{ '(default)' = $command }
+        Set-Key "$application\SupportedTypes" $supported
+        Set-Key $appPath @{ '(default)' = $exe }
+        Set-Key $capabilities @{ ApplicationName = 'Pergamena'; ApplicationDescription = 'PDF reader and editor'; ApplicationIcon = $icon }
         Set-Key "$capabilities\FileAssociations" $types
         Set-Key 'HKCU:\Software\RegisteredApplications' @{ Pergamena = 'Software\Pergamena\Capabilities' }
 

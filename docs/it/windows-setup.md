@@ -10,21 +10,22 @@ dalla versione 1809, oppure Windows 11.
 «Esegui comunque». Per controllare il file scaricato, confronta `Get-FileHash <file>` in PowerShell con la riga in
 `SHA256SUMS`.
 
-## Solo per me, o per tutto il computer
+## Per tutto il computer, o solo per me
 
 È la prima domanda del setup.
 
-| | Solo per me | Per tutto il computer |
+| | Per tutto il computer (consigliato) | Solo per me |
 |---|---|---|
-| Diritti di amministratore | non servono | servono |
-| Chi può usarla | tu | chiunque abbia un account sul PC |
-| Cartella | `%LOCALAPPDATA%\Programs\Pergamena` | `C:\Program Files\Pergamena` |
+| Diritti di amministratore | servono | non servono |
+| Chi può usarla | chiunque abbia un account sul PC | tu |
+| Cartella | `C:\Program Files\Pergamena` | `%LOCALAPPDATA%\Programs\Pergamena` |
 
-Poi il setup chiede se elencare Pergamena in «Apri con» e fra le app predefinite, e se mettere un'icona sul desktop. Parla
+Poi il setup chiede se registrare Pergamena per i [file che apre](windows-msi.md#tipi-di-file), così che compaia in «Apri con»
+e fra le app predefinite, e se mettere un'icona sul desktop. Parla
 italiano, inglese, francese, tedesco, spagnolo e portoghese del Brasile, seguendo Windows.
 
-Per usare Pergamena come programma per i PDF: Impostazioni > App > App predefinite > Pergamena. Windows non permette a un setup
-di farlo al posto tuo.
+Windows non permette a un setup di scegliere il programma predefinito al posto tuo. Nell'ultima pagina il setup può aprire la
+schermata giusta delle Impostazioni; la ritrovi in Impostazioni > App > App predefinite > Pergamena.
 
 ## Aggiornare
 
@@ -64,12 +65,13 @@ Pergamena-<versione>-windows-x64-setup.exe /CURRENTUSER /VERYSILENT /SUPPRESSMSG
 | `/VERYSILENT` | non mostra niente |
 | `/SUPPRESSMSGBOXES` | risponde da solo ai messaggi, con la scelta prudente |
 | `/NORESTART` | non riavvia mai il computer |
-| `/TASKS="assoc,desktop"` | `assoc`: «Apri con» e app predefinite; `desktop`: icona sul desktop. `/TASKS=""` per nessuno dei due |
+| `/TASKS="assoc,desktop"` | `assoc`: registrazione per i file che apre; `desktop`: icona sul desktop. `/TASKS=""` per nessuno dei due |
 | `/DIR="D:\Programmi miei\Pergamena"` | un'altra cartella, usata solo da Pergamena |
 | `/LANG=it` | lingua del setup: `it`, `en`, `fr`, `de`, `es`, `pt` |
 | `/LOG="C:\percorso\setup.log"` | scrive un registro |
 
-Un aggiornamento senza `/CURRENTUSER` né `/ALLUSERS` riprende il modo della copia installata. Il codice di uscita `0` vuol dire
+Senza `/CURRENTUSER` né `/ALLUSERS` un aggiornamento riprende il modo della copia installata, e una prima installazione è per
+tutto il computer. Il codice di uscita `0` vuol dire
 fatto; qualsiasi altro, che Pergamena non è stata installata. L'elenco completo è nella
 [documentazione di Inno Setup](https://jrsoftware.org/ishelp/topic_setupcmdline.htm) (in inglese).
 

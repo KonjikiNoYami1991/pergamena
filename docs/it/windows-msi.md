@@ -13,6 +13,7 @@ procedura guidata e può installare senza diritti di amministratore.
 - [Script di avvio, o msiexec a mano](#script-di-avvio-o-msiexec-a-mano)
 - [Aggiornare](#aggiornare)
 - [Rimuovere](#rimuovere)
+- [Tipi di file](#tipi-di-file)
 - [Pergamena come programma predefinito per i PDF](#pergamena-come-programma-predefinito-per-i-pdf)
 - [Altre impostazioni, dal registro](#altre-impostazioni-dal-registro)
 - [Se c'è già un'altra copia](#se-cè-già-unaltra-copia)
@@ -41,7 +42,7 @@ Sono tutti facoltativi. I nomi vanno scritti in maiuscolo.
 | `INSTALLFOLDER` | percorso completo di una cartella usata solo da Pergamena | `C:\Program Files\Pergamena` |
 | `STARTMENUSHORTCUT` | `1` sì, `0` no | `1` |
 | `DESKTOPSHORTCUT` | `1` sì, `0` no; l'icona è per tutti gli utenti | `0` |
-| `FILEASSOC` | `1` elenca Pergamena in «Apri con» e fra le app predefinite per PDF, P7M, XPS ed EPUB; `0` no | `1` |
+| `FILEASSOC` | `1` registra Pergamena per tutti i [tipi di file che apre](#tipi-di-file): «Apri con» e app predefinite; `0` no | `1` |
 | `APPLANGUAGE` | `it`, `en`, `fr`, `de`, `es`, `pt`: la lingua in cui parte Pergamena | segue il Windows di ogni utente |
 | `VERIFYONLINE` | `1` o `0`: se la verifica delle firme può usare la rete (Trusted List, OCSP, CRL) | `1` |
 
@@ -159,6 +160,22 @@ verifica in rete puoi anche modificare il [registro](#altre-impostazioni-dal-reg
 Le preferenze di ogni utente restano in `%APPDATA%\Pergamena`, il registro del programma e le lingue OCR scaricate in
 `%LOCALAPPDATA%\Pergamena`.
 
+## Tipi di file
+
+Con `FILEASSOC` lasciato a `1`, Pergamena viene registrata come programma per i file che apre:
+
+| ProgId | Estensioni |
+|---|---|
+| `Pergamena.Documento` | pdf, xps, oxps, epub, mobi, fb2, cbz |
+| `Pergamena.Firmato` | p7m, p7s, xml |
+| `Pergamena.Immagine` | png, jpg, jpeg, tif, tiff, bmp, webp, gif, svg |
+| `Pergamena.Testo` | txt, md, markdown, log |
+| `Pergamena.Ufficio` | i formati di Microsoft Office, LibreOffice e simili, da doc e docx a odt e ods; per aprirli serve LibreOffice sul PC |
+
+L'elenco completo è in [`tipi.json`](../../packaging/windows/tipi.json). `.key` e `.pub` restano fuori apposta: quasi sempre
+sono chiavi di cifratura o SSH, non file di Keynote e Publisher. La registrazione non cambia il programma che apre un file con
+il doppio clic, a meno che per quel tipo non ce ne fosse nessuno.
+
 ## Pergamena come programma predefinito per i PDF
 
 L'MSI aggiunge Pergamena all'elenco dei programmi, ma non può renderla predefinita: Windows lascia la scelta all'utente, o a
@@ -174,7 +191,8 @@ esempio:
 </DefaultAssociations>
 ```
 
-Aggiungi una riga per `.p7m`, `.xps` ed `.epub` se vuoi anche quelli. Si applica quando un utente accede, sui computer
+Aggiungi una riga per ogni estensione che vuoi, con il suo ProgId della tabella qui sopra, per esempio `.p7m` con
+`Pergamena.Firmato`. Si applica quando un utente accede, sui computer
 uniti a un dominio o a Microsoft Entra. Da Windows 11 22H2 in poi, `Suggested="true"` lo applica una volta sola e poi
 lascia la scelta all'utente; senza, Windows lo riapplica a ogni accesso
 ([Microsoft, in inglese](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-applicationdefaults)).
@@ -237,7 +255,7 @@ di uscita è `0`.
 ## Che cosa è stato provato
 
 Su una macchina Windows di GitHub, a ogni modifica degli installatori: installazione silenziosa, ogni parametro sia sulla riga
-di comando sia in una trasformazione, aggiornamento con i parametri conservati, rifiuto di una versione più bassa, sostituzione della copia del
+di comando sia in una trasformazione, registrazione di ogni tipo di file, aggiornamento con i parametri conservati, rifiuto di una versione più bassa, sostituzione della copia del
 setup, rimozione, e il controllo interno del programma dopo ogni installazione. Si provano anche i passi che fa un criterio del computer:
 pacchetto e trasformazione in una condivisione di rete, account SYSTEM, pacchetto prima annunciato e poi installato, e lo
 stesso per l'aggiornamento. Su un PC con Windows 11 lo script di avvio qui sopra è stato eseguito due volte come SYSTEM: la

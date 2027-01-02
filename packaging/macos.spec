@@ -21,8 +21,19 @@ a = Analysis(
               "PySide6.QtQml", "PySide6.QtQuick"],
 )
 a.datas = [d for d in a.datas if not re.search(r"translations[/\\](?!qt\w*_(?:it|en|fr|de|es|pt\w*)\.qm)[^/\\]+\.qm$", d[0])]
+about = None
+if sys.platform == "win32":         # il nome che Windows mostra in Proprietà, «Apri con» e Gestione attività
+    from PyInstaller.utils.win32 import versioninfo as v
+    numbers = tuple(int(n) for n in version.split(".")) + (0,) * (4 - len(version.split(".")))
+    words = {"ProductName": "Pergamena", "FileDescription": "Pergamena", "CompanyName": "Pergamena",
+             "ProductVersion": version, "FileVersion": version, "OriginalFilename": "pergamena.exe",
+             "LegalCopyright": "AGPL-3.0-or-later"}
+    about = v.VSVersionInfo(
+        ffi=v.FixedFileInfo(filevers=numbers, prodvers=numbers),
+        kids=[v.StringFileInfo([v.StringTable("040904B0", [v.StringStruct(k, w) for k, w in words.items()])]),
+              v.VarFileInfo([v.VarStruct("Translation", [0x0409, 1200])])])
 windows_icon = Path(DISTPATH) / "pergamena.ico"
-exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pergamena", console=False, upx=False,
+exe = EXE(PYZ(a.pure), a.scripts, exclude_binaries=True, name="pergamena", console=False, upx=False, version=about,
           icon=str(windows_icon) if sys.platform == "win32" and windows_icon.exists() else None)
 folder = COLLECT(exe, a.binaries, a.datas, name="pergamena", upx=False)
 

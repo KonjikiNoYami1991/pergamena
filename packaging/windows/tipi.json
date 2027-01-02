@@ -1,0 +1,30 @@
+{
+  "_": "I tipi di file che Pergamena registra su Windows: setup, MSI e install.ps1 leggono da qui. tests/test_windows_types.py controlla che siano quelli che il programma apre. Restano fuori .key e .pub: sono quasi sempre chiavi di cifratura o di SSH, non Keynote e Publisher.",
+  "Pergamena.Documento": {
+    "en": "Pergamena document", "it": "Documento di Pergamena", "fr": "Document Pergamena", "de": "Pergamena-Dokument",
+    "es": "Documento de Pergamena", "pt": "Documento do Pergamena",
+    "types": [".pdf", ".xps", ".oxps", ".epub", ".mobi", ".fb2", ".cbz"]
+  },
+  "Pergamena.Firmato": {
+    "en": "Digitally signed file", "it": "File con firma digitale", "fr": "Fichier signé numériquement",
+    "de": "Digital signierte Datei", "es": "Archivo con firma digital", "pt": "Arquivo com assinatura digital",
+    "types": [".p7m", ".p7s", ".xml"]
+  },
+  "Pergamena.Immagine": {
+    "en": "Image", "it": "Immagine", "fr": "Image", "de": "Bild", "es": "Imagen", "pt": "Imagem",
+    "types": [".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".webp", ".gif", ".svg"]
+  },
+  "Pergamena.Testo": {
+    "en": "Text", "it": "Testo", "fr": "Texte", "de": "Text", "es": "Texto", "pt": "Texto",
+    "types": [".txt", ".md", ".markdown", ".log"]
+  },
+  "Pergamena.Ufficio": {
+    "en": "Office document", "it": "Documento da ufficio", "fr": "Document bureautique", "de": "Office-Dokument",
+    "es": "Documento de oficina", "pt": "Documento de escritório",
+    "types": [".doc", ".docx", ".docm", ".dot", ".dotx", ".rtf", ".wps", ".wpd", ".pages",
+              ".xls", ".xlsx", ".xlsm", ".xlsb", ".xlt", ".xltx", ".csv", ".tsv", ".numbers",
+              ".ppt", ".pptx", ".pptm", ".pot", ".potx", ".pps", ".ppsx", ".vsd", ".vsdx",
+              ".odt", ".ott", ".fodt", ".odm", ".ods", ".ots", ".fods", ".odp", ".otp", ".fodp", ".odg", ".otg",
+              ".fodg", ".odf", ".sxw", ".sxc", ".sxi", ".sxd"]
+  }
+}

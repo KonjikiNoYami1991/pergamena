@@ -62,6 +62,8 @@
     <Feature Id="Main" Title="Pergamena" AllowAbsent="no">
       <ComponentGroupRef Id="Program" />
       <ComponentGroupRef Id="Options" />
+      <!-- «Apri con» e app predefinite: creato da tipi.py -->
+      <ComponentGroupRef Id="Types" />
     </Feature>
 
     <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
@@ -105,28 +107,6 @@
       </Component>
       <Component Id="Verify" Guid="E5F7C9D1-604D-4EAF-9182-9DACBE2F3017" Condition="VERIFYONLINE">
         <RegistryValue Root="HKLM" Key="Software\Pergamena\Defaults" Name="verify_online" Value="[VERIFYONLINE]" KeyPath="yes" />
-      </Component>
-      <!-- gli stessi nomi di install.ps1 e del setup: quella predefinita la sceglie l'utente, o un criterio -->
-      <Component Id="Associations" Guid="F608DAE2-715E-4FB0-A293-AEBDCF304118" Condition="NOT (FILEASSOC = &quot;0&quot;)">
-        <RegistryKey Root="HKLM" Key="Software\Classes\Pergamena.Documento">
-          <RegistryValue Value="Pergamena document" KeyPath="yes" />
-          <RegistryValue Name="FriendlyTypeName" Value="Pergamena document" />
-          <RegistryValue Key="DefaultIcon" Value="[#PergamenaExe],0" />
-          <RegistryValue Key="Application" Name="ApplicationName" Value="Pergamena" />
-          <RegistryValue Key="Application" Name="ApplicationIcon" Value="[#PergamenaExe],0" />
-          <RegistryValue Key="shell\open\command" Value="&quot;[#PergamenaExe]&quot; &quot;%1&quot;" />
-        </RegistryKey>
-        <RegistryKey Root="HKLM" Key="Software\Pergamena\Capabilities">
-          <RegistryValue Name="ApplicationName" Value="Pergamena" />
-          <RegistryValue Name="ApplicationDescription" Value="PDF reader and editor" />
-          <?foreach Ext in .pdf;.p7m;.xps;.epub ?>
-          <RegistryValue Key="FileAssociations" Name="$(Ext)" Value="Pergamena.Documento" />
-          <?endforeach ?>
-        </RegistryKey>
-        <?foreach Ext in .pdf;.p7m;.xps;.epub ?>
-        <RegistryValue Root="HKLM" Key="Software\Classes\$(Ext)\OpenWithProgids" Name="Pergamena.Documento" Value="" />
-        <?endforeach ?>
-        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Pergamena" Value="Software\Pergamena\Capabilities" />
       </Component>
     </ComponentGroup>
     <StandardDirectory Id="ProgramMenuFolder" />

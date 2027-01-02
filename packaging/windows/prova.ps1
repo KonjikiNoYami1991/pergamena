@@ -56,13 +56,34 @@ function Installed([string]$Hive) {      # versioni elencate in Impostazioni > A
     @(Get-ChildItem "Registry::$Hive\$uninstall" -ErrorAction SilentlyContinue |
         Where-Object { $_.GetValue('DisplayName') -eq 'Pergamena' } | ForEach-Object { $_.GetValue('DisplayVersion') })
 }
+$kinds = Get-Content -Raw -Encoding utf8 (Join-Path $PSScriptRoot 'tipi.json') | ConvertFrom-Json -AsHashtable
+$kinds.Remove('_')
+function Registered([string]$Hive, [string]$Exe) {      # ogni tipo di file: Apri con, app predefinite, icona, comando
+    $wrong = foreach ($prog in $kinds.Keys) {
+        $class = "$Hive\Software\Classes\$prog"
+        if ((Value "$class\shell\open\command" '') -ne "`"$Exe`" `"%1`"") { "$prog comando" }
+        if (-not (Value $class '') -or -not (Value "$class\DefaultIcon" '')) { "$prog nome o icona" }
+        foreach ($ext in $kinds[$prog].types) {
+            if ($null -eq (Value "$Hive\Software\Classes\$ext\OpenWithProgids" $prog)) { "$ext Apri con" }
+            if ((Value "$Hive\Software\Pergamena\Capabilities\FileAssociations" $ext) -ne $prog) { "$ext app predefinite" }
+            if ($null -eq (Value "$Hive\Software\Classes\Applications\pergamena.exe\SupportedTypes" $ext)) { "$ext tipi" }
+        }
+    }
+    if ((Value "$Hive\Software\Microsoft\Windows\CurrentVersion\App Paths\pergamena.exe" '') -ne $Exe) { $wrong = @($wrong) + 'App Paths' }
+    Assert (-not $wrong) "registrata per tutti i tipi di file ($Hive) $wrong"
+}
 function Clean([string]$Hive, [string]$Folder) {
     Assert (-not (Test-Path $Folder)) "tolta la cartella $Folder"
     Assert (@(Installed $Hive).Count -eq 0) "niente in App ($Hive)"
-    foreach ($key in 'Software\Pergamena', 'Software\Classes\Pergamena.Documento') {
+    $keys = @('Software\Pergamena', 'Software\Classes\Applications\pergamena.exe',
+        'Software\Microsoft\Windows\CurrentVersion\App Paths\pergamena.exe') + @($kinds.Keys | ForEach-Object { "Software\Classes\$_" })
+    foreach ($key in $keys) {
         Assert (-not (Test-Path "Registry::$Hive\$key")) "tolta $Hive\$key"
     }
-    Assert ($null -eq (Value "$Hive\Software\Classes\.pdf\OpenWithProgids" 'Pergamena.Documento')) 'tolta da Apri con'
+    $left = foreach ($prog in $kinds.Keys) { foreach ($ext in $kinds[$prog].types) {
+        if ($null -ne (Value "$Hive\Software\Classes\$ext\OpenWithProgids" $prog)) { $ext }
+    } }
+    Assert (-not $left) "tolta da Apri con $left"
     Assert ($null -eq (Value "$Hive\Software\RegisteredApplications" 'Pergamena')) 'tolta dalle app predefinite'
 }
 function Remove-Setup([string]$Folder) {
@@ -77,10 +98,10 @@ $deskAll = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'P
 Title 'MSI senza parametri'
 Msi '/i', (Package $now)
 Assert ((Installed 'HKEY_LOCAL_MACHINE') -contains $now) 'in App'
+Assert ((Get-Item "$machine\pergamena.exe").VersionInfo.FileDescription -eq 'Pergamena') 'nome del programma'
 Assert (Test-Path $startAll) 'nel menu Start'
 Assert (-not (Test-Path $deskAll)) 'non sul desktop'
-Assert ((Value 'HKEY_LOCAL_MACHINE\Software\Classes\Pergamena.Documento\shell\open\command' '') -eq "`"$machine\pergamena.exe`" `"%1`"") 'comando di apertura'
-Assert ($null -ne (Value 'HKEY_LOCAL_MACHINE\Software\Classes\.pdf\OpenWithProgids' 'Pergamena.Documento')) 'in Apri con'
+Registered 'HKEY_LOCAL_MACHINE' "$machine\pergamena.exe"
 Selftest $machine | Out-Null
 Setup $now @('/ALLUSERS') $false
 Setup $now @('/CURRENTUSER') $false
@@ -169,7 +190,7 @@ try {
     Assert (Test-Path "$other\pergamena.exe") 'cartella rimasta'
     Assert (-not (Test-Path $deskAll)) 'non più sul desktop'
     Assert (Test-Path $startAll) 'nel menu Start'
-    Assert ($null -ne (Value 'HKEY_LOCAL_MACHINE\Software\Classes\.pdf\OpenWithProgids' 'Pergamena.Documento')) 'in Apri con'
+    Registered 'HKEY_LOCAL_MACHINE' "$other\pergamena.exe"
     Assert ((Value 'HKEY_LOCAL_MACHINE\Software\Pergamena\Defaults' 'verify_online') -eq '1') 'verifica in rete accesa'
     Assert ((Selftest $other) -match 'lingua: fr ') 'lingua cambiata'
     AsSystem "/x $(Code $next)"
@@ -183,6 +204,7 @@ Setup $now @('/CURRENTUSER')
 Assert ((Installed 'HKEY_CURRENT_USER') -contains $now) 'in App'
 Assert (Test-Path $startMine) 'nel menu Start'
 Assert (-not (Test-Path $machine)) 'niente in Programmi'
+Registered 'HKEY_CURRENT_USER' "$user\pergamena.exe"
 Selftest $user | Out-Null
 'vecchia' | Set-Content (Join-Path $user '_internal\libreria-vecchia.txt')
 Setup $next @()                                    # senza /CURRENTUSER: riprende la scelta di prima
@@ -196,6 +218,7 @@ Clean 'HKEY_CURRENT_USER' $user
 Title 'Setup per tutto il computer, aggiornamento, poi MSI che lo sostituisce'
 Setup $now @('/ALLUSERS', '/TASKS=assoc,desktop')
 Assert (Test-Path $deskAll) 'sul desktop'
+Registered 'HKEY_LOCAL_MACHINE' "$machine\pergamena.exe"
 Setup $next @('/ALLUSERS')
 Assert (Test-Path $deskAll) 'scelte ricordate'
 Setup $now @('/ALLUSERS')                          # il setup accetta anche il ritorno a una versione precedente
@@ -211,6 +234,10 @@ if (-not $SkipScriptCopy) {
     Title 'Il setup prende il posto della copia di install.ps1'
     powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'install.ps1')
     Assert (Test-Path (Join-Path $user 'venv')) 'copia di install.ps1'
+    Registered 'HKEY_CURRENT_USER' (Join-Path $user 'venv\Scripts\pergamena.exe')
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $user 'install.ps1') -Uninstall
+    Clean 'HKEY_CURRENT_USER' $user
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'install.ps1')
     $opened = Start-Process (Join-Path $user 'venv\Scripts\pergamena.exe') -PassThru
     Start-Sleep 8
     Setup $now @('/CURRENTUSER') $false
@@ -219,6 +246,7 @@ if (-not $SkipScriptCopy) {
     Start-Sleep 2
     Setup $now @('/CURRENTUSER')
     Assert (-not (Test-Path (Join-Path $user 'venv'))) 'tolta la copia di install.ps1'
+    Registered 'HKEY_CURRENT_USER' "$user\pergamena.exe"
     Assert (@(Installed 'HKEY_CURRENT_USER').Count -eq 1) 'una sola voce in App'
     Selftest $user | Out-Null
     Remove-Setup $user

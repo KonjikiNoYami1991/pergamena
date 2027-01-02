@@ -13,6 +13,7 @@ wizard, and it can install without administrator rights.
 - [Startup script, or msiexec by hand](#startup-script-or-msiexec-by-hand)
 - [Updating](#updating)
 - [Removing](#removing)
+- [Types of file](#types-of-file)
 - [Making Pergamena the default PDF program](#making-pergamena-the-default-pdf-program)
 - [Other settings, from the registry](#other-settings-from-the-registry)
 - [If another copy is already there](#if-another-copy-is-already-there)
@@ -40,7 +41,7 @@ All are optional. Names must be written in capitals.
 | `INSTALLFOLDER` | full path of a folder used only by Pergamena | `C:\Program Files\Pergamena` |
 | `STARTMENUSHORTCUT` | `1` yes, `0` no | `1` |
 | `DESKTOPSHORTCUT` | `1` yes, `0` no; the icon is for all users | `0` |
-| `FILEASSOC` | `1` lists Pergamena under "Open with" and in Default apps for PDF, P7M, XPS and EPUB; `0` does not | `1` |
+| `FILEASSOC` | `1` registers Pergamena for every [type of file it opens](#types-of-file): "Open with" and Default apps; `0` does not | `1` |
 | `APPLANGUAGE` | `it`, `en`, `fr`, `de`, `es`, `pt`: the language Pergamena starts in | follows each user's Windows |
 | `VERIFYONLINE` | `1` or `0`: whether signature verification may use the network (Trusted List, OCSP, CRL) | `1` |
 
@@ -154,6 +155,22 @@ online verification you can also edit the [registry](#other-settings-from-the-re
 Each user's preferences stay in `%APPDATA%\Pergamena`, and the log and downloaded OCR languages in
 `%LOCALAPPDATA%\Pergamena`.
 
+## Types of file
+
+With `FILEASSOC` left at `1`, Pergamena is registered as a program for the files it opens:
+
+| ProgId | Extensions |
+|---|---|
+| `Pergamena.Documento` | pdf, xps, oxps, epub, mobi, fb2, cbz |
+| `Pergamena.Firmato` | p7m, p7s, xml |
+| `Pergamena.Immagine` | png, jpg, jpeg, tif, tiff, bmp, webp, gif, svg |
+| `Pergamena.Testo` | txt, md, markdown, log |
+| `Pergamena.Ufficio` | the Microsoft Office, LibreOffice and related formats, from doc and docx to odt and ods; opening them needs LibreOffice on the PC |
+
+The full list is in [`tipi.json`](../../packaging/windows/tipi.json). `.key` and `.pub` are left out on purpose: most often
+they are encryption or SSH keys, not Keynote and Publisher files. Registering does not change which program opens a file
+with a double click, unless no other program was there for that type.
+
 ## Making Pergamena the default PDF program
 
 The MSI adds Pergamena to the list of programs, but it cannot make it the default: Windows leaves that to the user, or to
@@ -168,7 +185,7 @@ as:
 </DefaultAssociations>
 ```
 
-Add a line for each of `.p7m`, `.xps` and `.epub` if you want them too. It is applied when a user signs in, on computers
+Add a line for each extension you want, with its ProgId from the table above, for example `.p7m` with `Pergamena.Firmato`. It is applied when a user signs in, on computers
 joined to a domain or to Microsoft Entra. On Windows 11 22H2 and later, `Suggested="true"` applies it once and then
 leaves the choice to the user; without it, Windows applies it again at every sign-in
 ([Microsoft](https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-applicationdefaults)). It
@@ -228,8 +245,8 @@ if it is.
 ## What has been tested
 
 On a GitHub Windows machine, at every change to the installers: silent installation, every parameter both on the command
-line and through a transform, update with the parameters kept, refusal of a lower version, replacement of the setup's copy, removal, and the program's
-self-check after each installation. The steps a computer policy takes are tried too: package and transform on a network
+line and through a transform, registration of every type of file, update with the parameters kept, refusal of a lower
+version, replacement of the setup's copy, removal, and the program's self-check after each installation. The steps a computer policy takes are tried too: package and transform on a network
 share, SYSTEM account, package first advertised and then installed, then the same for the update. On a Windows 11 PC,
 the startup script above was run as SYSTEM twice: the second time it did not install again.
 

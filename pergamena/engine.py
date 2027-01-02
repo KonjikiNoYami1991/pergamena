@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pymupdf
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QBuffer, QByteArray, QObject, Signal
 from PySide6.QtGui import QImage
 
 from .i18n import tr
@@ -163,6 +163,13 @@ def matches(text: str, needle: str, case: bool, whole: bool) -> list[tuple[int, 
 
 def _open(path: str) -> pymupdf.Document:
     """Su Windows MuPDF terrebbe il file bloccato e non si potrebbe più salvarlo: lo si legge in memoria."""
+    if path.lower().endswith(".webp"):      # MuPDF non lo conosce: lo legge Qt
+        image, data = QImage(path), QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QBuffer.OpenModeFlag.WriteOnly)
+        if image.isNull() or not image.save(buffer, "PNG"):
+            raise ValueError("webp")
+        return pymupdf.open(stream=bytes(data), filetype="png")
     if IN_MEMORY:
         return pymupdf.open(stream=Path(path).read_bytes(), filetype=Path(path).suffix.lstrip(".") or "pdf")
     return pymupdf.open(path)
