@@ -214,6 +214,13 @@ Assert ((@(Installed 'HKEY_CURRENT_USER') -join ' ') -eq $next) 'aggiornata nell
 Assert (-not (Test-Path (Join-Path $user '_internal\libreria-vecchia.txt'))) 'tolti i file della versione vecchia'
 powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'install.ps1')
 Assert ($LASTEXITCODE -ne 0) 'install.ps1 si ferma davanti alla copia del setup'
+$opened = Start-Process (Join-Path $user 'pergamena.exe') -PassThru
+Start-Sleep 8
+Assert (-not $opened.HasExited) 'Pergamena si apre'
+$done = Start-Process (Join-Path $user 'unins000.exe') '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+Assert ($done.ExitCode -ne 0 -and (Installed 'HKEY_CURRENT_USER')) "con Pergamena aperta il disinstallatore rinuncia ($($done.ExitCode))"
+$opened | Stop-Process -Force
+Start-Sleep 2
 Remove-Setup $user
 Clean 'HKEY_CURRENT_USER' $user
 

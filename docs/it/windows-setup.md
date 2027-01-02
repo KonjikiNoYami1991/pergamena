@@ -37,7 +37,8 @@ Per passare da «solo per me» a «per tutto il computer», o viceversa, prima d
 ## Rimuovere
 
 Impostazioni > App > Pergamena. Le tue preferenze restano in `%APPDATA%\Pergamena`, il registro e le lingue OCR scaricate in
-`%LOCALAPPDATA%\Pergamena`; se non ti servono più, cancella quelle cartelle.
+`%LOCALAPPDATA%\Pergamena`; se non ti servono più, cancella quelle cartelle. Prima chiudi Pergamena: finché è aperta, il
+disinstallatore non parte.
 
 ## Se c'è già un'altra copia
 

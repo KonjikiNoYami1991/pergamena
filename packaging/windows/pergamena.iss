@@ -55,6 +55,13 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "pt"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
 
+[Messages]
+; Pergamena al femminile, come nel programma
+it.PrivilegesRequiredOverrideText1=%1 può essere installata per tutti gli utenti (servono i diritti di amministratore) o solo per te.
+it.PrivilegesRequiredOverrideText2=%1 può essere installata solo per te o per tutti gli utenti (servono i diritti di amministratore).
+it.SelectDirLabel3=[name] sarà installata nella seguente cartella.
+it.UninstallStatusLabel=Attendi che %1 venga rimossa dal computer.
+
 [CustomMessages]
 en.Assoc=Register Pergamena for the files it opens: PDF, signed files, e-books, images, text and Office documents
 en.Defaults=Choose the files that Pergamena opens by default (Windows Settings)
@@ -172,6 +179,14 @@ begin
     except
       Result := True;
     end;
+end;
+
+{ Il disinstallatore non sa chiudere i programmi: con Pergamena aperta lascerebbe lì i file in uso. In silenzio rinuncia. }
+function InitializeUninstall: Boolean;
+begin
+  Result := True;
+  while Result and InUse(ExpandConstant('{app}\pergamena.exe')) do
+    Result := SuppressibleMsgBox(CustomMessage('CloseIt'), mbError, MB_RETRYCANCEL, IDCANCEL) = IDRETRY;
 end;
 
 { Toglie la copia di install.ps1, se nessuno la sta usando: o tutto o niente. }

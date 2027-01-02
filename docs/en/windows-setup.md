@@ -35,7 +35,8 @@ To move from "only for me" to "for the whole computer", or back, uninstall first
 ## Removing
 
 Settings > Apps > Pergamena. Your preferences stay in `%APPDATA%\Pergamena`, the log and the downloaded OCR languages in
-`%LOCALAPPDATA%\Pergamena`; delete those folders if you no longer want them.
+`%LOCALAPPDATA%\Pergamena`; delete those folders if you no longer want them. Close Pergamena first: while it is open, the
+uninstaller does not start.
 
 ## If another copy is already there
 
