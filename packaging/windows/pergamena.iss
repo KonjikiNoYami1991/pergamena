@@ -168,7 +168,23 @@ begin
     Log('Altra copia di Pergamena: installazione non fatta.');
 end;
 
-{ Toglie la copia di install.ps1. Il cambio di nome riesce solo se nessuno la sta usando: o tutto o niente. }
+{ Un programma in esecuzione non si può aprire in scrittura. Il solo cambio di nome della cartella non basta a
+  capirlo: Windows 11 lo permette anche con il programma aperto. }
+function InUse(Name: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := False;
+  if FileExists(Name) then
+    try
+      Stream := TFileStream.Create(Name, $0012);      { lettura e scrittura, in esclusiva }
+      Stream.Free;
+    except
+      Result := True;
+    end;
+end;
+
+{ Toglie la copia di install.ps1, se nessuno la sta usando: o tutto o niente. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Root, Old: String;
@@ -180,7 +196,8 @@ begin
   if DirExists(Root) then begin
     Old := Root + '.old';
     DelTree(Old, True, True, True);
-    if not RenameFile(Root, Old) then begin
+    if InUse(Root + '\venv\Scripts\pergamena.exe') or InUse(Root + '\venv\Scripts\pythonw.exe')
+      or InUse(Root + '\venv\Scripts\python.exe') or not RenameFile(Root, Old) then begin
       Result := CustomMessage('CloseIt');
       exit;
     end;
