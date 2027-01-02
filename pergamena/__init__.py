@@ -2,9 +2,17 @@
 """Pergamena: lettore ed editor PDF per Linux, macOS e Windows, accessibile e senza pubblicità."""
 APP_NAME = "Pergamena"
 APP_ID = "io.github.pergamena_pdf.Pergamena"
-__version__ = "0.14.1"
-__build_date__ = "2026-12-31"
+__version__ = "0.15.0"
+__build_date__ = "2027-01-02"
 CHANGELOG = (
+    ("0.15.0", "2027-01-02", (
+        "Modifica del testo: le lettere che il carattere del documento non ha vengono scritte con la stessa "
+        "famiglia installata sul computer, con lo stesso peso, corsivo e larghezza; se manca, con un carattere "
+        "dalle stesse misure; altrimenti con il più simile",
+        "Modifica del testo: mentre scrivi, e dopo, viene detto quali lettere cambiano carattere e quanto il "
+        "sostituto somiglia all'originale",
+        "Modifica del testo: con alcuni caratteri OpenType incorporati solo in parte le lettere nuove uscivano vuote",
+    )),
     ("0.14.1", "2026-12-31", (
         "Firme: in un pannello stretto i testi non vengono più tagliati a destra dal titolo lungo di una casella",
     )),

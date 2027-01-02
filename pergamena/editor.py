@@ -4,9 +4,9 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextFormat
-from PySide6.QtWidgets import QButtonGroup, QDoubleSpinBox, QFrame, QTextEdit, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QButtonGroup, QDoubleSpinBox, QFrame, QLabel, QTextEdit, QVBoxLayout, QWidget
 
 from . import reflow
 from .edit_ops import Style
@@ -61,6 +61,10 @@ class BlockEditor(QFrame):
         self.text.setTabChangesFocus(True)
         self.text.installEventFilter(self)
         self.text.document().contentsChanged.connect(self._grow)
+        # mentre si scrive: dice subito se una lettera nuova non può avere il carattere del documento
+        self._watch = QTimer(self, singleShot=True, interval=350)
+        self._watch.timeout.connect(self._font_hint)
+        self.text.document().contentsChanged.connect(self._watch.start)
         self.text.currentCharFormatChanged.connect(self._sync)
         self.text.cursorPositionChanged.connect(lambda: self._sync(self.text.currentCharFormat()))
         self._bar(view)
@@ -112,8 +116,27 @@ class BlockEditor(QFrame):
         row.addWidget(self.remove)
         row.addWidget(button(tr("Annulla"), slot=self.cancel, tip=tr("Lascia tutto com'era (Esc)")))
         row.addWidget(button(tr("Fatto"), "primary", slot=self.commit, tip=tr("Scrive nel documento (Ctrl+Invio)")))
+        self.hint = QLabel(objectName="edithint")
+        self.hint.setWordWrap(True)
+        self.hint.setContentsMargins(10, 0, 10, 8)
+        self.hint.setAccessibleName(tr("Carattere delle lettere nuove"))
+        self.hint.hide()
+        outer.addWidget(self.hint)
         self.bar.installEventFilter(self)
         self.bar.hide()
+
+    def _font_hint(self) -> None:
+        """Quali lettere appena scritte non esistono nel carattere del documento, e con che cosa verranno scritte."""
+        text = ""
+        if self.isVisible() and self.block is not None and self.changed():
+            report = reflow.font_preview(self.view.pdf, self.page, self.pieces())
+            if report["font"] and report["missing"]:
+                text = tr("Il carattere del documento non ha: {0}").format(report["missing"]) + " · " + (
+                    reflow.font_note(report))
+        if text != self.hint.text() or self.hint.isHidden() == bool(text):
+            self.hint.setText(text)
+            self.hint.setVisible(bool(text))
+            self._place_bar()
 
     # ------------------------------------------------------------ apertura
     @property
@@ -243,9 +266,11 @@ class BlockEditor(QFrame):
         area = self.view.rect()
         mine = QRect(self.mapTo(self.view, QPoint(0, 0)), self.size_())
         wide = self._row.count() and sum(self._row.itemAt(k).sizeHint().width() + 4 for k in range(self._row.count())
-                                         if not self._row.itemAt(k).widget().isHidden()) + 24
+                                         if not self._row.itemAt(k).widget().isHidden()) + 40
         width = min(area.width() - 16, wide)
         height = self._row.heightForWidth(width) + 2
+        if not self.hint.isHidden():
+            height += self.hint.heightForWidth(width) + 8
         x = max(8, min(mine.left(), area.width() - width - 8))
         y = mine.top() - height - 8
         if y < 8:
@@ -414,6 +439,9 @@ class BlockEditor(QFrame):
             self._close()
 
     def _close(self) -> None:
+        self._watch.stop()
+        self.hint.hide()
+        self.hint.setText("")
         self.hide()
         self.bar.hide()
         self.closed.emit()

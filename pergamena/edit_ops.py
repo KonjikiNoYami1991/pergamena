@@ -7,17 +7,15 @@ Il paragrafo che va a capo da solo è in reflow.py.
 from __future__ import annotations
 
 import logging
-import os
 import re
-import shutil
+import zlib
 from dataclasses import dataclass
-from pathlib import Path
 
 import pymupdf
 
+from . import fontmatch
 from .engine import PdfDoc, PdfError
 from .i18n import tr
-from .paths import MACOS, WINDOWS, run
 
 log = logging.getLogger(__name__)
 FLAGS = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP
@@ -256,15 +254,51 @@ def _original_font(pdf: PdfDoc, i: int, style: Style, text: str) -> OriginalFont
     return None
 
 
-def _has_all(font: pymupdf.Font, text: str) -> bool:
-    for c in set(text):
-        if c.isspace():
-            continue
+_INK: dict[tuple, bool] = {}
+
+
+def _inked(font: pymupdf.Font, chars: set[str], key: tuple) -> bool:
+    """Vero se ogni lettera lascia davvero un segno: si disegnano in fila e si guarda casella per casella.
+
+    Serve per i caratteri OpenType incorporati solo in parte da chi conserva i numeri dei segni (Chrome, MuPDF):
+    le lettere non usate esistono ancora, ma vuote, e la libreria non lo dice."""
+    todo = sorted(c for c in chars if (key, c) not in _INK)
+    if todo:
+        cell = 40
+        doc = pymupdf.open()
+        try:
+            page = doc.new_page(width=cell * len(todo), height=cell)
+            writer = pymupdf.TextWriter(page.rect)
+            for k, c in enumerate(todo):
+                writer.append((cell * k + 12, 28), c, font=font, fontsize=16)
+            writer.write_text(page)
+            pix = page.get_pixmap(colorspace=pymupdf.csGRAY, alpha=False)
+            rows = [pix.samples[y * pix.stride:y * pix.stride + pix.width] for y in range(pix.height)]
+            for k, c in enumerate(todo):
+                _INK[key, c] = any(min(row[cell * k:cell * (k + 1)]) < 200 for row in rows)
+        except Exception:               # nel dubbio la lettera non c'è: si userà un altro carattere
+            log.info("prova di disegno non riuscita", exc_info=True)
+            for c in todo:
+                _INK[key, c] = False
+        finally:
+            doc.close()
+    return all(_INK[key, c] for c in chars)
+
+
+def _has_all(font: pymupdf.Font, text: str, key: tuple | None = None) -> bool:
+    """`key` distingue un carattere preso dal documento: solo per quelli si controlla anche il disegno."""
+    chars = {c for c in text if not c.isspace()}
+    boxes = set()
+    for c in chars:
         if not font.has_glyph(ord(c)):
             return False
         # nei sottoinsiemi il glifo può esistere ma essere vuoto
-        if font.glyph_bbox(ord(c)).is_empty:
+        box = font.glyph_bbox(ord(c))
+        if box.is_empty:
             return False
+        boxes.add(tuple(box))
+    if key is not None and chars and (len(boxes) == 1 and len(chars) > 1 or len(chars) == 1):
+        return _inked(font, chars, key)     # caselle tutte uguali: è quella del carattere intero, non dice nulla
     return True
 
 
@@ -279,72 +313,45 @@ def _embedded_font(pdf: PdfDoc, i: int, style: Style, text: str) -> pymupdf.Font
         except Exception:
             log.info("carattere %s non riutilizzabile", wanted, exc_info=True)
             continue
-        if font and _has_all(font, text):
+        if font and _has_all(font, text, (len(data), zlib.crc32(data))):
             return font
     return None
 
 
-# dove manca fontconfig: famiglia, file di Windows, nome su macOS
-_FAMILIES = (("arial", "arial", "Arial"), ("helvetica", "arial", "Arial"), ("calibri", "calibri", ""),
-             ("cambria", "cambria", ""), ("verdana", "verdana", "Verdana"), ("georgia", "georgia", "Georgia"),
-             ("trebuchet", "trebuc", "Trebuchet MS"), ("tahoma", "tahoma", "Tahoma"), ("segoe", "segoeui", ""),
-             ("courier", "cour", "Courier New"), ("consolas", "consola", ""), ("times", "times", "Times New Roman"))
-_FONT_DIRS = (Path(os.environ.get("SystemRoot", "C:/Windows")) / "Fonts",) if WINDOWS else (
-    Path("/System/Library/Fonts/Supplemental"), Path("/Library/Fonts"))
+@dataclass
+class Picked:
+    """Il carattere scelto per scrivere e quanto somiglia a quello del documento."""
+    font: pymupdf.Font | OriginalFont
+    same: bool                      # è proprio quello del documento
+    level: str = ""                 # altrimenti fontmatch.FAMILY, METRIC o SIMILAR
+    name: str = ""                  # il carattere usato, da mostrare
+    wanted: str = ""                # la famiglia che il documento chiedeva
 
 
-def _font_files(name: str, style: Style) -> list[Path]:
-    """Caratteri di Windows o macOS: prima la stessa famiglia, poi una generica."""
-    generic = "courier" if style.mono else "times" if style.serif else "arial"
-    chosen = [f for f in _FAMILIES if name.lower().startswith(f[0])] + [f for f in _FAMILIES if f[0] == generic]
-    variant = 2 * style.italic + style.bold
-    out = []
-    for _, win, mac in chosen:
-        if WINDOWS:
-            suffixes = (("", "bd", "i", "bi"), ("", "b", "i", "z"), ("", "bd", "it", "bi"))
-            files = [win + s[variant] + ".ttf" for s in suffixes]
-        else:
-            files = [mac + ("", " Bold", " Italic", " Bold Italic")[variant] + ".ttf"] if mac else []
-        out += [d / f for f in files for d in _FONT_DIRS if (d / f).is_file()]
-    return out
+def family_shown(name: str) -> str:
+    """Il nome di famiglia da mostrare: «ABCDEF+TimesNewRomanPS-BoldMT» diventa «Times New Roman»."""
+    base = re.split(r"[-,]", name.split("+")[-1])[0]
+    base = re.sub(r"(PSMT|PS|MT)$", "", base)
+    base = re.sub(r"(?i)[ ]?(bold|italic|oblique|regular|semibold|light|medium|black)+$", "", base).strip() or base
+    return base if " " in base else re.sub(r"(?<=[a-z])(?=[A-Z][a-z])", " ", base).strip()
 
 
-def _system_font(style: Style, text: str) -> pymupdf.Font | None:
-    name = re.split(r"[-,]", style.font.split("+")[-1])[0]
-    name = re.sub(r"(PSMT|PS|MT)$", "", name)
-    name = name.replace(":", " ").strip() or "sans"   # fontconfig ignora spazi e maiuscole
-    if WINDOWS or MACOS:
-        for path in _font_files(name, style):
-            font = pymupdf.Font(fontfile=str(path))
-            if _has_all(font, text):
-                return font
-        return None
-    if not shutil.which("fc-match"):
-        return None
-    generic = "monospace" if style.mono else "serif" if style.serif and "sans" not in name.lower() else "sans-serif"
-    query = f"{name},{generic}" + (":bold" if style.bold else "") + (":italic" if style.italic else "")
-    try:
-        res = run(["fc-match", "-f", "%{file}", query], timeout=5)
-        path = res.stdout.decode(errors="replace")
-        if res.returncode == 0 and path.lower().endswith((".ttf", ".otf")):
-            font = pymupdf.Font(fontfile=path)
-            if _has_all(font, text):
-                return font
-    except Exception:
-        log.info("fc-match non utilizzabile", exc_info=True)
-    return None
-
-
-def pick_font(pdf: PdfDoc, i: int, style: Style, text: str, *, keep: bool = True) -> tuple[
-        pymupdf.Font | OriginalFont, bool]:
-    """Restituisce (carattere, vero se è quello originale del documento)."""
+def pick(pdf: PdfDoc, i: int, style: Style, text: str, *, keep: bool = True) -> Picked:
+    """Prima il carattere del documento; se non ha tutte le lettere, il più vicino fra quelli del computer."""
     if keep:
         font = _original_font(pdf, i, style, text) or _embedded_font(pdf, i, style, text)
         if font:
-            return font, True
-    font = _system_font(style, text)
-    if font:
-        return font, False
+            return Picked(font, True)
+    wanted = style.font.split("+")[-1]
+    try:
+        widths = _seen_widths(pdf, i, wanted, "")
+    except Exception:       # le misure servono solo a scegliere meglio
+        widths = {}
+    found = fontmatch.find(style.font, text, bold=style.bold, italic=style.italic, widths=widths, mono=style.mono,
+                           serif=style.serif)
+    shown = family_shown(style.font)
+    if found:
+        return Picked(found.font, False, found.level, found.name, shown)
     family = "co" if style.mono else "ti" if style.serif else "he"
     variant = ("bi" if style.italic else "bo") if style.bold else ("it" if style.italic else
                                                                   {"co": "ur", "ti": "ro", "he": "lv"}[family])
@@ -353,10 +360,16 @@ def pick_font(pdf: PdfDoc, i: int, style: Style, text: str, *, keep: bool = True
         bad = "".join(sorted({c for c in text if not c.isspace() and not font.has_glyph(ord(c))}))
         raise PdfError(tr("Nessun carattere disponibile contiene: {0}. Installa un carattere che li supporta, per "
                           "esempio Noto.").format(bad or tr('alcuni simboli')))
-    return font, False
+    return Picked(font, False, fontmatch.SIMILAR, font.name, shown)
 
 
-# ---------------------------------------------------------------- immagini
+def pick_font(pdf: PdfDoc, i: int, style: Style, text: str, *, keep: bool = True) -> tuple[
+        pymupdf.Font | OriginalFont, bool]:
+    """Restituisce (carattere, vero se è quello originale del documento)."""
+    got = pick(pdf, i, style, text, keep=keep)
+    return got.font, got.same
+
+
 def image_targets(pdf: PdfDoc, i: int) -> list[ImageTarget]:
     seen: dict[int, int] = {}
     out = []

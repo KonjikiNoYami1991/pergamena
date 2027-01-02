@@ -50,6 +50,7 @@ are listed under [Network](#network). It is a young project by a single author: 
 
 | Version | What changed |
 |---|---|
+| **0.15.0** | When you change a text, letters that the document's font lacks are written with the same family installed on the computer (same weight, italic and width), or with the closest match; the editor says which letters change font while you type. New letters no longer come out empty with some OpenType fonts. On `main`, not yet in a published version. |
 | **0.14.1** | In a narrow *Signatures* panel the texts are no longer cut off on the right. |
 | **0.14.0** | *Signatures* panel: from each signature in a PDF you can go to its spot on the page, open the document as it was when it was applied, and view and save the certificate. |
 | **0.13.0** | **Objects** tool in *Edit*: lines, boxes, vector drawings and images already on the page can be selected, moved, resized, recoloured and deleted, with undo. [What it cannot do](#known-limits) is listed too. |
@@ -317,7 +318,8 @@ native speakers yet: corrections are welcome.
   failed ones are retried. Every signature is checked before it is saved.
 - **Edit**: rewrites paragraphs with style, colour, alignment and lists; find and replace; move, resize, align and
   swap images; select the graphic objects already on the page (one, several with Shift or a dragged box, a whole
-  drawing with a double click) to move, resize, recolour or delete them, with undo; create and fix links.
+  drawing with a double click) to move, resize, recolour or delete them, with undo; create and fix links. Changed
+  text keeps the document's font; for letters that font lacks, the same family on your computer is used.
 - **Pages**: reorder, rotate, delete, duplicate, insert, extract, merge, crop, watermark, numbers, headers,
   letterhead, several pages per sheet, booklet, poster. Split by pages, ranges, bookmarks, blank pages or size.
 - **Convert**: PDF to Word, ODT, RTF, Excel, PowerPoint, EPUB, HTML, Markdown, text and images, keeping the style;
@@ -364,6 +366,12 @@ cut off or a control has no name.
 <details>
 <summary><b>Show the known limits</b></summary>
 
+- Changing a text keeps the document's font only for letters the document already contains: PDFs usually embed
+  just the letters they use. For new letters Pergamena looks for the same family on your computer, then for a font
+  with the same measurements (Liberation for Arial and Times, Carlito for Calibri), then for the most similar one,
+  and tells you which case applies while you type. If the family is not installed the new words look different:
+  install that font, or expect a visible change. Words are never written half in one font and half in another, so
+  a word with one missing letter changes font as a whole. Type 3 fonts are never reused.
 - Dates are written day/month/year in every language, and amounts in e-invoices keep the Italian format.
 - The language changes at the next start, not live. The text size is read from the system at startup.
 - Text editing works on horizontal text; table borders and images do not move with the text.
@@ -482,6 +490,7 @@ per Android. I documenti vengono elaborati sul tuo computer; i pochi casi in cui
 
 | Versione | Cosa è cambiato |
 |---|---|
+| **0.15.0** | Quando cambi una scritta, le lettere che il carattere del documento non ha vengono scritte con la stessa famiglia installata sul computer (stesso peso, corsivo e larghezza) o con quella più vicina; mentre scrivi, l'editor dice quali lettere cambiano carattere. Con alcuni caratteri OpenType le lettere nuove non escono più vuote. Su `main`, non ancora in una versione pubblicata. |
 | **0.14.1** | In un pannello *Firme* stretto i testi non vengono più tagliati a destra. |
 | **0.14.0** | Pannello *Firme*: da ogni firma di un PDF si va al suo punto nella pagina, si apre il documento com'era quando è stata messa, si vede e si salva il certificato. |
 | **0.13.0** | Strumento **Oggetti** in *Modifica*: linee, riquadri, disegni vettoriali e immagini già nella pagina si scelgono, si spostano, si ridimensionano, si ricolorano e si eliminano, con annulla. È scritto anche [cosa non sa fare](#limiti-noti). |
@@ -753,7 +762,8 @@ riletti da madrelingua: le correzioni sono benvenute.
 - **Modifica**: riscrive i paragrafi con stile, colore, allineamento ed elenchi; trova e sostituisce; sposta,
   ridimensiona, allinea e cambia le immagini; sceglie gli oggetti grafici già nella pagina (uno, tanti con Maiusc o
   con un riquadro, un disegno intero con il doppio clic) per spostarli, ridimensionarli, ricolorarli o eliminarli,
-  con annulla; crea e corregge i collegamenti.
+  con annulla; crea e corregge i collegamenti. Il testo cambiato mantiene il carattere del documento; per le
+  lettere che quel carattere non ha si usa la stessa famiglia presente sul computer.
 - **Pagine**: riordina, ruota, elimina, duplica, inserisce, estrae, unisce, ritaglia, filigrana, numeri,
   intestazioni, carta intestata, più pagine per foglio, opuscolo, poster. Divide per pagine, intervalli, segnalibri,
   pagine vuote o peso.
@@ -801,6 +811,13 @@ se un'etichetta è tagliata o un controllo non ha nome.
 <details>
 <summary><b>Mostra i limiti noti</b></summary>
 
+- Cambiando una scritta, il carattere del documento resta solo per le lettere che il documento contiene già: di
+  solito i PDF incorporano soltanto le lettere usate. Per quelle nuove Pergamena cerca la stessa famiglia sul tuo
+  computer, poi un carattere con le stesse misure (Liberation per Arial e Times, Carlito per Calibri), poi il più
+  simile, e mentre scrivi dice in quale caso sei. Se la famiglia non è installata le parole nuove hanno un aspetto
+  diverso: installa quel carattere, oppure aspettati un cambiamento visibile. Una parola non viene mai scritta metà
+  con un carattere e metà con un altro, quindi una parola con una sola lettera mancante cambia carattere per
+  intero. I caratteri Type 3 non vengono mai riusati.
 - Le date si scrivono giorno/mese/anno in tutte le lingue, e gli importi delle fatture restano nel formato italiano.
 - La lingua cambia alla prossima apertura, non subito. La grandezza dei testi del sistema si legge all'avvio.
 - La modifica del testo lavora su testo orizzontale; bordi di tabella e immagini non si spostano con il testo.

@@ -1644,12 +1644,12 @@ class MainWindow(QMainWindow):
     def _report(self, report: dict, kept) -> None:
         notes = []
         if report["font"]:
-            notes.append(tr("Il carattere originale non contiene tutte le lettere: per quelle "
-                            "ho usato {0}.").format(report["font"]))
+            notes.append(tr("Il carattere originale non contiene tutte le lettere:") + " " + reflow.font_note(report))
         if report["overflow"]:
             notes.append(tr("Il testo è più lungo di prima e sotto non c'è posto: controlla che non copra altro."))
         if notes:
-            self.say(" ".join(notes), "warn", tr("Annulla modifica"), self.acts["undo"].trigger)
+            mild = report.get("match") == "family" and not report["overflow"]
+            self.say(" ".join(notes), "info" if mild else "warn", tr("Annulla modifica"), self.acts["undo"].trigger)
         elif not kept:
             self.say(tr("Testo eliminato."), "info", tr("Annulla"), self.acts["undo"].trigger)
         elif report["pushed"]:

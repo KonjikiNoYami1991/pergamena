@@ -22,9 +22,14 @@ BASE = {"Arial": ("helv", "hebo", "heit", "hebi"), "Times New Roman": ("tiro", "
 
 
 SERIF = re.compile(r"(?<!sans)serif|georgia|garamond|times|palat|bookman|charter|minion|constantia|baskerville|didot|"
-                   r"playfair|merriweather|century(?!gothic)|roman|caslon|bodoni|libertin|gentium|lora|slab")
+                   r"playfair|merriweather|century(?!gothic)|roman|caslon|bodoni|libertin|gentium|lora|slab|cambria|"
+                   r"caladea|antiqua|perpetua|rockwell|sitka|crimson|cormorant|spectral|bitter|charter|utopia|"
+                   r"literata|vollkorn|cardo|tinos|gelasio|schoolbook|c059|p052|sabon|plantin|bembo|goudy|elzevir")
 SANS = re.compile(r"sans|gothic|verdana|tahoma|segoe|trebuchet|roboto|lato|inter|aptos|montserrat|poppins|nunito|"
-                  r"raleway|futura|gill|frutiger|univers|myriad|ubuntu|oswald|din|type3|helvet")
+                  r"raleway|futura|gill|frutiger|univers|myriad|ubuntu|oswald|din|type3|helvet|arial|arimo|calibri|"
+                  r"carlito|candara|corbel|optima|avenir|akzidenz|franklin|gotham|proxima|barlow|titillium|cabin|"
+                  r"dosis|quicksand|karla|manrope|mulish|rubik|archivo|bahnschrift|lucida|meiryo|albany|swiss|"
+                  r"grotesk|grotesque|interstate|eurostile|avantgarde|kalinga|leelawadee|ebrima|nirmala")
 
 
 def _model(family: str, serif: bool) -> str:

@@ -16,7 +16,8 @@ from dataclasses import dataclass, field, replace
 
 import pymupdf
 
-from .edit_ops import FLAGS, OriginalFont, Style, append_content, clusters, pick_font, style_of
+from . import fontmatch
+from .edit_ops import FLAGS, OriginalFont, Style, append_content, clusters, pick, pick_font, style_of
 from .engine import PdfDoc, PdfError, matches
 from .i18n import tr
 from .layout import MARKER, SYMBOLS, font_name
@@ -426,6 +427,7 @@ class Fonts:
         self.main: dict[Style, object] = {}
         self.spare: dict[Style, object] = {}
         self.replaced: set[str] = set()
+        self.picked: dict[int, object] = {}         # carattere di riserva -> come è stato scelto
         needed: dict[Style, set[str]] = {}
         for p in pieces:
             needed.setdefault(_plain(p.style), set()).update(c for c in p.text if not c.isspace())
@@ -436,10 +438,12 @@ class Fonts:
         if not chars:
             self.main[style] = pymupdf.Font("helv")
             return
-        font, same = pick_font(self.pdf, self.i, style, chars)
+        got = pick(self.pdf, self.i, style, chars)
+        font, same = got.font, got.same
         self.main[style] = font
         if not same:
             self.spare[style] = font
+            self.picked[id(font)] = got
             # il carattere del documento resta per le parole che sa scrivere
             known = "".join(c for c in chars if _known(self.pdf, self.i, style, c))
             if known and known != chars:
@@ -453,13 +457,54 @@ class Fonts:
         spare = self.spare.get(style)
         if spare is None or spare is font:
             if spare is not None:
-                self.replaced.add(getattr(spare, "name", ""))
+                self._used(spare)
             return font
         if isinstance(font, OriginalFont) and font.covers(word) or not isinstance(font, OriginalFont) and all(
                 font.has_glyph(ord(c)) for c in word):
             return font
-        self.replaced.add(getattr(spare, "name", ""))
+        self._used(spare)
         return spare
+
+    def _used(self, spare) -> None:
+        got = self.picked.get(id(spare))
+        self.replaced.add(getattr(got, "name", "") or getattr(spare, "name", ""))
+
+    def report(self) -> dict:
+        """Che cosa dire a chi scrive: i caratteri di riserva usati, quanto somigliano, quale famiglia mancava."""
+        used = [g for g in self.picked.values() if g.name in self.replaced]
+        order = (fontmatch.FAMILY, fontmatch.METRIC, fontmatch.SIMILAR)
+        worst = max((g.level for g in used), key=order.index, default="")
+        return {"font": ", ".join(sorted(f for f in self.replaced if f)), "match": worst,
+                "wanted": ", ".join(sorted({g.wanted for g in used if g.level == worst and g.wanted}))}
+
+
+def font_preview(pdf: PdfDoc, i: int, pieces: list[Piece]) -> dict:
+    """Prima di scrivere: quali lettere il carattere del documento non ha e con che cosa verranno scritte."""
+    try:
+        fonts = Fonts(pdf, i, pieces)
+    except PdfError:
+        return {"font": "", "match": "", "wanted": "", "missing": ""}
+    missing: set[str] = set()
+    for p in pieces:
+        style = _plain(p.style)
+        main = fonts.main.get(style)
+        for word in p.text.split():
+            if fonts.of(word, p.style) is not main or style in fonts.spare and fonts.spare[style] is main:
+                missing.update(c for c in word if not _known(pdf, i, style, c))
+    return {**fonts.report(), "missing": " ".join(sorted(missing))}
+
+
+def font_note(report: dict) -> str:
+    """La frase che dice con quale carattere sono scritte le lettere che quello del documento non ha."""
+    if not report.get("font"):
+        return ""
+    if report.get("match") == fontmatch.FAMILY:
+        return tr("per quelle uso lo stesso carattere installato su questo computer ({0}).").format(report["font"])
+    if report.get("match") == fontmatch.METRIC:
+        return tr("per quelle uso {0}, che ha le stesse misure di {1} ma un disegno un po' diverso.").format(
+            report["font"], report.get("wanted") or tr("quello del documento"))
+    return tr("su questo computer {1} non c'è, quindi per quelle uso {0} e l'aspetto cambia. Per mantenerlo "
+              "installa {1}.").format(report["font"], report.get("wanted") or tr("quello del documento"))
 
 
 def _known(pdf: PdfDoc, i: int, style: Style, char: str) -> bool:
@@ -714,7 +759,7 @@ def rewrite(pdf: PdfDoc, block: Block, pieces: list[Piece], *, align: str | None
         guard.check([a * frame for a in areas])
         limits = _sheet(page)
         report["overflow"] = crowded or Rect(new * frame) not in limits + (-2, -2, 2, 2)
-        report["font"] = ", ".join(sorted(f for f in fonts.replaced if f))
+        report.update(fonts.report())
     return report
 
 
@@ -1044,7 +1089,7 @@ def move_block(pdf: PdfDoc, block: Block, dx: float, dy: float) -> dict:
             page.set_rotation(rotation)
         old = [r.rect + (-2, -.2 * r.size, .3 * r.size, .15 * r.size) for r in block.rows]
         guard.check([Rect(r * frame) for r in old] + [Rect((r + (d.x, d.y, d.x, d.y)) * frame) for r in old])
-        report["font"] = ", ".join(sorted(f for f in fonts.replaced if f))
+        report.update(fonts.report())
     return report
 
 

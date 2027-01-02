@@ -87,8 +87,13 @@ def selftest() -> int:
         made = squeeze.squeeze(heavy, dataclasses.replace(squeeze.BUILT_IN[0][1], deep=True))[1]
         ok = ok and made["changed"] == 1 and web.address("esempio.it") == "https://esempio.it"
         win.close()
+    from . import fontmatch
+    arial = fontmatch.find("ArialMT", "Prova", bold=True)
+    times = fontmatch.find("TimesNewRomanPS-ItalicMT", "Prova")
+    found = "; ".join(f"{m.name} ({m.level})" if m else "-" for m in (arial, times))
     print(f"{APP_NAME} {__version__}: {'ok' if ok else 'ERRORE'}; OCR: "
           f"{', '.join(ocr.languages()) or tr('non installato')}; voce: {speech.backend() or tr('non installata')}; "
+          f"caratteri: {len(fontmatch.installed())}, per Arial grassetto e Times corsivo: {found}; "
           f"lingua: {i18n.language()} (il sistema chiede: {', '.join(i18n.wanted()[:4]) or '?'})")
     return 0 if ok else 1
 

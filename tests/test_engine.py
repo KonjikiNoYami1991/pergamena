@@ -686,7 +686,7 @@ def test_signed_save_from_memory(sample, tmp_path, p12, monkeypatch):
 
 
 def test_other_systems(tmp_path, monkeypatch):
-    from pergamena import edit_ops, paths, speech
+    from pergamena import paths, speech
     monkeypatch.delenv("XDG_CONFIG_HOME")
     monkeypatch.setattr(paths, "WINDOWS", True)
     monkeypatch.setenv("APPDATA", str(tmp_path / "Roaming"))
@@ -699,12 +699,6 @@ def test_other_systems(tmp_path, monkeypatch):
     assert "10.07.0" in paths.find("gs")
     assert "winget" in paths.install_hint("tesseract")
     assert speech.command("powershell", "ciao «è»", "it", 50)[2]["PERGAMENA_RATE"] == "5"
-    monkeypatch.setattr(edit_ops, "WINDOWS", True)
-    monkeypatch.setattr(edit_ops, "_FONT_DIRS", (tmp_path,))
-    (tmp_path / "timesbd.ttf").touch()
-    style = edit_ops.Style(font="TimesNewRomanPS-BoldMT", size=11, color=(0, 0, 0), bold=True, italic=False,
-                          serif=True, mono=False)
-    assert set(edit_ops._font_files("TimesNewRoman", style)) == {tmp_path / "timesbd.ttf"}
     monkeypatch.setattr(paths, "WINDOWS", False)
     monkeypatch.setattr(paths, "MACOS", True)
     assert "brew" in paths.install_hint("gs")
