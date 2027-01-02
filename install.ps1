@@ -53,6 +53,11 @@ param([switch]$Uninstall)
         $shell::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero)
     }
 
+    # la stessa cartella puo' essere del setup .exe: mischiare le due copie le romperebbe entrambe
+    if (Test-Path -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.pergamena_pdf.Pergamena_is1') {
+        throw 'Pergamena e'' stata installata con il setup: aggiornala con un setup piu'' recente, o prima toglila da Impostazioni > App.'
+    }
+
     $running = @(Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($root + '\', 'OrdinalIgnoreCase') })
     if ($running.Count) { throw 'Pergamena e'' aperta: chiudila e riprova.' }
 

@@ -1,0 +1,171 @@
+﻿<#
+.SYNOPSIS
+    Prova su un Windows vero (da amministratore) l'MSI e il setup: installa, aggiorna, toglie, e controlla che cosa resta.
+.DESCRIPTION
+    -Dist contiene i pacchetti della versione corrente e quelli finti della 99.0.0, fatti con build.ps1.
+    Pensata per le macchine di GitHub: toglie ogni copia di Pergamena che trova. Non usarla su un PC con la tua.
+#>
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$Dist, [switch]$SkipScriptCopy)
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$Dist = (Resolve-Path $Dist).Path
+$logs = Join-Path $Dist 'log'
+New-Item -ItemType Directory -Force $logs | Out-Null
+$text = Get-Content -Raw -Encoding utf8 (Join-Path $root 'pergamena\__init__.py')
+$now = [regex]::Match($text, '__version__ = "([^"]+)"').Groups[1].Value
+$next = '99.0.0'
+$machine = Join-Path $env:ProgramFiles 'Pergamena'
+$user = Join-Path $env:LOCALAPPDATA 'Programs\Pergamena'
+$uninstall = 'Software\Microsoft\Windows\CurrentVersion\Uninstall'
+$inno = 'io.github.pergamena_pdf.Pergamena_is1'
+$script:step = 0
+
+function Assert([bool]$Ok, [string]$What) {
+    if (-not $Ok) { throw "NO: $What" }
+    Write-Host "  ok: $What"
+}
+function Title([string]$Text) { Write-Host "`n== $Text" }
+function Msi([string[]]$Arguments, [int[]]$Expected = 0) {
+    $script:step++
+    $log = Join-Path $logs "$($script:step)-msi.log"
+    $done = Start-Process msiexec -Wait -PassThru -ArgumentList ($Arguments + '/qn', '/norestart', '/l*v', "`"$log`"")
+    Assert ($done.ExitCode -in $Expected) "msiexec $($Arguments -join ' ') -> $($done.ExitCode)"
+}
+function Setup([string]$Version, [string[]]$Arguments, [bool]$Works = $true) {
+    $script:step++
+    $log = Join-Path $logs "$($script:step)-setup.log"
+    $done = Start-Process (Join-Path $Dist "Pergamena-$Version-windows-x64-setup.exe") -Wait -PassThru -ArgumentList (
+        $Arguments + '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"")
+    Assert (($done.ExitCode -eq 0) -eq $Works) "setup $Version $($Arguments -join ' ') -> $($done.ExitCode)"
+}
+function Package([string]$Version) { '"{0}"' -f (Join-Path $Dist "Pergamena-$Version-windows-x64.msi") }
+function Value([string]$Key, [string]$Name) {
+    $item = Get-Item -LiteralPath "Registry::$Key" -ErrorAction SilentlyContinue
+    if ($item) { $item.GetValue($Name) }
+}
+function Selftest([string]$Folder) {
+    $out = Join-Path $logs 'selftest.txt'
+    $done = Start-Process (Join-Path $Folder 'pergamena.exe') '--selftest' -Wait -PassThru -RedirectStandardOutput $out
+    $said = Get-Content -Raw -Encoding utf8 $out
+    Assert ($done.ExitCode -eq 0) "selftest: $said"
+    $said
+}
+function Installed([string]$Hive) {      # versioni elencate in Impostazioni > App
+    @(Get-ChildItem "Registry::$Hive\$uninstall" -ErrorAction SilentlyContinue |
+        Where-Object { $_.GetValue('DisplayName') -eq 'Pergamena' } | ForEach-Object { $_.GetValue('DisplayVersion') })
+}
+function Clean([string]$Hive, [string]$Folder) {
+    Assert (-not (Test-Path $Folder)) "tolta la cartella $Folder"
+    Assert ((Installed $Hive).Count -eq 0) "niente in App ($Hive)"
+    foreach ($key in 'Software\Pergamena', 'Software\Classes\Pergamena.Documento') {
+        Assert (-not (Test-Path "Registry::$Hive\$key")) "tolta $Hive\$key"
+    }
+    Assert ($null -eq (Value "$Hive\Software\Classes\.pdf\OpenWithProgids" 'Pergamena.Documento')) 'tolta da Apri con'
+    Assert ($null -eq (Value "$Hive\Software\RegisteredApplications" 'Pergamena')) 'tolta dalle app predefinite'
+}
+function Remove-Setup([string]$Folder) {
+    $done = Start-Process (Join-Path $Folder 'unins000.exe') '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+    Assert ($done.ExitCode -eq 0) "disinstallatore di $Folder"
+    for ($i = 0; $i -lt 20 -and (Test-Path $Folder); $i++) { Start-Sleep -Milliseconds 500 }
+}
+$startAll = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Pergamena.lnk'
+$startMine = Join-Path ([Environment]::GetFolderPath('Programs')) 'Pergamena.lnk'
+$deskAll = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) 'Pergamena.lnk'
+
+Title 'MSI senza parametri'
+Msi '/i', (Package $now)
+Assert ((Installed 'HKEY_LOCAL_MACHINE') -contains $now) 'in App'
+Assert (Test-Path $startAll) 'nel menu Start'
+Assert (-not (Test-Path $deskAll)) 'non sul desktop'
+Assert ((Value 'HKEY_LOCAL_MACHINE\Software\Classes\Pergamena.Documento\shell\open\command' '') -eq "`"$machine\pergamena.exe`" `"%1`"") 'comando di apertura'
+Assert ($null -ne (Value 'HKEY_LOCAL_MACHINE\Software\Classes\.pdf\OpenWithProgids' 'Pergamena.Documento')) 'in Apri con'
+Selftest $machine | Out-Null
+Setup $now @('/ALLUSERS') $false
+Setup $now @('/CURRENTUSER') $false
+Msi '/x', (Package $now)
+Clean 'HKEY_LOCAL_MACHINE' $machine
+Assert (-not (Test-Path $startAll)) 'tolta dal menu Start'
+
+Title 'MSI con una trasformazione, come in un criterio di gruppo'
+$mst = Join-Path $Dist 'prova.mst'
+Remove-Item $mst -ErrorAction SilentlyContinue
+# Windows PowerShell 5.1, quello che c'è in ogni Windows
+$make = "& '$PSScriptRoot\New-PergamenaTransform.ps1' -Msi $((Package $now).Replace('"', "'")) -Mst '$mst' " +
+    "-Property @{ DESKTOPSHORTCUT = '1'; STARTMENUSHORTCUT = '0'; FILEASSOC = '0'; APPLANGUAGE = 'de'; VERIFYONLINE = '0'; INSTALLFOLDER = 'C:\Programmi prova\Pergamena' }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command $make
+Assert (Test-Path $mst) 'creata la trasformazione'
+$other = 'C:\Programmi prova\Pergamena'
+function Options {
+    Assert (Test-Path "$other\pergamena.exe") 'cartella scelta'
+    Assert (Test-Path $deskAll) 'sul desktop'
+    Assert (-not (Test-Path $startAll)) 'non nel menu Start'
+    Assert (-not (Test-Path 'HKLM:\Software\Classes\Pergamena.Documento')) 'non in Apri con'
+    Assert ((Value 'HKEY_LOCAL_MACHINE\Software\Pergamena\Defaults' 'verify_online') -eq '0') 'verifica in rete spenta'
+    Assert ((Selftest $other) -match 'lingua: de ') 'lingua decisa dall''amministratore'
+}
+Msi '/i', (Package $now), "TRANSFORMS=`"$mst`""
+Options
+Title 'Aggiornamento MSI: le opzioni restano'
+Msi '/i', (Package $next)
+Assert ((@(Installed 'HKEY_LOCAL_MACHINE') -join ' ') -eq $next) 'una sola voce in App, la nuova'
+Options
+Title 'La versione vecchia non passa sopra la nuova'
+Msi @('/i', (Package $now)) 1603
+Msi '/x', (Package $next)
+Clean 'HKEY_LOCAL_MACHINE' $other
+Assert (-not (Test-Path $deskAll)) 'tolta dal desktop'
+Title 'La stessa trasformazione con una versione più nuova'
+Msi '/i', (Package $next), "TRANSFORMS=`"$mst`""
+Options
+Msi '/x', (Package $next)
+Clean 'HKEY_LOCAL_MACHINE' $other
+
+Title 'Setup per il solo utente, aggiornamento, rimozione'
+Setup $now @('/CURRENTUSER')
+Assert ((Installed 'HKEY_CURRENT_USER') -contains $now) 'in App'
+Assert (Test-Path $startMine) 'nel menu Start'
+Assert (-not (Test-Path $machine)) 'niente in Programmi'
+Selftest $user | Out-Null
+'vecchia' | Set-Content (Join-Path $user '_internal\libreria-vecchia.txt')
+Setup $next @()                                    # senza /CURRENTUSER: riprende la scelta di prima
+Assert ((@(Installed 'HKEY_CURRENT_USER') -join ' ') -eq $next) 'aggiornata nello stesso posto'
+Assert (-not (Test-Path (Join-Path $user '_internal\libreria-vecchia.txt'))) 'tolti i file della versione vecchia'
+powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'install.ps1')
+Assert ($LASTEXITCODE -ne 0) 'install.ps1 si ferma davanti alla copia del setup'
+Remove-Setup $user
+Clean 'HKEY_CURRENT_USER' $user
+
+Title 'Setup per tutto il computer, aggiornamento, poi MSI che lo sostituisce'
+Setup $now @('/ALLUSERS', '/TASKS=assoc,desktop')
+Assert (Test-Path $deskAll) 'sul desktop'
+Setup $next @('/ALLUSERS')
+Assert (Test-Path $deskAll) 'scelte ricordate'
+Setup $now @('/ALLUSERS')                          # il setup accetta anche il ritorno a una versione precedente
+Selftest $machine | Out-Null
+Msi '/i', (Package $now)
+Assert ($null -eq (Value "HKEY_LOCAL_MACHINE\$uninstall\$inno" 'DisplayName')) 'tolta la copia del setup'
+Assert ((Installed 'HKEY_LOCAL_MACHINE').Count -eq 1) 'una sola voce in App'
+Selftest $machine | Out-Null
+Msi '/x', (Package $now)
+Clean 'HKEY_LOCAL_MACHINE' $machine
+
+if (-not $SkipScriptCopy) {
+    Title 'Il setup prende il posto della copia di install.ps1'
+    powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'install.ps1')
+    Assert (Test-Path (Join-Path $user 'venv')) 'copia di install.ps1'
+    $opened = Start-Process (Join-Path $user 'venv\Scripts\pergamena.exe') -PassThru
+    Start-Sleep 8
+    Setup $now @('/CURRENTUSER') $false
+    Assert (Test-Path (Join-Path $user 'venv\Scripts\pergamena.exe')) 'aperta: non toccata'
+    Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith($user + '\', 'OrdinalIgnoreCase') } | Stop-Process -Force
+    Start-Sleep 2
+    Setup $now @('/CURRENTUSER')
+    Assert (-not (Test-Path (Join-Path $user 'venv'))) 'tolta la copia di install.ps1'
+    Assert ((Installed 'HKEY_CURRENT_USER').Count -eq 1) 'una sola voce in App'
+    Selftest $user | Out-Null
+    Remove-Setup $user
+    Clean 'HKEY_CURRENT_USER' $user
+}
+Write-Host "`nTutto in ordine."

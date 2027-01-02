@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pacchetto MSI per tutto il computer, pensato per la distribuzione (GPO, Intune, msiexec). WiX Toolset 5.
+     Si crea con build.ps1. Le proprietà pubbliche sono spiegate in docs/it/windows-msi.md. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Pergamena" Manufacturer="Pergamena" Version="$(Version)" Scope="perMachine" Language="1033"
+           UpgradeCode="6D0E1B52-3C7B-4E0B-9B1E-5A4C7F28D913" InstallerVersion="500">
+    <SummaryInformation Description="Pergamena $(Version), PDF reader and editor" />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of Pergamena is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="$(Compression)" />
+    <Launch Condition="Installed OR WINDOWSBUILD &gt;= 17763"
+            Message="Pergamena needs Windows 10 version 1809, Windows Server 2019 or later." />
+    <Property Id="WINDOWSBUILD">
+      <RegistrySearch Id="FindBuild" Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion"
+                      Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+
+    <Icon Id="Pergamena.ico" SourceFile="$(Icon)" />
+    <Property Id="ARPPRODUCTICON" Value="Pergamena.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/KonjikiNoYami1991/pergamena" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- riscrive tutti i file: se una versione nuova porta una libreria con un numero più basso, senza la «a»
+         Windows Installer non la copierebbe e poi toglierebbe la vecchia -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <!-- Parametri. Non hanno un valore scritto qui: così un .mst può solo aggiungerli, e un aggiornamento
+         riprende quelli dell'installazione precedente. -->
+    <Property Id="INSTALLFOLDER" Secure="yes" />
+    <Property Id="DESKTOPSHORTCUT" Secure="yes" />
+    <Property Id="STARTMENUSHORTCUT" Secure="yes" />
+    <Property Id="FILEASSOC" Secure="yes" />
+    <Property Id="APPLANGUAGE" Secure="yes" />
+    <Property Id="VERIFYONLINE" Secure="yes" />
+    <Property Id="OLDFOLDER" Secure="yes"><RegistrySearch Id="R1" Root="HKLM" Key="Software\Pergamena\Install" Name="Folder" Type="raw" /></Property>
+    <Property Id="OLDDESKTOP" Secure="yes"><RegistrySearch Id="R2" Root="HKLM" Key="Software\Pergamena\Install" Name="DesktopShortcut" Type="raw" /></Property>
+    <Property Id="OLDSTARTMENU" Secure="yes"><RegistrySearch Id="R3" Root="HKLM" Key="Software\Pergamena\Install" Name="StartMenuShortcut" Type="raw" /></Property>
+    <Property Id="OLDASSOC" Secure="yes"><RegistrySearch Id="R4" Root="HKLM" Key="Software\Pergamena\Install" Name="FileAssoc" Type="raw" /></Property>
+    <Property Id="OLDLANGUAGE" Secure="yes"><RegistrySearch Id="R5" Root="HKLM" Key="Software\Pergamena\Defaults" Name="language" Type="raw" /></Property>
+    <Property Id="OLDVERIFY" Secure="yes"><RegistrySearch Id="R6" Root="HKLM" Key="Software\Pergamena\Defaults" Name="verify_online" Type="raw" /></Property>
+    <SetProperty Id="INSTALLFOLDER" Value="[OLDFOLDER]" After="AppSearch" Sequence="first" Condition="OLDFOLDER AND NOT INSTALLFOLDER" />
+    <SetProperty Id="DESKTOPSHORTCUT" Value="[OLDDESKTOP]" After="AppSearch" Sequence="first" Condition="OLDDESKTOP AND NOT DESKTOPSHORTCUT" />
+    <SetProperty Id="STARTMENUSHORTCUT" Value="[OLDSTARTMENU]" After="AppSearch" Sequence="first" Condition="OLDSTARTMENU AND NOT STARTMENUSHORTCUT" />
+    <SetProperty Id="FILEASSOC" Value="[OLDASSOC]" After="AppSearch" Sequence="first" Condition="OLDASSOC AND NOT FILEASSOC" />
+    <SetProperty Id="APPLANGUAGE" Value="[OLDLANGUAGE]" After="AppSearch" Sequence="first" Condition="OLDLANGUAGE AND NOT APPLANGUAGE" />
+    <SetProperty Id="VERIFYONLINE" Value="[OLDVERIFY]" After="AppSearch" Sequence="first" Condition="OLDVERIFY AND NOT VERIFYONLINE" />
+
+    <!-- la copia per tutto il computer messa dal setup .exe: la toglie il suo stesso disinstallatore -->
+    <Property Id="SETUPCOPY">
+      <RegistrySearch Id="FindSetup" Root="HKLM" Type="raw" Name="UninstallString"
+                      Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\io.github.pergamena_pdf.Pergamena_is1" />
+    </Property>
+    <CustomAction Id="RemoveSetupCopy" Directory="System64Folder" Execute="deferred" Impersonate="no" Return="check"
+                  ExeCommand="[SETUPCOPY] /VERYSILENT /SUPPRESSMSGBOXES /NORESTART" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveSetupCopy" After="InstallInitialize" Condition="SETUPCOPY AND NOT Installed" />
+    </InstallExecuteSequence>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Pergamena" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="Pergamena" AllowAbsent="no">
+      <ComponentGroupRef Id="Program" />
+      <ComponentGroupRef Id="Options" />
+    </Feature>
+
+    <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
+      <Files Include="$(App)\**"><Exclude Files="$(App)\pergamena.exe" /></Files>
+      <Component Id="Exe" Guid="0B1B0C0D-8C0C-4E0E-9C55-0F6D2F6B7A11">
+        <File Id="PergamenaExe" Source="$(App)\pergamena.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Legal" Guid="6B5E4C0A-2E0B-4B7B-8C39-CB8F6E0A5D12">
+        <File Id="LicenseText" Source="$(Root)\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
+        <File Id="ThirdParty" Source="$(Root)\THIRD-PARTY.md" />
+      </Component>
+      <Component Id="Choices" Guid="E2A0E0B6-0E5C-4F7F-8B0F-1D9F0C7A4B13">
+        <RegistryKey Root="HKLM" Key="Software\Pergamena\Install">
+          <RegistryValue Name="Version" Value="[ProductVersion]" KeyPath="yes" />
+          <RegistryValue Name="ProductCode" Value="[ProductCode]" />
+          <RegistryValue Name="Folder" Value="[INSTALLFOLDER]" />
+          <RegistryValue Name="DesktopShortcut" Value="[DESKTOPSHORTCUT]" />
+          <RegistryValue Name="StartMenuShortcut" Value="[STARTMENUSHORTCUT]" />
+          <RegistryValue Name="FileAssoc" Value="[FILEASSOC]" />
+        </RegistryKey>
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="Options" Directory="INSTALLFOLDER">
+      <Component Id="StartMenu" Guid="B7C2B4E4-9B1D-4E9A-A1C8-3A0E5B6C7D14" Condition="NOT (STARTMENUSHORTCUT = &quot;0&quot;)">
+        <RegistryValue Root="HKLM" Key="Software\Pergamena\Install\Parts" Name="StartMenu" Value="1" KeyPath="yes" />
+        <Shortcut Id="StartShortcut" Directory="ProgramMenuFolder" Name="Pergamena" Target="[#PergamenaExe]"
+                  Description="Read, annotate, edit, sign and protect PDF files" Icon="Pergamena.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="io.github.pergamena_pdf.Pergamena" />
+        </Shortcut>
+      </Component>
+      <Component Id="Desktop" Guid="C1D3A5F7-4E2B-4C8D-9F60-7B8A9C0D1E15" Condition="DESKTOPSHORTCUT = &quot;1&quot;">
+        <RegistryValue Root="HKLM" Key="Software\Pergamena\Install\Parts" Name="Desktop" Value="1" KeyPath="yes" />
+        <Shortcut Id="DesktopShortcut" Directory="DesktopFolder" Name="Pergamena" Target="[#PergamenaExe]"
+                  Description="Read, annotate, edit, sign and protect PDF files" Icon="Pergamena.ico">
+          <ShortcutProperty Key="System.AppUserModel.ID" Value="io.github.pergamena_pdf.Pergamena" />
+        </Shortcut>
+      </Component>
+      <Component Id="Language" Guid="D4E6B8C0-5F3C-4D9E-8071-8C9BAD1E2F16" Condition="APPLANGUAGE">
+        <RegistryValue Root="HKLM" Key="Software\Pergamena\Defaults" Name="language" Value="[APPLANGUAGE]" KeyPath="yes" />
+      </Component>
+      <Component Id="Verify" Guid="E5F7C9D1-604D-4EAF-9182-9DACBE2F3017" Condition="VERIFYONLINE">
+        <RegistryValue Root="HKLM" Key="Software\Pergamena\Defaults" Name="verify_online" Value="[VERIFYONLINE]" KeyPath="yes" />
+      </Component>
+      <!-- gli stessi nomi di install.ps1 e del setup: quella predefinita la sceglie l'utente, o un criterio -->
+      <Component Id="Associations" Guid="F608DAE2-715E-4FB0-A293-AEBDCF304118" Condition="NOT (FILEASSOC = &quot;0&quot;)">
+        <RegistryKey Root="HKLM" Key="Software\Classes\Pergamena.Documento">
+          <RegistryValue Value="Pergamena document" KeyPath="yes" />
+          <RegistryValue Name="FriendlyTypeName" Value="Pergamena document" />
+          <RegistryValue Key="DefaultIcon" Value="[#PergamenaExe],0" />
+          <RegistryValue Key="Application" Name="ApplicationName" Value="Pergamena" />
+          <RegistryValue Key="Application" Name="ApplicationIcon" Value="[#PergamenaExe],0" />
+          <RegistryValue Key="shell\open\command" Value="&quot;[#PergamenaExe]&quot; &quot;%1&quot;" />
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="Software\Pergamena\Capabilities">
+          <RegistryValue Name="ApplicationName" Value="Pergamena" />
+          <RegistryValue Name="ApplicationDescription" Value="PDF reader and editor" />
+          <?foreach Ext in .pdf;.p7m;.xps;.epub ?>
+          <RegistryValue Key="FileAssociations" Name="$(Ext)" Value="Pergamena.Documento" />
+          <?endforeach ?>
+        </RegistryKey>
+        <?foreach Ext in .pdf;.p7m;.xps;.epub ?>
+        <RegistryValue Root="HKLM" Key="Software\Classes\$(Ext)\OpenWithProgids" Name="Pergamena.Documento" Value="" />
+        <?endforeach ?>
+        <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="Pergamena" Value="Software\Pergamena\Capabilities" />
+      </Component>
+    </ComponentGroup>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
+  </Package>
+</Wix>

@@ -6,6 +6,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QSettings, Signal
 
+from . import machine
 from .paths import config_dir
 
 DEFAULTS: dict[str, Any] = {
@@ -31,9 +32,11 @@ class Settings(QObject):
 
     def get(self, key: str) -> Any:
         default = DEFAULTS[key]
-        value = self._q.value(key, default)
+        value = self._q.value(key)
+        if value is None:           # l'utente non ha scelto: vale il computer, poi il programma
+            value = machine.defaults().get(key, default)
         if isinstance(default, bool):
-            return value if isinstance(value, bool) else str(value).lower() == "true"
+            return value if isinstance(value, bool) else str(value).lower() in ("true", "1")
         if isinstance(default, int):
             try:
                 return int(value)

@@ -2,8 +2,8 @@
 
 I testi nel codice sono in italiano e fanno da chiave: `tr("Apri…")` restituisce la traduzione nella lingua in
 uso, oppure il testo stesso se manca. La lingua si decide una volta, al primo testo richiesto: quella scelta nelle
-impostazioni, altrimenti quella del sistema, altrimenti l'inglese. Cambiarla richiede di riaprire Pergamena,
-perché molti testi vengono preparati all'avvio.
+impostazioni, altrimenti quella decisa da chi amministra il computer (`machine`), altrimenti quella del sistema,
+altrimenti l'inglese. Cambiarla richiede di riaprire Pergamena, perché molti testi vengono preparati all'avvio.
 """
 from __future__ import annotations
 
@@ -61,19 +61,23 @@ def system_language() -> str:
     return FALLBACK
 
 
-def _saved() -> str:
-    """La scelta nelle impostazioni, letta dal file senza caricare altro."""
+def _saved() -> str | None:
+    """La scelta nelle impostazioni, letta dal file senza caricare altro: vuota vuol dire «segui il sistema», None mai scelta."""
     try:
         from .paths import config_dir
         text = (config_dir() / "pergamena.ini").read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return ""
-    found = re.search(r"^language=\s*\"?([a-z]{2})\"?\s*$", text, re.M)
-    return found[1] if found else ""
+        return None
+    found = re.search(r"^language=[ \t]*\"?([a-z]{2}|)\"?[ \t]*$", text, re.M)
+    return found[1] if found else None
 
 
 def _choose() -> str:
-    for code in (os.environ.get("PERGAMENA_LANG", "").strip().lower(), _saved()):
+    from . import machine
+    saved = _saved()
+    if saved is None:           # nessuna scelta dell'utente: quella di chi amministra il computer, se c'è
+        saved = machine.defaults().get("language", "").lower()
+    for code in (os.environ.get("PERGAMENA_LANG", "").strip().lower(), saved):
         if code in LANGUAGES:
             return code
     return system_language()
