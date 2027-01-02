@@ -238,9 +238,11 @@ di uscita è `0`.
 
 Su una macchina Windows di GitHub, a ogni modifica degli installatori: installazione silenziosa, ogni parametro attraverso una
 trasformazione, aggiornamento con i parametri conservati, rifiuto di una versione più bassa, sostituzione della copia del
-setup, rimozione, e il controllo interno del programma dopo ogni installazione.
+setup, rimozione, e il controllo interno del programma dopo ogni installazione. Si provano anche i passi che fa un criterio del computer:
+pacchetto e trasformazione in una condivisione di rete, account SYSTEM, pacchetto prima annunciato e poi installato, e lo
+stesso per l'aggiornamento. Su un PC con Windows 11 lo script di avvio qui sopra è stato eseguito due volte come SYSTEM: la
+seconda non ha reinstallato.
 
-<!-- gpo -->
 Non provati: la distribuzione con un criterio di dominio vero, Intune, AppLocker e App Control, e Windows su ARM. I passi
 per i criteri di gruppo seguono la documentazione di Microsoft, e i nomi italiani delle voci possono cambiare un po' da una
 versione di Windows all'altra. Se qualcosa non torna,

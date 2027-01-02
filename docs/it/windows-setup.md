@@ -79,5 +79,6 @@ Per toglierla in silenzio: `unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTAR
 
 Su una macchina Windows di GitHub, a ogni modifica degli installatori: installazione silenziosa nei due modi, aggiornamento,
 rimozione, sostituzione della copia di `install.ps1`, e il controllo interno del programma dopo ogni installazione.
-<!-- vm -->
+Su un PC con Windows 11 anche un aggiornamento con Pergamena aperta: il setup la chiude, e non la riapre.
+
 Non provati: gli screen reader nella procedura guidata, e Windows su ARM.

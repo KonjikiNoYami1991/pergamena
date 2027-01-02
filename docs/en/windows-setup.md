@@ -77,5 +77,6 @@ Silent removal: run `unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` in P
 
 On a GitHub Windows machine, at every change to the installers: silent installation in both modes, update, removal,
 replacement of the `install.ps1` copy, and the program's self-check after each installation.
-<!-- vm -->
+On a Windows 11 PC also an update while Pergamena was open: the setup closes it, and does not open it again.
+
 Not tested: screen readers in the wizard, and Windows on ARM.

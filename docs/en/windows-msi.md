@@ -229,9 +229,10 @@ if it is.
 
 On a GitHub Windows machine, at every change to the installers: silent installation, every parameter through a transform,
 update with the parameters kept, refusal of a lower version, replacement of the setup's copy, removal, and the program's
-self-check after each installation.
+self-check after each installation. The steps a computer policy takes are tried too: package and transform on a network
+share, SYSTEM account, package first advertised and then installed, then the same for the update. On a Windows 11 PC,
+the startup script above was run as SYSTEM twice: the second time it did not install again.
 
-<!-- gpo -->
 Not tested: distribution through a real domain policy, Intune, AppLocker and App Control, and Windows on ARM. The Group
 Policy steps follow Microsoft's documentation. If something does not match,
 [open an issue](https://github.com/KonjikiNoYami1991/pergamena/issues).
