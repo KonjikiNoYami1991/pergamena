@@ -17,8 +17,21 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // La chiave definitiva non sta nel deposito: arriva dall'ambiente (su GitHub, dai segreti). Senza, la versione «release» resta non firmata.
+    val keystore = System.getenv("PERGAMENA_KEYSTORE")?.takeIf { it.isNotBlank() }?.let(::file)?.takeIf { it.isFile }
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = keystore
+            storeType = "PKCS12"
+            storePassword = System.getenv("PERGAMENA_KEYSTORE_PASSWORD")
+            keyAlias = "pergamena"
+            keyPassword = System.getenv("PERGAMENA_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
+            if (keystore != null) signingConfig = signingConfigs.getByName("release")
             // Il codice nativo di MuPDF cerca classi e metodi per nome: niente riduzione né nomi cambiati.
             isMinifyEnabled = false
         }

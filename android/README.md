@@ -130,9 +130,13 @@ The app follows the device language. It can be changed in Settings or, from Andr
 
 ### <img src="../docs/art/install.svg" width="28" height="28" alt=""> Install
 
-**There is nothing ready to download yet.** No APK has been published and the app is not in any store, so for now
-installing it means building it yourself on a computer. That takes about half an hour the first time and some familiarity
-with developer tools. If that is not for you, the honest advice is to wait for a published version.
+**There is nothing ready to download yet.** No APK has been published and the app is not in any store. When a version is
+published, it will be on the [releases page](https://github.com/KonjikiNoYami1991/pergamena/releases) under a name that starts
+with "Pergamena per Android", as `pergamena-android-…-arm64.apk`: download it on the device, open it and allow the browser or
+file manager to install unknown apps when Android asks.
+
+Until then, installing it means building it yourself on a computer. That takes about half an hour the first time and some
+familiarity with developer tools.
 
 #### 1. Build the APK
 
@@ -328,9 +332,13 @@ L'app segue la lingua del dispositivo. Si cambia da Impostazioni oppure, da Andr
 
 ### <img src="../docs/art/install.svg" width="28" height="28" alt=""> Installare
 
-**Per ora non c'è niente di pronto da scaricare.** Nessun APK è stato pubblicato e l'app non è in nessun negozio, quindi
-oggi installarla vuol dire compilarla da sé su un computer. La prima volta serve una mezz'ora e un po' di confidenza con gli
-strumenti da sviluppatore. Se non fa per te, il consiglio onesto è aspettare una versione pubblicata.
+**Per ora non c'è niente di pronto da scaricare.** Nessun APK è stato pubblicato e l'app non è in nessun negozio. Quando una
+versione sarà pubblicata, si troverà nella [pagina delle versioni](https://github.com/KonjikiNoYami1991/pergamena/releases) sotto
+un nome che comincia con «Pergamena per Android», come `pergamena-android-…-arm64.apk`: si scarica sul dispositivo, si apre e si
+permette al browser o al gestore dei file di installare app sconosciute quando Android lo chiede.
+
+Fino ad allora, installarla vuol dire compilarla da sé su un computer. La prima volta serve una mezz'ora e un po' di confidenza
+con gli strumenti da sviluppatore.
 
 #### 1. Costruire l'APK
 
