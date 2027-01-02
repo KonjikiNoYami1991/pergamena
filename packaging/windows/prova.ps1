@@ -58,7 +58,7 @@ function Installed([string]$Hive) {      # versioni elencate in Impostazioni > A
 }
 function Clean([string]$Hive, [string]$Folder) {
     Assert (-not (Test-Path $Folder)) "tolta la cartella $Folder"
-    Assert ((Installed $Hive).Count -eq 0) "niente in App ($Hive)"
+    Assert (@(Installed $Hive).Count -eq 0) "niente in App ($Hive)"
     foreach ($key in 'Software\Pergamena', 'Software\Classes\Pergamena.Documento') {
         Assert (-not (Test-Path "Registry::$Hive\$key")) "tolta $Hive\$key"
     }
@@ -146,7 +146,7 @@ Setup $now @('/ALLUSERS')                          # il setup accetta anche il r
 Selftest $machine | Out-Null
 Msi '/i', (Package $now)
 Assert ($null -eq (Value "HKEY_LOCAL_MACHINE\$uninstall\$inno" 'DisplayName')) 'tolta la copia del setup'
-Assert ((Installed 'HKEY_LOCAL_MACHINE').Count -eq 1) 'una sola voce in App'
+Assert (@(Installed 'HKEY_LOCAL_MACHINE').Count -eq 1) 'una sola voce in App'
 Selftest $machine | Out-Null
 Msi '/x', (Package $now)
 Clean 'HKEY_LOCAL_MACHINE' $machine
@@ -163,7 +163,7 @@ if (-not $SkipScriptCopy) {
     Start-Sleep 2
     Setup $now @('/CURRENTUSER')
     Assert (-not (Test-Path (Join-Path $user 'venv'))) 'tolta la copia di install.ps1'
-    Assert ((Installed 'HKEY_CURRENT_USER').Count -eq 1) 'una sola voce in App'
+    Assert (@(Installed 'HKEY_CURRENT_USER').Count -eq 1) 'una sola voce in App'
     Selftest $user | Out-Null
     Remove-Setup $user
     Clean 'HKEY_CURRENT_USER' $user

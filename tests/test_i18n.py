@@ -57,6 +57,31 @@ def test_language_comes_from_setting_then_system(monkeypatch, tmp_path):
     assert i18n._choose() == "es"
 
 
+def test_computer_defaults_count_until_the_user_chooses(monkeypatch):
+    """I valori dell'amministratore (registro di Windows, scritti dall'MSI) cedono davanti a ogni scelta dell'utente."""
+    from pergamena import machine
+    from pergamena.paths import config_dir
+    from pergamena.settings import DEFAULTS, Settings
+    monkeypatch.delenv("PERGAMENA_LANG", raising=False)
+    monkeypatch.setattr(i18n, "system_language", lambda: "fr")
+    monkeypatch.setattr(machine, "defaults", lambda: {"language": "de", "verify_online": "0", "ui_scale": "125"})
+    monkeypatch.setitem(DEFAULTS, "verify_online", True)
+    settings = Settings()
+    assert i18n._choose() == "de"
+    assert settings.get("language") == "de" and settings.get("verify_online") is False
+    assert settings.get("ui_scale") == 125
+    settings.set("language", "")            # «Segui il sistema», scelto apposta
+    settings.set("verify_online", True)
+    settings.sync()
+    assert (config_dir() / "pergamena.ini").exists()
+    assert i18n._choose() == "fr"
+    assert Settings().get("language") == "" and Settings().get("verify_online") is True
+    monkeypatch.setattr(machine, "defaults", lambda: {"language": "xx"})
+    settings.set("language", "it")
+    settings.sync()
+    assert i18n._choose() == "it"
+
+
 def test_system_language_unknown_means_english(monkeypatch):
     from PySide6.QtCore import QLocale
     monkeypatch.setattr(i18n, "_mac_languages", lambda: [])       # su un Mac vero risponderebbero le sue preferenze

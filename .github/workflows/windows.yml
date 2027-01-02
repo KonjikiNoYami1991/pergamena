@@ -41,11 +41,11 @@ jobs:
       - name: Installa, aggiorna, toglie
         run: packaging/windows/prova.ps1 -Dist dist/prove
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-log
           path: dist/prove/log
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-installatori
           path: dist/pacchetti

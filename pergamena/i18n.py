@@ -62,7 +62,7 @@ def system_language() -> str:
 
 
 def _saved() -> str | None:
-    """La scelta nelle impostazioni, letta dal file senza caricare altro: vuota vuol dire «segui il sistema», None mai scelta."""
+    """La scelta nelle impostazioni, letta dal file: vuota vuol dire «segui il sistema», None mai scelta."""
     try:
         from .paths import config_dir
         text = (config_dir() / "pergamena.ini").read_text(encoding="utf-8", errors="replace")

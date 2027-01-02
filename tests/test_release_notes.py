@@ -14,6 +14,7 @@ def test_notes_name_every_package_and_both_languages():
     for name in (f"pergamena_{v}_amd64.deb", f"pergamena_{v}_arm64.deb", f"pergamena-{v}-1.x86_64.rpm",
                  f"pergamena-{v}-1.aarch64.rpm", f"pergamena-{v}-1-x86_64.pkg.tar.zst",
                  f"pergamena-{v}-1-aarch64.pkg.tar.zst", f"Pergamena-{v}-windows-x64.zip",
+                 f"Pergamena-{v}-windows-x64-setup.exe", f"Pergamena-{v}-windows-x64.msi",
                  f"Pergamena-{v}-macos-arm64.zip"):
         assert text.count(f"/releases/download/v{v}/{name})") == 2, name
     assert "## What's new" in text and "### Novità" in text and "SHA256SUMS" in text

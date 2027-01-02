@@ -154,6 +154,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ needs.draft.outputs.tag }}" --clobber dist/*.deb dist/*.rpm dist/*.pkg.tar.zst
+  windows:
+    needs: draft
+    uses: ./.github/workflows/windows.yml
   portable:
     needs: draft
     strategy:
@@ -204,20 +207,27 @@ jobs:
           fi
           gh release upload "$tag" --clobber "$file"
   publish:
-    needs: [draft, linux, portable]
+    needs: [draft, linux, windows, portable]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-installatori
+          path: windows
       - name: Impronte, ed eventuale pubblicazione
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=${{ needs.draft.outputs.tag }}
+          # setup e MSI, creati e provati da windows.yml, e lo script per le trasformazioni
+          gh release upload "$tag" --clobber windows/*.exe windows/*.msi packaging/windows/New-PergamenaTransform.ps1
           mkdir all
-          gh release download "$tag" --dir all --pattern '*.deb' --pattern '*.rpm' --pattern '*.pkg.tar.zst' --pattern '*.zip'
+          gh release download "$tag" --dir all --pattern '*.deb' --pattern '*.rpm' --pattern '*.pkg.tar.zst' \
+            --pattern '*.zip' --pattern '*.exe' --pattern '*.msi' --pattern '*.ps1'
           (cd all && sha256sum ./* > SHA256SUMS && cat SHA256SUMS)
           gh release upload "$tag" --clobber all/SHA256SUMS
           if [[ "${{ inputs.pubblica }}" == "true" ]]; then

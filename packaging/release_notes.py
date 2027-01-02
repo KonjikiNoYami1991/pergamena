@@ -61,13 +61,21 @@ FILES = (
     ("Fedora 43", "pergamena-{v}-1.x86_64.rpm", "pergamena-{v}-1.aarch64.rpm", "sudo dnf install ./pergamena-*.rpm"),
     ("Arch, CachyOS, Manjaro", "pergamena-{v}-1-x86_64.pkg.tar.zst", "pergamena-{v}-1-aarch64.pkg.tar.zst",
      "sudo pacman -U ./pergamena-*.pkg.tar.zst"),
-    ("Windows 10, 11", "Pergamena-{v}-windows-x64.zip", "", ""),
+    ("Windows 10, 11", "Pergamena-{v}-windows-x64-setup.exe", "", ""),
+    ("Windows, portable", "Pergamena-{v}-windows-x64.zip", "", ""),
+    ("Windows, GPO", "Pergamena-{v}-windows-x64.msi", "", ""),
     ("macOS 14+", "", "Pergamena-{v}-macos-arm64.zip", ""),
 )
 
 
 def table(v: str, it: bool) -> str:
-    then = {"Windows 10, 11": ("estrai e apri `pergamena.exe`" if it else "unzip and open `pergamena.exe`"),
+    docs = f"{REPO}/blob/main/docs/{'it' if it else 'en'}"
+    setup, msi = (f"[{'guida' if it else 'guide'}]({docs}/windows-{name}.md)" for name in ("setup", "msi"))
+    then = {"Windows 10, 11": (f"aprilo: installa o aggiorna, per te o per tutto il computer ({setup})" if it
+                               else f"open it: installs or updates, for you or for the whole computer ({setup})"),
+            "Windows, portable": ("estrai e apri `pergamena.exe`" if it else "unzip and open `pergamena.exe`"),
+            "Windows, GPO": (f"per chi amministra più PC ({msi})" if it
+                             else f"for administrators of many PCs ({msi})"),
             "macOS 14+": ("meglio il comando unico, vedi sopra" if it else "better use the one command above")}
     head = ("| Sistema | Intel e AMD (x86_64) | ARM (aarch64) | Poi |" if it
             else "| System | Intel and AMD (x86_64) | ARM (aarch64) | Then |")
@@ -123,7 +131,7 @@ Everything is 64-bit. There is no build for Intel Macs or for Windows on ARM.
 |---|---|
 | Linux | `sha256sum -c SHA256SUMS --ignore-missing` |
 | macOS | `shasum -a 256 -c SHA256SUMS --ignore-missing` |
-| Windows | `Get-FileHash Pergamena-{v}-windows-x64.zip`, then compare with the line in `SHA256SUMS` |
+| Windows | `Get-FileHash Pergamena-{v}-windows-x64-setup.exe`, then compare with the line in `SHA256SUMS` |
 
 The one-command install on Linux does this check by itself.
 
