@@ -37,6 +37,10 @@ CloseApplications=yes
 RestartApplications=no
 SetupMutex={#AppKey}.Setup
 WizardStyle=modern dynamic
+WizardImageFile={#Pictures}\fascia.png
+WizardSmallImageFile={#Pictures}\angolo.png
+; aggiornando, o dopo install.ps1, la cartella c'è già ed è la sua
+DirExistsWarning=no
 ShowLanguageDialog=auto
 Compression={#Compression}
 SolidCompression=yes

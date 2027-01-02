@@ -73,7 +73,9 @@ function Registered([string]$Hive, [string]$Exe) {      # ogni tipo di file: Apr
     Assert (-not $wrong) "registrata per tutti i tipi di file ($Hive) $wrong"
 }
 function Clean([string]$Hive, [string]$Folder) {
-    Assert (-not (Test-Path $Folder)) "tolta la cartella $Folder"
+    for ($i = 0; $i -lt 10 -and (Test-Path $Folder); $i++) { Start-Sleep 1 }
+    $rest = @(Get-ChildItem $Folder -Recurse -Force -ErrorAction SilentlyContinue | Select-Object -First 5 -ExpandProperty FullName)
+    Assert (-not (Test-Path $Folder)) "tolta la cartella $Folder $rest"
     Assert (@(Installed $Hive).Count -eq 0) "niente in App ($Hive)"
     $keys = @('Software\Pergamena', 'Software\Classes\Applications\pergamena.exe',
         'Software\Microsoft\Windows\CurrentVersion\App Paths\pergamena.exe') + @($kinds.Keys | ForEach-Object { "Software\Classes\$_" })

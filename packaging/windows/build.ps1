@@ -3,7 +3,7 @@
     Crea il setup .exe e il pacchetto .msi dalla cartella fatta da PyInstaller (packaging/macos.spec).
 .DESCRIPTION
     pwsh packaging/windows/build.ps1 -App dist\pergamena -Icon dist\pergamena.ico -Out dist
-    Servono Python, .NET SDK (per WiX) e la rete: WiX 5.0.2 (MS-RL) arriva da nuget.org, Inno Setup 7.1.1 dalla sua pagina
+    Servono Python con PySide6, .NET SDK (per WiX) e la rete: WiX 5.0.2 (MS-RL) arriva da nuget.org, Inno Setup 7.1.1 dalla sua pagina
     su GitHub, con impronta controllata. -Version e -Fast servono alle prove.
 #>
 [CmdletBinding()]
@@ -46,7 +46,8 @@ if (-not (Test-Path $wix)) { Invoke-Tool dotnet @('tool', 'install', 'wix', '--v
 
 # i tipi di file, uguali per setup, MSI e install.ps1
 Invoke-Tool python @((Join-Path $PSScriptRoot 'tipi.py'), $tools)
-$iss = @('/Qp', "/DTypes=`"$tools\tipi.iss`"", "/DAppVersion=$Version", "/DApp=$App", "/DIcon=$Icon", "/DOut=$Out")
+Invoke-Tool python @((Join-Path $PSScriptRoot 'immagini.py'), $tools)
+$iss = @('/Qp', "/DPictures=$tools", "/DTypes=$tools\tipi.iss", "/DAppVersion=$Version", "/DApp=$App", "/DIcon=$Icon", "/DOut=$Out")
 if ($Fast) { $iss += '/DCompression=lzma2/fast' }
 Invoke-Tool $iscc ($iss + (Join-Path $PSScriptRoot 'pergamena.iss'))
 

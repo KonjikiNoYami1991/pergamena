@@ -74,6 +74,8 @@
       <Component Id="Legal" Guid="6B5E4C0A-2E0B-4B7B-8C39-CB8F6E0A5D12">
         <File Id="LicenseText" Source="$(Root)\LICENSE" Name="LICENSE.txt" KeyPath="yes" />
         <File Id="ThirdParty" Source="$(Root)\THIRD-PARTY.md" />
+        <!-- il disinstallatore del setup, se un antivirus gli ha impedito di cancellarsi da solo (vedi RemoveSetupCopy) -->
+        <RemoveFile Id="SetupLeftovers" Name="unins000.*" On="both" />
       </Component>
       <Component Id="Choices" Guid="E2A0E0B6-0E5C-4F7F-8B0F-1D9F0C7A4B13">
         <RegistryKey Root="HKLM" Key="Software\Pergamena\Install">
