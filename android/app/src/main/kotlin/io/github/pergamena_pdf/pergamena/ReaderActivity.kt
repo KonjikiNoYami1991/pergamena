@@ -134,9 +134,12 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
 
     @Suppress("DEPRECATION")
     private fun read(i: Intent, saved: Bundle?) {
+        var picture: String? = null
         action = if (saved == null) i.getStringExtra(ACTION) else null
         startPage = saved?.getInt("page") ?: i.getIntExtra(PAGE, -1)
-        val address = i.getStringExtra(URI)?.toUri() ?: i.data ?: if (i.action == Intent.ACTION_SEND) i.getParcelableExtra(Intent.EXTRA_STREAM) else null
+        // Più immagini condivise insieme diventano un solo documento, una pagina ciascuna.
+        val many = if (i.action == Intent.ACTION_SEND_MULTIPLE) i.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty().take(200) else emptyList()
+        val address = i.getStringExtra(URI)?.toUri() ?: i.data ?: if (i.action == Intent.ACTION_SEND) i.getParcelableExtra(Intent.EXTRA_STREAM) else many.firstOrNull()
         val asDraft = saved?.getString("draft") ?: i.getStringExtra(DRAFT)
         val ready = inside(asDraft) ?: inside(i.getStringExtra(PATH))
         name = i.getStringExtra(NAME) ?: address?.let { Files.name(contentResolver, it) } ?: name
@@ -149,10 +152,26 @@ class ReaderActivity : Activity(), PageView.Host, SidePanel.Host, Organizer.Host
         if (ready == null && address == null) return show(t("Nessun documento da aprire"))
         worker.run(Worker.EDIT, {
             // Si lavora sempre su una copia: l'originale cambia solo quando si salva.
-            val f = if (ready != null) Files.newWorkFile(this, name).also { ready.copyTo(it) } else Files.copyIn(this, address!!, name)
+            var f = if (ready != null) Files.newWorkFile(this, name).also { ready.copyTo(it) } else Files.copyIn(this, address!!, name)
+            // Un'immagine diventa un PDF di una pagina: così si annota, si firma e se ne riconosce il testo. L'originale non cambia.
+            if (many.size > 1 || Photos.isPicture(f)) {
+                val parts = listOf(f) + many.drop(1).map { Files.copyIn(this, it, Files.name(contentResolver, it)) }
+                val pdf = Files.newWorkFile(this, (if (many.size > 1) t("Immagini") else name.substringBeforeLast('.')) + ".pdf")
+                Engine.merge(parts.map(Photos::usable), pdf)
+                picture = pdf.name
+                f = pdf
+            }
             if (name.endsWith(".p7m", true) || name.endsWith(".p7s", true)) f to Verifier(Trust.list(this), Trust.systemRoots()).verify(f.readBytes()) else f to null
         }) { r ->
-            r.onSuccess { (f, e) -> if (e == null) load(f, null) else unwrap(f, e) }.onFailure { show(t("Non riesco ad aprire il documento.\n{0}", it.readable())) }
+            r.onSuccess { (f, e) ->
+                picture?.let {
+                    // Il PDF nato dall'immagine è un documento nuovo: salvarlo chiede dove, e non tocca la foto.
+                    name = it
+                    uri = null
+                    title.text = name
+                }
+                if (e == null) load(f, null) else unwrap(f, e)
+            }.onFailure { show(t("Non riesco ad aprire il documento.\n{0}", it.readable())) }
         }
     }
 

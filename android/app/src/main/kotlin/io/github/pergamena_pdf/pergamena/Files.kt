@@ -18,7 +18,7 @@ import java.util.UUID
 object Files {
     val DOCUMENTS = arrayOf(
         "application/pdf", "application/epub+zip", "application/oxps", "application/vnd.ms-xpsdocument", "application/x-cbz",
-        "application/vnd.comicbook+zip", "application/pkcs7-mime", "application/x-pkcs7-mime",
+        "application/vnd.comicbook+zip", "application/pkcs7-mime", "application/x-pkcs7-mime", "image/*",
     ) + Office.MIMES
 
     fun workDir(ctx: Context) = File(ctx.filesDir, "aperti")

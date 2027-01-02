@@ -831,6 +831,9 @@ class Engine private constructor(internal val doc: Document, val file: File) : C
             }
         }
 
+        /** Un'immagine diventa un PDF di una pagina, così si annota, si firma e soprattutto se ne riconosce il testo. */
+        fun picture(f: File, out: File) = merge(listOf(Photos.usable(f)), out)
+
         private fun append(d: PDFDocument, other: Engine, at: Int): Int {
             val src = other.pdf ?: throw IllegalArgumentException(t("Si possono unire solo PDF e immagini"))
             val map = d.newPDFGraftMap()

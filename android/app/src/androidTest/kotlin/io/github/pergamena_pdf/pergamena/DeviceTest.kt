@@ -151,6 +151,23 @@ class DeviceTest {
         until("la schermata iniziale") { views(a.window.decorView).any { (it as? TextView)?.text?.toString() == t("Apri un documento") } }
     }
 
+    /** Le immagini: il sistema deve proporre Pergamena per aprirle e per riceverle in condivisione, e il lettore le apre come PDF. */
+    @Test fun immagini() {
+        val uri = android.net.Uri.parse("content://esempio/foto.jpg")
+        for (i in listOf(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/jpeg"), Intent(Intent.ACTION_SEND).setType("image/webp"), Intent(Intent.ACTION_SEND_MULTIPLE).setType("image/png"))) {
+            val found = ctx.packageManager.queryIntentActivities(i.setPackage(ctx.packageName), 0)
+            assertTrue("${i.action}", found.any { it.activityInfo.name == ReaderActivity::class.java.name })
+        }
+        val b = android.graphics.Bitmap.createBitmap(600, 800, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xfff2a600.toInt()) }
+        for ((ext, format) in listOf("jpg" to android.graphics.Bitmap.CompressFormat.JPEG, "webp" to android.graphics.Bitmap.CompressFormat.WEBP)) {
+            val f = File(ctx.cacheDir, "foto.$ext").also { o -> o.outputStream().use { b.compress(format, 90, it) } }
+            assertTrue(Photos.isPicture(f))
+            val pdf = File(ctx.cacheDir, "foto-$ext.pdf")
+            Engine.picture(f, pdf)
+            Engine.open(pdf).use { e -> assertTrue(e.editable && e.pageCount == 1 && coloured(e, 0) > 5000) }
+        }
+    }
+
     @Test fun lettore() {
         val f = Files.newWorkFile(ctx, "lettore.pdf")
         pdf(f)

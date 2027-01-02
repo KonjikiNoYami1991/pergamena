@@ -255,6 +255,55 @@ class ScanTest {
         }
     }
 
+    private val sentences = listOf("Il treno per Bologna parte alle sette", "Ricordati di comprare il pane fresco", "La riunione comincia domani mattina",
+        "Questo messaggio arriva dal telefono", "Spegnere la luce prima di uscire", "Ogni pagina deve restare leggibile")
+
+    /** Un'immagine con sei frasi, disegnate come dice [draw], salvata come dice [save]: quante parole tornano dal riconoscimento? */
+    private fun picture(name: String, w: Int = 1080, h: Int = 1500, size: Float = 44f, save: (Bitmap, File) -> Unit = { b, f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } },
+        draw: (android.graphics.Canvas, Int, String, Float, Float, android.graphics.Paint) -> Unit): Float {
+        assumeTrue(File("/usr/bin/tesseract").exists())
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = size }
+        sentences.forEachIndexed { i, s -> draw(c, i, s, w * .08f, h * (.12f + .14f * i), p) }
+        val img = File(dir.root, "$name.img")
+        save(b, img)
+        System.getProperty("shots")?.let { img.copyTo(File(it, "immagine-$name.png"), true) }
+        val pdf = File(dir.root, "$name.pdf")
+        Engine.picture(img, pdf)
+        return Engine.open(pdf).use { e ->
+            ShellTesseract(dir.root).use { e.recognize(0, it) }
+            val text = e.plainText().lowercase()
+            val words = sentences.flatMap { it.lowercase().split(' ') }
+            (words.count { it in text }.toFloat() / words.size).also { println("IMMAGINE $name: ${"%.2f".format(it)} " + text.take(200).replace('\n', '|')) }
+        }
+    }
+
+    @Test fun immaginiDiOgniTipo() {
+        val got = LinkedHashMap<String, Float>()
+        got["chiaro"] = picture("chiaro") { c, i, s, x, y, p -> if (i == 0) c.drawColor(-1); p.color = 0xff202020.toInt(); c.drawText(s, x, y, p) }
+        got["scuro"] = picture("scuro") { c, i, s, x, y, p -> if (i == 0) c.drawColor(0xff121212.toInt()); p.color = 0xffe8e8e8.toInt(); c.drawText(s, x, y, p) }
+        got["colorato"] = picture("colorato") { c, i, s, x, y, p -> if (i == 0) c.drawColor(0xffffd43b.toInt()); p.color = 0xff1c3f94.toInt(); c.drawText(s, x, y, p) }
+        got["misto"] = picture("misto") { c, i, s, x, y, p ->
+            if (i == 0) c.drawColor(-1)
+            val dark = i % 2 == 0
+            if (dark) c.drawRect(0f, y - 90f, c.width.toFloat(), y + 50f, android.graphics.Paint().apply { color = listOf(0xffb4391f, 0xff1d5a9e, 0xff222222)[i / 2].toInt() })
+            p.color = if (dark) -1 else 0xff202020.toInt()
+            c.drawText(s, x, y, p)
+        }
+        got["sbiadito"] = picture("sbiadito") { c, i, s, x, y, p -> if (i == 0) c.drawColor(0xffd8d8d8.toInt()); p.color = 0xff9a9a9a.toInt(); c.drawText(s, x, y, p) }
+        got["piccolo"] = picture("piccolo", 540, 750, 17f) { c, i, s, x, y, p -> if (i == 0) c.drawColor(-1); p.color = 0xff202020.toInt(); c.drawText(s, x, y, p) }
+        got["ombra"] = picture("ombra") { c, i, s, x, y, p ->
+            if (i == 0) { c.drawColor(0xfff0ece4.toInt()); c.drawRect(0f, 0f, c.width.toFloat(), c.height.toFloat(), android.graphics.Paint().apply {
+                shader = android.graphics.RadialGradient(c.width * .2f, c.height * .2f, c.width * 1.2f, 0x00000000, 0xb0000000.toInt(), android.graphics.Shader.TileMode.CLAMP) }) }
+            p.color = 0xff202020.toInt(); c.drawText(s, x, y, p)
+        }
+        got["jpeg"] = picture("jpeg", save = { b, f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 60, it) } }) { c, i, s, x, y, p -> if (i == 0) c.drawColor(-1); p.color = 0xff202020.toInt(); c.drawText(s, x, y, p) }
+        got["webp"] = picture("webp", save = { b, f -> f.outputStream().use { b.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, it) } }) { c, i, s, x, y, p -> if (i == 0) c.drawColor(-1); p.color = 0xff202020.toInt(); c.drawText(s, x, y, p) }
+        println("IMMAGINI $got")
+        for ((k, v) in got) assertTrue("$k: $v", v >= .9f)
+    }
+
     @Test fun leggeUnaPaginaStorta() = turned(8f, "storta")
     @Test fun leggeUnaPaginaCoricata() = turned(90f, "coricata")
     @Test fun leggeUnaPaginaCapovolta() = turned(184f, "capovolta")

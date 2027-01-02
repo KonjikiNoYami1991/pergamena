@@ -20,7 +20,7 @@ mkdir -p "$out"
 for abi in arm64-v8a universal; do
     apk=app/build/outputs/apk/release/app-$abi-release.apk
     name=pergamena-android-$version-${abi/arm64-v8a/arm64}.apk
-    "$tools/apksigner" verify --min-sdk-version 26 --print-certs "$apk" | grep -E "^Signer #1 certificate (DN|SHA-256)"
+    "$tools/apksigner" verify --min-sdk-version 26 --print-certs "$apk" | grep -E "certificate (DN|SHA-256 digest)"
     # Una versione pubblicata non deve essere di prova: niente «debuggable».
     if "$tools/aapt2" dump badging "$apk" | grep -q application-debuggable; then echo "$apk è una versione di prova" >&2; exit 1; fi
     cp "$apk" "$out/$name"

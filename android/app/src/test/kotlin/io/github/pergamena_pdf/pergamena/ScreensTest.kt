@@ -209,6 +209,22 @@ class ScreensTest {
         assertEquals("deu", Tesseract.preferred(app))
     }
 
+    /** Un'immagine aperta da fuori (anche WebP, che MuPDF non legge) diventa un PDF di una pagina su cui si può lavorare. */
+    @Test fun apreLeImmagini() {
+        val b = Bitmap.createBitmap(600, 800, Bitmap.Config.ARGB_8888).apply { eraseColor(0xfff2a600.toInt()) }
+        for ((ext, format) in listOf("png" to Bitmap.CompressFormat.PNG, "jpg" to Bitmap.CompressFormat.JPEG, "webp" to Bitmap.CompressFormat.WEBP_LOSSY)) {
+            val f = File(app.cacheDir, "foto.$ext").also { o -> o.outputStream().use { b.compress(format, 90, it) } }
+            assertTrue(ext, Photos.isPicture(f))
+            val c = reader(f)
+            val a = c.get()
+            assertEquals(ext, 1, a.state.sizes.size)
+            assertTrue(ext, a.state.editable)
+            assertTrue(ext, views(a.window.decorView).any { (it as? TextView)?.text?.toString() == "foto.pdf" })
+            c.pause().stop().destroy()
+        }
+        assertFalse(Photos.isPicture(file))
+    }
+
     @Test fun intervalloDiPagine() {
         val c = reader()
         val a = c.get()

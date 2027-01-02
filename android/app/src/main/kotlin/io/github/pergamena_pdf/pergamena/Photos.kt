@@ -35,6 +35,16 @@ object Photos {
 
     fun rotate(b: Bitmap, degrees: Int): Bitmap = Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
 
+    /** Vero per le immagini che l'app sa aprire: quelle che legge MuPDF e quelle che traduce Android (WebP, HEIC, AVIF). */
+    fun isPicture(f: File): Boolean {
+        if (Engine.isImage(f)) return true
+        val b = ByteArray(16)
+        if (f.inputStream().use { it.read(b) } < 12) return false
+        val s = String(b, Charsets.ISO_8859_1)
+        return s.startsWith("RIFF") && s.substring(8, 12) == "WEBP" ||
+            s.substring(4, 8) == "ftyp" && s.substring(8, 12) in setOf("heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1", "avif", "avis")
+    }
+
     /** MuPDF legge le immagini più comuni; le altre (WebP, HEIC) le traduce Android. I PDF passano come sono. */
     fun usable(f: File): File {
         val head = ByteArray(5).also { b -> f.inputStream().use { it.read(b) } }

@@ -397,6 +397,6 @@ class HomeActivity : Activity() {
 
     private companion object {
         /** Gli strumenti che servono anche con i documenti che non sono PDF. */
-        val ANY get() = setOf(null, "read", "signatures", t("Documento Word"), t("Pagine come immagini"), t("Salva come PDF"))
+        val ANY get() = setOf(null, "read", "ocr", "signatures", t("Documento Word"), t("Pagine come immagini"), t("Salva come PDF"))
     }
 }
